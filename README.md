@@ -18,6 +18,6 @@ Tên đề tài: **Hệ thống cảnh báo va chạm và nhận diện biển b
 
 | Mục đích                                  | Bộ dữ liệu                  | Nguồn   |
 | -------------------------------------------- | ------------------------------ | -------- |
-| Nhận diện xe, người đi bộ, vật cản   | BDD100K                        | Kaggle   |
-| Nhận diện biển báo giao thông Việt Nam | Vietnam Traffic Sign Detection | Roboflow |
-| Nhận diện đèn giao thông Việt Nam      | Vietnam Traffic Light          | Roboflow |
+| Nhận diện xe, người đi bộ, vật cản   | dashcam_VietNam computer vision dataset      | roboflow   |
+| Nhận diện biển báo giao thông Việt Nam | Vietnam Traffic Sign Detection | Kaggle |
+| Nhận diện đèn giao thông      | dronefreak/LISA-Traffic-Lights          | huggingface |

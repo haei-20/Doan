@@ -1,4 +1,4 @@
-package com.example.drivingassistant
+package com.example.drivingassistant.navigation
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding

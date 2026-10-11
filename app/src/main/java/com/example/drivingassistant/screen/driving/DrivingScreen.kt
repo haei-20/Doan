@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -19,7 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.drivingassistant.model.GpsData
 import com.example.drivingassistant.model.GpsStatus
 import com.example.drivingassistant.service.LocationTracker
@@ -30,13 +34,10 @@ fun DrivingScreen(
     onEndTrip: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     val context = LocalContext.current
 
     val locationTracker = remember {
-        LocationTracker(
-            context.applicationContext
-        )
+        LocationTracker(context.applicationContext)
     }
 
     var gpsData by remember {
@@ -44,7 +45,6 @@ fun DrivingScreen(
     }
 
     DisposableEffect(locationTracker) {
-
         locationTracker.start { newGpsData ->
             gpsData = newGpsData
         }
@@ -58,68 +58,168 @@ fun DrivingScreen(
         modifier = modifier.fillMaxSize()
     ) {
 
+        // Camera chiếm toàn bộ màn hình
         CameraPreview(
             modifier = Modifier.fillMaxSize()
         )
 
-        Column(
+        // Tốc độ - góc trên trái
+        SpeedHud(
+            speed = gpsData.speedKmh.toInt(),
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(16.dp)
-                .background(
-                    color = Color.Black.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .padding(12.dp),
-            verticalArrangement =
-                Arrangement.spacedBy(4.dp)
+        )
+
+        // GPS + giới hạn tốc độ - góc trên phải
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.End
         ) {
-
-            Text(
-                text = "Tốc độ: ${gpsData.speedKmh.toInt()} km/h",
-                color = Color.White
+            SmallInfoHud(
+                text = "GPS: ${gpsStatusText(gpsData.status)}"
             )
 
-            Text(
-                text = "GPS: ${gpsStatusText(gpsData.status)}",
-                color = Color.White
+            SmallInfoHud(
+                text = "Giới hạn: --"
             )
-
-            gpsData.accuracyMeters?.let { accuracy ->
-                Text(
-                    text = "Độ chính xác: ${accuracy.toInt()} m",
-                    color = Color.White
-                )
-            }
         }
 
+        // Chỉ cảnh báo khi GPS có vấn đề
+        if (gpsData.status == GpsStatus.WEAK ||
+            gpsData.status == GpsStatus.WAITING ||
+            gpsData.status == GpsStatus.NO_PERMISSION
+        ) {
+            WarningHud(
+                text = when (gpsData.status) {
+                    GpsStatus.WEAK -> "GPS yếu"
+                    GpsStatus.WAITING -> "Đang chờ GPS"
+                    GpsStatus.NO_PERMISSION -> "Không có quyền GPS"
+                    else -> ""
+                },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 90.dp)
+            )
+        }
+
+        // Khu vực thông tin AI nhỏ ở gần dưới
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 88.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SmallInfoHud(
+                text = "Biển báo: --"
+            )
+
+            SmallInfoHud(
+                text = "Đèn GT: --"
+            )
+        }
+
+        // Nút kết thúc nhỏ gọn
         Button(
             onClick = onEndTrip,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(24.dp)
+                .padding(bottom = 20.dp)
         ) {
             Text("Kết thúc hành trình")
         }
     }
 }
 
+@Composable
+private fun SpeedHud(
+    speed: Int,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .size(96.dp)
+            .background(
+                color = Color.Black.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(18.dp)
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = speed.toString(),
+            color = Color.White,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            text = "km/h",
+            color = Color.White,
+            fontSize = 12.sp
+        )
+    }
+}
+
+@Composable
+private fun SmallInfoHud(
+    text: String
+) {
+    Box(
+        modifier = Modifier
+            .background(
+                color = Color.Black.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(
+                horizontal = 10.dp,
+                vertical = 6.dp
+            )
+    ) {
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun WarningHud(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .background(
+                color = Color.Black.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(14.dp)
+            )
+            .padding(
+                horizontal = 16.dp,
+                vertical = 10.dp
+            )
+    ) {
+        Text(
+            text = "⚠ $text",
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
 private fun gpsStatusText(
     status: GpsStatus
 ): String {
-
     return when (status) {
-
-        GpsStatus.WAITING ->
-            "Đang chờ tín hiệu"
-
-        GpsStatus.GOOD ->
-            "Tốt"
-
-        GpsStatus.WEAK ->
-            "Yếu"
-
-        GpsStatus.NO_PERMISSION ->
-            "Không có quyền"
+        GpsStatus.WAITING -> "Chờ"
+        GpsStatus.GOOD -> "Tốt"
+        GpsStatus.WEAK -> "Yếu"
+        GpsStatus.NO_PERMISSION -> "Lỗi"
     }
 }

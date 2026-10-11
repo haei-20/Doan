@@ -26,7 +26,10 @@ object Routes {
 }
 
 @Composable
-fun DrivingAssistantApp() {
+fun DrivingAssistantApp(
+    isDarkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit
+) {
 
     val navController = rememberNavController()
 
@@ -87,7 +90,10 @@ fun DrivingAssistantApp() {
             }
 
             composable(Routes.SETTINGS) {
-                SettingsScreen()
+                SettingsScreen(
+                    isDarkMode = isDarkMode,
+                    onDarkModeChange = onDarkModeChange
+                )
             }
         }
     }

@@ -17,11 +17,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 @Composable
 fun HomeScreen(
     onStartTrip: () -> Unit,
-    modifier: Modifier = Modifier.Companion
+    onOpenHistory: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
 
     val context = LocalContext.current
@@ -106,6 +112,18 @@ fun HomeScreen(
             enabled = hasCameraPermission && hasLocationPermission
         ) {
             Text("Bắt đầu hành trình")
+        }
+
+        Button(
+            onClick = onOpenHistory
+        ) {
+            Text("Lịch sử hành trình")
+        }
+
+        Button(
+            onClick = onOpenSettings
+        ) {
+            Text("Cài đặt")
         }
     }
 }

@@ -1,5 +1,6 @@
 from sqlalchemy import URL, create_engine, text
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import DeclarativeBase
 
 from app.config import (
     DB_HOST,
@@ -31,6 +32,17 @@ SessionLocal = sessionmaker(
     autoflush=False,
     autocommit=False,
 )
+class Base(DeclarativeBase):
+    pass
+
+
+def get_db():
+    db = SessionLocal()
+
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 def test_database_connection():

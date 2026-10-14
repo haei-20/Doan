@@ -1,0 +1,42 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict
+
+
+class TripCreate(BaseModel):
+    started_at: datetime
+
+    start_latitude: float | None = None
+    start_longitude: float | None = None
+
+class TripEnd(BaseModel):
+    ended_at: datetime
+
+    end_latitude: float | None = None
+    end_longitude: float | None = None
+
+    distance_km: float | None = None
+    average_speed_kmh: float | None = None
+    max_speed_kmh: float | None = None
+
+
+class TripResponse(BaseModel):
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
+    id: int
+    started_at: datetime
+    ended_at: datetime | None
+
+    start_latitude: float | None
+    start_longitude: float | None
+
+    end_latitude: float | None
+    end_longitude: float | None
+
+    distance_km: float | None
+    average_speed_kmh: float | None
+    max_speed_kmh: float | None
+
+    created_at: datetime

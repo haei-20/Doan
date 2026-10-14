@@ -3,6 +3,7 @@ import logging
 from fastapi import FastAPI
 
 from app.config import APP_ENV
+from app.database import test_database_connection
 
 
 logging.basicConfig(
@@ -23,10 +24,24 @@ app = FastAPI(
 
 @app.on_event("startup")
 def on_startup():
-    logger.info(
-        "Driving Assistant API started. Environment: %s",
-        APP_ENV
-    )
+    try:
+        test_database_connection()
+
+        logger.info(
+            "Database connection successful."
+        )
+
+        logger.info(
+            "Driving Assistant API started. Environment: %s",
+            APP_ENV
+        )
+
+    except Exception:
+        logger.exception(
+            "Database connection failed."
+        )
+
+        raise
 
 
 @app.get("/health")

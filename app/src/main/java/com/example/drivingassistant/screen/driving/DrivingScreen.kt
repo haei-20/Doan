@@ -16,6 +16,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,8 +27,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drivingassistant.model.GpsData
 import com.example.drivingassistant.model.GpsStatus
+import com.example.drivingassistant.network.RetrofitClient
+import com.example.drivingassistant.network.TripEndRequest
+import com.example.drivingassistant.network.TripSession
 import com.example.drivingassistant.service.LocationTracker
 import com.example.drivingassistant.widget.CameraPreview
+import kotlinx.coroutines.launch
+import java.time.OffsetDateTime
 
 @Composable
 fun DrivingScreen(
@@ -42,6 +48,16 @@ fun DrivingScreen(
 
     var gpsData by remember {
         mutableStateOf(GpsData())
+    }
+
+    val coroutineScope = rememberCoroutineScope()
+
+    var isEndingTrip by remember {
+        mutableStateOf(false)
+    }
+
+    var endTripError by remember {
+        mutableStateOf<String?>(null)
     }
 
     DisposableEffect(locationTracker) {
@@ -89,7 +105,8 @@ fun DrivingScreen(
         }
 
         // Chỉ cảnh báo khi GPS có vấn đề
-        if (gpsData.status == GpsStatus.WEAK ||
+        if (
+            gpsData.status == GpsStatus.WEAK ||
             gpsData.status == GpsStatus.WAITING ||
             gpsData.status == GpsStatus.NO_PERMISSION
         ) {
@@ -106,11 +123,11 @@ fun DrivingScreen(
             )
         }
 
-        // Khu vực thông tin AI nhỏ ở gần dưới
+        // Khu vực thông tin AI
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 88.dp),
+                .padding(bottom = 110.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SmallInfoHud(
@@ -122,14 +139,78 @@ fun DrivingScreen(
             )
         }
 
-        // Nút kết thúc nhỏ gọn
+        // Hiển thị lỗi kết thúc hành trình
+        endTripError?.let { message ->
+            WarningHud(
+                text = message,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 72.dp)
+            )
+        }
+
+        // Nút kết thúc hành trình
         Button(
-            onClick = onEndTrip,
+            onClick = {
+                coroutineScope.launch {
+
+                    isEndingTrip = true
+                    endTripError = null
+
+                    try {
+                        val tripId =
+                            TripSession.currentTripId
+
+                        if (tripId == null) {
+                            endTripError =
+                                "Không tìm thấy hành trình hiện tại"
+
+                            return@launch
+                        }
+
+                        RetrofitClient.api.endTrip(
+                            tripId = tripId,
+                            request = TripEndRequest(
+                                endedAt =
+                                    OffsetDateTime.now().toString(),
+
+                                endLatitude =
+                                    gpsData.latitude,
+
+                                endLongitude =
+                                    gpsData.longitude,
+
+                                distanceKm = null,
+                                averageSpeedKmh = null,
+                                maxSpeedKmh = null
+                            )
+                        )
+
+                        TripSession.clear()
+
+                        onEndTrip()
+
+                    } catch (e: Exception) {
+                        endTripError =
+                            "Không thể kết thúc hành trình"
+
+                    } finally {
+                        isEndingTrip = false
+                    }
+                }
+            },
+            enabled = !isEndingTrip,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 20.dp)
         ) {
-            Text("Kết thúc hành trình")
+            Text(
+                text = if (isEndingTrip) {
+                    "Đang kết thúc..."
+                } else {
+                    "Kết thúc hành trình"
+                }
+            )
         }
     }
 }
@@ -143,7 +224,9 @@ private fun SpeedHud(
         modifier = modifier
             .size(96.dp)
             .background(
-                color = Color.Black.copy(alpha = 0.35f),
+                color = Color.Black.copy(
+                    alpha = 0.35f
+                ),
                 shape = RoundedCornerShape(18.dp)
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -171,7 +254,9 @@ private fun SmallInfoHud(
     Box(
         modifier = Modifier
             .background(
-                color = Color.Black.copy(alpha = 0.35f),
+                color = Color.Black.copy(
+                    alpha = 0.35f
+                ),
                 shape = RoundedCornerShape(12.dp)
             )
             .padding(
@@ -196,7 +281,9 @@ private fun WarningHud(
     Box(
         modifier = modifier
             .background(
-                color = Color.Black.copy(alpha = 0.45f),
+                color = Color.Black.copy(
+                    alpha = 0.45f
+                ),
                 shape = RoundedCornerShape(14.dp)
             )
             .padding(

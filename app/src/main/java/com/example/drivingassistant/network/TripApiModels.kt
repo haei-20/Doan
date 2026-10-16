@@ -66,3 +66,46 @@ data class TripEndRequest(
     @SerializedName("max_speed_kmh")
     val maxSpeedKmh: Double? = null
 )
+
+data class TripDetailResponse(
+    val id: Long,
+
+    @SerializedName("started_at")
+    val startedAt: String,
+
+    @SerializedName("ended_at")
+    val endedAt: String?,
+
+    @SerializedName("start_latitude")
+    val startLatitude: Double?,
+
+    @SerializedName("start_longitude")
+    val startLongitude: Double?,
+
+    @SerializedName("end_latitude")
+    val endLatitude: Double?,
+
+    @SerializedName("end_longitude")
+    val endLongitude: Double?,
+
+    @SerializedName("distance_km")
+    val distanceKm: Double?,
+
+    @SerializedName("average_speed_kmh")
+    val averageSpeedKmh: Double?,
+
+    @SerializedName("max_speed_kmh")
+    val maxSpeedKmh: Double?,
+
+    @SerializedName("created_at")
+    val createdAt: String,
+
+    @SerializedName("total_warnings")
+    val totalWarnings: Int,
+
+    @SerializedName("attention_warnings")
+    val attentionWarnings: Int,
+
+    @SerializedName("danger_warnings")
+    val dangerWarnings: Int
+)

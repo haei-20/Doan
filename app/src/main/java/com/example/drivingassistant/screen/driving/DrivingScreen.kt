@@ -104,7 +104,7 @@ fun DrivingScreen(
             )
         }
 
-        // Chỉ cảnh báo khi GPS có vấn đề
+        // Cảnh báo trạng thái GPS
         if (
             gpsData.status == GpsStatus.WEAK ||
             gpsData.status == GpsStatus.WAITING ||
@@ -123,11 +123,11 @@ fun DrivingScreen(
             )
         }
 
-        // Khu vực thông tin AI
+        // Thông tin AI
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 110.dp),
+                .padding(bottom = 88.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SmallInfoHud(
@@ -139,7 +139,7 @@ fun DrivingScreen(
             )
         }
 
-        // Hiển thị lỗi kết thúc hành trình
+        // Hiển thị lỗi nếu kết thúc hành trình thất bại
         endTripError?.let { message ->
             WarningHud(
                 text = message,
@@ -158,8 +158,7 @@ fun DrivingScreen(
                     endTripError = null
 
                     try {
-                        val tripId =
-                            TripSession.currentTripId
+                        val tripId = TripSession.currentTripId
 
                         if (tripId == null) {
                             endTripError =
@@ -181,7 +180,9 @@ fun DrivingScreen(
                                     gpsData.longitude,
 
                                 distanceKm = null,
+
                                 averageSpeedKmh = null,
+
                                 maxSpeedKmh = null
                             )
                         )
@@ -199,7 +200,9 @@ fun DrivingScreen(
                     }
                 }
             },
+
             enabled = !isEndingTrip,
+
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 20.dp)
@@ -215,6 +218,7 @@ fun DrivingScreen(
     }
 }
 
+
 @Composable
 private fun SpeedHud(
     speed: Int,
@@ -229,8 +233,10 @@ private fun SpeedHud(
                 ),
                 shape = RoundedCornerShape(18.dp)
             ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        horizontalAlignment =
+            Alignment.CenterHorizontally,
+        verticalArrangement =
+            Arrangement.Center
     ) {
         Text(
             text = speed.toString(),
@@ -246,6 +252,7 @@ private fun SpeedHud(
         )
     }
 }
+
 
 @Composable
 private fun SmallInfoHud(
@@ -273,6 +280,7 @@ private fun SmallInfoHud(
     }
 }
 
+
 @Composable
 private fun WarningHud(
     text: String,
@@ -299,6 +307,7 @@ private fun WarningHud(
         )
     }
 }
+
 
 private fun gpsStatusText(
     status: GpsStatus

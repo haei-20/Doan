@@ -5,15 +5,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.drivingassistant.screen.driving.DrivingScreen
-import com.example.drivingassistant.screen.home.HomeScreen
-import com.example.drivingassistant.screen.summary.TripSummaryScreen
 import com.example.drivingassistant.screen.history.HistoryScreen
 import com.example.drivingassistant.screen.history.TripDetailScreen
+import com.example.drivingassistant.screen.home.HomeScreen
 import com.example.drivingassistant.screen.settings.SettingsScreen
+import com.example.drivingassistant.screen.summary.TripSummaryScreen
 
 object Routes {
     const val HOME = "home"
@@ -30,7 +32,6 @@ fun DrivingAssistantApp(
     isDarkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit
 ) {
-
     val navController = rememberNavController()
 
     Scaffold(
@@ -43,20 +44,24 @@ fun DrivingAssistantApp(
             modifier = Modifier.padding(innerPadding)
         ) {
 
+            // Home
             composable(Routes.HOME) {
                 HomeScreen(
                     onStartTrip = {
                         navController.navigate(Routes.DRIVING)
                     },
+
                     onOpenHistory = {
                         navController.navigate(Routes.HISTORY)
                     },
+
                     onOpenSettings = {
                         navController.navigate(Routes.SETTINGS)
                     }
                 )
             }
 
+            // Driving
             composable(Routes.DRIVING) {
                 DrivingScreen(
                     onEndTrip = {
@@ -67,6 +72,7 @@ fun DrivingAssistantApp(
                 )
             }
 
+            // Summary
             composable(Routes.SUMMARY) {
                 TripSummaryScreen(
                     onBackHome = {
@@ -77,18 +83,42 @@ fun DrivingAssistantApp(
                     }
                 )
             }
+
+            // History
             composable(Routes.HISTORY) {
                 HistoryScreen(
-                    onTripClick = {
-                        navController.navigate(Routes.TRIP_DETAIL)
+                    onTripClick = { tripId ->
+
+                        navController.navigate(
+                            "${Routes.TRIP_DETAIL}/$tripId"
+                        )
                     }
                 )
             }
 
-            composable(Routes.TRIP_DETAIL) {
-                TripDetailScreen()
+            // Trip Detail
+            composable(
+                route = "${Routes.TRIP_DETAIL}/{tripId}",
+
+                arguments = listOf(
+                    navArgument("tripId") {
+                        type = NavType.LongType
+                    }
+                )
+            ) { backStackEntry ->
+
+                val tripId =
+                    backStackEntry.arguments
+                        ?.getLong("tripId")
+
+                if (tripId != null) {
+                    TripDetailScreen(
+                        tripId = tripId
+                    )
+                }
             }
 
+            // Settings
             composable(Routes.SETTINGS) {
                 SettingsScreen(
                     isDarkMode = isDarkMode,

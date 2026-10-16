@@ -2,7 +2,7 @@ import logging
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import APP_ENV
@@ -10,6 +10,7 @@ from app.database import get_db, test_database_connection
 from app.models import Trip, WarningEvent
 from app.schemas import (
     TripCreate,
+    TripDetailResponse,
     TripEnd,
     TripResponse,
     WarningCreate,
@@ -205,3 +206,53 @@ def get_trip_warnings(
     warnings = db.scalars(statement).all()
 
     return warnings
+
+@app.get(
+    "/trips/{trip_id}",
+    response_model=TripDetailResponse
+)
+def get_trip_detail(
+    trip_id: int,
+    db: Session = Depends(get_db)
+):
+    trip = db.get(Trip, trip_id)
+
+    if trip is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Trip not found"
+        )
+
+    total_warnings = db.scalar(
+        select(func.count(WarningEvent.id))
+        .where(
+            WarningEvent.trip_id == trip_id
+        )
+    ) or 0
+
+    attention_warnings = db.scalar(
+        select(func.count(WarningEvent.id))
+        .where(
+            WarningEvent.trip_id == trip_id,
+            WarningEvent.severity == "ATTENTION"
+        )
+    ) or 0
+
+    danger_warnings = db.scalar(
+        select(func.count(WarningEvent.id))
+        .where(
+            WarningEvent.trip_id == trip_id,
+            WarningEvent.severity == "DANGER"
+        )
+    ) or 0
+
+    trip_data = TripResponse.model_validate(
+        trip
+    )
+
+    return TripDetailResponse(
+        **trip_data.model_dump(),
+        total_warnings=total_warnings,
+        attention_warnings=attention_warnings,
+        danger_warnings=danger_warnings
+    )

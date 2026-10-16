@@ -42,6 +42,11 @@ class TripResponse(BaseModel):
 
     created_at: datetime
 
+class TripDetailResponse(TripResponse):
+    total_warnings: int
+    attention_warnings: int
+    danger_warnings: int
+
 class WarningCreate(BaseModel):
     warning_type: str
 

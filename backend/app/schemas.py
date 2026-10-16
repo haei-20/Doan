@@ -1,3 +1,4 @@
+from typing import Literal
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
@@ -40,3 +41,48 @@ class TripResponse(BaseModel):
     max_speed_kmh: float | None
 
     created_at: datetime
+
+class WarningCreate(BaseModel):
+    warning_type: str
+
+    severity: Literal[
+        "ATTENTION",
+        "DANGER"
+    ]
+
+    message: str | None = None
+
+    speed_kmh: float | None = None
+
+    latitude: float | None = None
+    longitude: float | None = None
+
+    confidence: float | None = None
+
+    details: dict | None = None
+
+    occurred_at: datetime | None = None
+
+
+class WarningResponse(BaseModel):
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
+    id: int
+    trip_id: int
+
+    warning_type: str
+    severity: str
+    message: str | None
+
+    speed_kmh: float | None
+
+    latitude: float | None
+    longitude: float | None
+
+    confidence: float | None
+
+    details: dict | None
+
+    occurred_at: datetime

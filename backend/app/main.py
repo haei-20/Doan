@@ -7,8 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.config import APP_ENV
 from app.database import get_db, test_database_connection
-from app.models import Trip
-from app.schemas import TripCreate, TripEnd, TripResponse
+from app.models import Trip, WarningEvent
+from app.schemas import (
+    TripCreate,
+    TripEnd,
+    TripResponse,
+    WarningCreate,
+    WarningResponse,
+)
 
 
 logging.basicConfig(
@@ -129,3 +135,73 @@ def end_trip(
     db.refresh(trip)
 
     return trip
+
+@app.post(
+    "/trips/{trip_id}/warnings",
+    response_model=WarningResponse,
+    status_code=201
+)
+def create_warning(
+    trip_id: int,
+    warning_data: WarningCreate,
+    db: Session = Depends(get_db)
+):
+    trip = db.get(Trip, trip_id)
+
+    if trip is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Trip not found"
+        )
+
+    warning = WarningEvent(
+        trip_id=trip_id,
+        warning_type=warning_data.warning_type,
+        severity=warning_data.severity,
+        message=warning_data.message,
+        speed_kmh=warning_data.speed_kmh,
+        latitude=warning_data.latitude,
+        longitude=warning_data.longitude,
+        confidence=warning_data.confidence,
+        details=warning_data.details,
+        occurred_at=(
+            warning_data.occurred_at
+            or datetime.now(timezone.utc)
+        )
+    )
+
+    db.add(warning)
+    db.commit()
+    db.refresh(warning)
+
+    return warning
+
+@app.get(
+    "/trips/{trip_id}/warnings",
+    response_model=list[WarningResponse]
+)
+def get_trip_warnings(
+    trip_id: int,
+    db: Session = Depends(get_db)
+):
+    trip = db.get(Trip, trip_id)
+
+    if trip is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Trip not found"
+        )
+
+    statement = (
+        select(WarningEvent)
+        .where(
+            WarningEvent.trip_id == trip_id
+        )
+        .order_by(
+            WarningEvent.occurred_at.asc()
+        )
+    )
+
+    warnings = db.scalars(statement).all()
+
+    return warnings

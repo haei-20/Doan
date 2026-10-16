@@ -11,16 +11,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import com.example.drivingassistant.model.GpsData
+import com.example.drivingassistant.network.RetrofitClient
+import com.example.drivingassistant.network.TripCreateRequest
+import com.example.drivingassistant.network.TripSession
+import com.example.drivingassistant.service.LocationTracker
+import kotlinx.coroutines.launch
+import java.time.OffsetDateTime
 
 @Composable
 fun HomeScreen(
@@ -29,8 +37,15 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     val context = LocalContext.current
+
+    val locationTracker = remember {
+        LocationTracker(context.applicationContext)
+    }
+
+    var gpsData by remember {
+        mutableStateOf(GpsData())
+    }
 
     fun cameraPermissionGranted(): Boolean {
         return ContextCompat.checkSelfPermission(
@@ -66,6 +81,53 @@ fun HomeScreen(
             hasLocationPermission = locationPermissionGranted()
         }
 
+    /*
+     * Bắt đầu lấy GPS ngay tại HomeScreen.
+     * Khi rời HomeScreen thì tự dừng LocationTracker.
+     */
+    DisposableEffect(
+        locationTracker,
+        hasLocationPermission
+    ) {
+        if (hasLocationPermission) {
+            locationTracker.start { newGpsData ->
+                gpsData = newGpsData
+            }
+        }
+
+        onDispose {
+            locationTracker.stop()
+        }
+    }
+
+    var backendStatus by remember {
+        mutableStateOf("Đang kiểm tra backend...")
+    }
+
+    LaunchedEffect(Unit) {
+        backendStatus = try {
+            val response = RetrofitClient.api.getHealth()
+
+            if (response.status == "ok") {
+                "Backend: Đã kết nối"
+            } else {
+                "Backend: Có lỗi"
+            }
+        } catch (e: Exception) {
+            "Backend: Mất kết nối"
+        }
+    }
+
+    val coroutineScope = rememberCoroutineScope()
+
+    var isStartingTrip by remember {
+        mutableStateOf(false)
+    }
+
+    var startTripError by remember {
+        mutableStateOf<String?>(null)
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -75,6 +137,21 @@ fun HomeScreen(
 
         Text(
             text = "Driving Assistant"
+        )
+
+        Text(
+            text = backendStatus
+        )
+
+        Text(
+            text = if (
+                gpsData.latitude != null &&
+                gpsData.longitude != null
+            ) {
+                "GPS bắt đầu: Đã xác định vị trí"
+            } else {
+                "GPS bắt đầu: Đang lấy vị trí..."
+            }
         )
 
         Text(
@@ -108,10 +185,63 @@ fun HomeScreen(
         }
 
         Button(
-            onClick = onStartTrip,
-            enabled = hasCameraPermission && hasLocationPermission
+            onClick = {
+                coroutineScope.launch {
+
+                    isStartingTrip = true
+                    startTripError = null
+
+                    try {
+                        val trip =
+                            RetrofitClient.api.createTrip(
+                                TripCreateRequest(
+                                    startedAt =
+                                        OffsetDateTime.now().toString(),
+
+                                    startLatitude =
+                                        gpsData.latitude,
+
+                                    startLongitude =
+                                        gpsData.longitude
+                                )
+                            )
+
+                        TripSession.startTrip(
+                            trip.id
+                        )
+
+                        onStartTrip()
+
+                    } catch (e: Exception) {
+                        startTripError =
+                            "Không thể tạo hành trình"
+
+                    } finally {
+                        isStartingTrip = false
+                    }
+                }
+            },
+
+            enabled =
+                hasCameraPermission &&
+                        hasLocationPermission &&
+                        gpsData.latitude != null &&
+                        gpsData.longitude != null &&
+                        !isStartingTrip
         ) {
-            Text("Bắt đầu hành trình")
+            Text(
+                text = if (isStartingTrip) {
+                    "Đang bắt đầu..."
+                } else {
+                    "Bắt đầu hành trình"
+                }
+            )
+        }
+
+        startTripError?.let { message ->
+            Text(
+                text = message
+            )
         }
 
         Button(

@@ -9,6 +9,7 @@ enum class TrafficLightColor {
 /**
  * Tra cứu ý nghĩa của các nhãn trong labels.txt
  * (mã biển theo QCVN 41:2019/BGTVT + 3 class đèn).
+ * Tên biển lấy theo classes_vie.txt của bộ dữ liệu VNTS (Kaggle maitam/vietnamese-traffic-signs).
  */
 object TrafficSignCatalog {
 
@@ -18,6 +19,7 @@ object TrafficSignCatalog {
         "P.104" to "Cấm xe máy",
         "P.106a" to "Cấm xe ô tô tải",
         "P.107" to "Cấm ô tô khách và ô tô tải",
+        "P.111" to "Cấm xe hai và ba bánh",
         "P.117" to "Hạn chế chiều cao",
         "P.123a" to "Cấm rẽ trái",
         "P.123b" to "Cấm rẽ phải",
@@ -29,8 +31,12 @@ object TrafficSignCatalog {
         "P.130" to "Cấm dừng xe và đỗ xe",
         "P.131a" to "Cấm đỗ xe",
         "P.137" to "Cấm rẽ trái và rẽ phải",
+        "P.139" to "Cấm đi thẳng và rẽ phải",
+        "B.8a" to "Cấm xe sơ-mi rơ-moóc",
+        "R.301e" to "Các xe chỉ được rẽ trái",
         "R.302a" to "Hướng phải đi vòng chướng ngại vật",
         "R.303" to "Nơi giao nhau chạy theo vòng xuyến",
+        "R.415a" to "Biển gộp làn đường theo phương tiện",
         "I.407a" to "Đường một chiều",
         "I.409" to "Chỗ quay xe",
         "I.434a" to "Bến xe buýt",
@@ -39,15 +45,16 @@ object TrafficSignCatalog {
         "W.202b" to "Nhiều chỗ ngoặt nguy hiểm liên tiếp",
         "W.203b" to "Đường bị hẹp bên trái",
         "W.203c" to "Đường bị hẹp bên phải",
-        "W.205a" to "Đường giao nhau",
-        "W.205b" to "Đường giao nhau",
-        "W.205c" to "Đường giao nhau",
+        "W.205a" to "Giao nhau với đường đồng cấp",
+        "W.205b" to "Đường giao nhau (ngã ba bên trái)",
+        "W.205c" to "Đường giao nhau (ngã ba bên phải)",
         "W.207" to "Giao nhau với đường không ưu tiên",
         "W.210" to "Giao nhau với đường sắt có rào chắn",
         "W.221b" to "Đường lồi lõm",
         "W.224" to "Đường người đi bộ cắt ngang",
         "W.225" to "Trẻ em",
         "W.233" to "Nguy hiểm khác",
+        "W.239b" to "Chiều cao tĩnh không thực tế",
         "W.245a" to "Đi chậm",
         "W.246a" to "Chú ý chướng ngại vật",
         "W.246c" to "Chú ý chướng ngại vật",
@@ -102,7 +109,16 @@ object TrafficSignCatalog {
         label.substringBefore("*")
 
     /**
+     * Biển có tên tiếng Việt trong danh mục (đọc được cho người lái).
+     */
+    fun hasName(label: String): Boolean =
+        speedLimitKmh(label) != null ||
+                lightColor(label) != null ||
+                signCode(label) in signNames
+
+    /**
      * Tên hiển thị / đọc cho người lái.
+     * Biển chưa có trong danh mục thì hiện "Biển báo", không đọc mã như "B.8a".
      */
     fun displayName(label: String): String {
 
@@ -121,7 +137,7 @@ object TrafficSignCatalog {
         val code = signCode(label)
         val extra = label.substringAfter("*", "").trim()
 
-        val name = signNames[code] ?: return "Biển $code"
+        val name = signNames[code] ?: return "Biển báo"
 
         return if (extra.isNotEmpty()) "$name ($extra)" else name
     }

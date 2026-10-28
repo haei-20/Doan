@@ -36,8 +36,25 @@ class TrafficSignCatalogTest {
         // Biển kèm phần phụ sau dấu *
         assertEquals("Cấm xe ô tô tải (Xe tải)", TrafficSignCatalog.displayName("P.106a*Xe tải"))
 
-        // Mã chưa có tên -> đọc theo mã
-        assertEquals("Biển B.8a", TrafficSignCatalog.displayName("B.8a"))
+        assertEquals("Cấm xe sơ-mi rơ-moóc", TrafficSignCatalog.displayName("B.8a"))
+
+        // Mã chưa có tên -> không hiện / đọc mã khó hiểu
+        assertEquals("Biển báo", TrafficSignCatalog.displayName("X.999"))
+        assertFalse(TrafficSignCatalog.hasName("X.999"))
+    }
+
+    @Test
+    fun everyModelLabelHasName() {
+        // Unit test chạy trong thư mục module app
+        val labels =
+            java.io.File("src/main/assets/labels.txt")
+                .readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+
+        val missing = labels.filterNot { TrafficSignCatalog.hasName(it) }
+
+        assertTrue("Nhãn chưa có tên: $missing", missing.isEmpty())
     }
 
     @Test

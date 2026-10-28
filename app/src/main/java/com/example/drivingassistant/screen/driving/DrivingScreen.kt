@@ -646,8 +646,9 @@ private fun handleTrafficWarnings(
 ) {
     val speedKmh = gpsData.speedKmh
 
-    // 1. Biển báo mới xuất hiện -> đọc tên biển, nhiều biển thì đọc lần lượt
-    state.newSigns.forEach { sign ->
+    // 1. Biển báo mới xuất hiện -> đọc tên biển, nhiều biển thì đọc lần lượt.
+    // Biển chưa có tên trong danh mục thì chỉ hiện thẻ, không đọc
+    state.newSigns.filter { TrafficSignCatalog.hasName(it.label) }.forEach { sign ->
         warningNotifier.notifyWarning(
             warningKey = "sign_${sign.label}",
             message = TrafficSignCatalog.displayName(sign.label),

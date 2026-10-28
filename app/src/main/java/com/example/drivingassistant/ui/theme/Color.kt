@@ -20,7 +20,6 @@ val Day100 = Color(0xFFE8ECF3)
 val StatusGood = Color(0xFF2EBD59)
 val StatusAttention = Color(0xFFFFB020)
 val StatusDanger = Color(0xFFE5484D)
-val StatusIdle = Color(0xFF8A94A6)
 
 // Màu đèn giao thông
 val LightRed = Color(0xFFFF3B30)

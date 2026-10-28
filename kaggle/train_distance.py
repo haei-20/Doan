@@ -46,6 +46,9 @@ def validation_types():
             return super().fitness
 
         def process(self, *args, **kwargs):
+            # Fork never resets depth metrics between validations; an epoch with
+            # no depth match would otherwise reuse the previous epoch's MAE.
+            self._mean_dist_met.fill(-1)
             pred = np.concatenate(self.stats["pred_dist"])
             target = np.concatenate(self.stats["target_dist"])
             valid = np.isfinite(pred) & np.isfinite(target) & (target > 0)
@@ -250,8 +253,13 @@ def train(dataset, weights, fork, output, *, epochs=50, batch=8, imgsz=640,
             raise RuntimeError("Training must preserve author's distance loss")
     model.add_callback("on_train_start", verify_training_head)
     commit = subprocess.check_output(["git", "-C", str(fork), "rev-parse", "HEAD"], text=True).strip()
-    packages = {name: importlib.metadata.version(name) for name in
-                ("torch", "torchvision", "numpy", "opencv-python", "ultralytics")}
+    packages = {}
+    for name in ("torch", "torchvision", "numpy", "opencv-python", "opencv-python-headless",
+                 "opencv-contrib-python", "ultralytics"):
+        try:
+            packages[name] = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            packages[name] = None
     record = {"args": args, "smoke_only": smoke, "checkpoint": str(weights),
               "checkpoint_sha256": hashlib.sha256(weights.read_bytes()).hexdigest(),
               "original_names": original_names, "target_names": NAMES, "fork_commit": commit,

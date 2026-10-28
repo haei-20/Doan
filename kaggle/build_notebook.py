@@ -42,7 +42,7 @@ def module_cells(filename, groups):
 markdown("""
     # Fine-tune YOLO11-dist trên PHENIKAA — Kaggle
 
-    Notebook gồm **22 ô code riêng**, đánh số **01 → 22**, trong **12 phần** bên dưới.
+    Notebook gồm **34 ô code nhỏ**, đánh số **01 → 34**, trong **12 phần** bên dưới.
     Chạy từng ô từ trên xuống; ô định nghĩa hàm cũng cần chạy trước ô gọi hàm.
     Mỗi bước có code riêng; các hàm chuẩn bị dữ liệu,
     huấn luyện và đánh giá được chia thành cell Python có thể đọc và chạy trực tiếp.
@@ -70,6 +70,8 @@ markdown("""
 
     Tên ba nguồn đã điền theo ảnh. Để ba đường dẫn override là `None` để tự tìm;
     chỉ điền `Path(...)` nếu có nhiều bản trùng nhau. Đường dẫn ổ `D:` chỉ tồn tại trên máy local.
+
+    ### 1.1. Tên input trên Kaggle
 """)
 code('''
     from pathlib import Path
@@ -84,19 +86,40 @@ code('''
     RAW_ROOT_OVERRIDE = None
     CALIB_ROOT_OVERRIDE = None
     WEIGHTS_OVERRIDE = None
+    print("Input:", INPUT_ROOT, DATASET_SLUG, CALIBRATION_SLUG, MODEL_SLUG)
+''')
+markdown("""
+    ### 1.2. Tham số chuyển dữ liệu
 
+    Seed, tỷ lệ chia tập và số frame lấy từ mỗi sequence. Đặt `MAX_FRAMES_PER_SEQUENCE = 30`
+    nếu chỉ muốn thử nhanh.
+""")
+code('''
     SEED = 42
     SPLIT_FILE = None
     SPLIT_RATIOS = (0.8, 0.1, 0.1)
     FRAME_STRIDE = 1
     MAX_FRAMES_PER_SEQUENCE = None  # Đặt 30 để thử chuyển đổi nhanh.
     MAX_WIDTH = 1280
+''')
+markdown("""
+    ### 1.3. Tham số huấn luyện
+
+    Số epoch, batch, kích thước ảnh, learning rate và GPU. Thiếu VRAM thì giảm `BATCH`.
+""")
+code('''
     EPOCHS, BATCH, IMGSZ, WORKERS = 50, 8, 640, 2
     LR0 = 1e-4
     DEVICE = 0  # Một GPU; giảm BATCH xuống 4 hoặc 2 nếu thiếu VRAM.
     RUN_FULL_TRAIN = True
     RUN_TEST = False  # Chỉ bật sau khi chốt checkpoint bằng validation.
+''')
+markdown("""
+    ### 1.4. Thư mục làm việc và mã lần chạy
 
+    Mỗi lần chạy ô này sinh `RUN_ID` mới nên thư mục output không bị trùng.
+""")
+code('''
     WORK = Path("/kaggle/working")
     WORK.mkdir(parents=True, exist_ok=True)
     FORK = WORK / "yolo11-distance-estimation"
@@ -115,8 +138,13 @@ markdown("""
     sẽ in các lựa chọn để bạn điền override; không tự chọn một file `best.pt` bất kỳ.
 """)
 module_cells("resolve_inputs.py", [
-    (None, "2.1. Hàm tìm input", "Tìm dataset, calibration và checkpoint trong các mount Kaggle."),
-    ("resolve_inputs", "2.2. Hàm giải quyết ba đường dẫn", "Kiểm tra override và báo lỗi cụ thể khi input thiếu hoặc trùng.")])
+    (None, "2.1. Hàm tìm thư mục mount", "Liệt kê các thư mục Kaggle đã mount cho mỗi input."),
+    ("_candidates", "2.2. Hàm liệt kê và chọn ứng viên", "Tìm file/thư mục khớp tên; báo lỗi nếu thiếu hoặc có nhiều bản."),
+    ("_directory_override", "2.3. Hàm kiểm tra override và calibration", "Kiểm tra đường dẫn bạn tự điền và hai file calibration."),
+    ("resolve_inputs", "2.4. Hàm xác định ba đường dẫn", "Ghép các hàm trên để trả về dữ liệu, calibration và checkpoint.")])
+markdown("""
+    ### 2.5. Chạy tìm đường dẫn
+""")
 code('''
     paths = resolve_inputs(INPUT_ROOT, dataset_slug=DATASET_SLUG,
                           calibration_slug=CALIBRATION_SLUG, model_slug=MODEL_SLUG,
@@ -131,6 +159,8 @@ markdown("""
 
     Giữ PyTorch/CUDA, NumPy và OpenCV của Kaggle. Cài fork với `--no-deps` và bổ sung
     dependency còn thiếu. Nếu đã import Ultralytics trước đó, restart session và chạy từ đầu.
+
+    ### 3.1. Tải fork đúng commit
 """)
 code('''
     if any(name == "ultralytics" or name.startswith("ultralytics.") for name in sys.modules):
@@ -138,11 +168,27 @@ code('''
     if not FORK.exists():
         subprocess.run(["git", "clone", "https://github.com/daflh/yolo11-distance-estimation.git", str(FORK)], check=True)
     subprocess.run(["git", "-C", str(FORK), "checkout", "--detach", FORK_COMMIT], check=True)
+    print("Fork commit:", FORK_COMMIT)
+''')
+markdown("""
+    ### 3.2. Cài fork và thư viện còn thiếu
+
+    Cài fork ở chế độ `-e --no-deps` để giữ PyTorch của Kaggle.
+""")
+code('''
     subprocess.run([sys.executable, "-m", "pip", "install", "--no-deps", "-e", str(FORK)], check=True)
     optional = {"polars": "polars", "thop": "ultralytics-thop>=2.0.0", "torchinfo": "torchinfo>=1.8.0"}
     missing = [package for module, package in optional.items() if importlib.util.find_spec(module) is None]
     if missing:
         subprocess.run([sys.executable, "-m", "pip", "install", *missing], check=True)
+    print("Đã cài thêm:", missing or "không cần")
+''')
+markdown("""
+    ### 3.3. Import và kiểm tra GPU
+
+    Phải import đúng Ultralytics trong thư mục fork; nếu báo sai thì restart session.
+""")
+code('''
     sys.path.insert(0, str(FORK))
 
     import torch, cv2, numpy as np, yaml, ultralytics
@@ -160,6 +206,8 @@ markdown("""
     File `.pt` trong Models có thể được đổi tên. Kiểm tra thực tế phải còn task `dist`
     và head `Dist`. Checkpoint KITTI gốc dự kiến có bảy lớp; ba lớp sẽ được cấu hình
     khi fine-tune. Chỉ mở checkpoint từ nguồn bạn tin cậy.
+
+    ### 4.1. Kiểm tra checkpoint YOLO11-dist
 """)
 code('''
     from ultralytics import YOLO, settings
@@ -171,7 +219,13 @@ code('''
         raise ValueError("Checkpoint trong Models không phải YOLO11-dist. Upload đúng pretrained của tác giả.")
     print("Checkpoint:", WEIGHTS, "Classes:", checkpoint.names)
     del checkpoint
+''')
+markdown("""
+    ### 4.2. Đọc calibration CAM_P_F
 
+    In kích thước ảnh và kiểu camera để đối chiếu với dữ liệu.
+""")
+code('''
     camera = json.loads((CALIB_ROOT / "Camera_Intrinsics.json").read_text(encoding="utf-8-sig"))["CAM_P_F"]
     extrinsic = json.loads((CALIB_ROOT / "Sensor_Extrinsics.json").read_text(encoding="utf-8-sig"))["CAM_P_F"]
     print("CAM_P_F:", camera["image_width"], "x", camera["image_height"], camera["camera_model"])
@@ -186,9 +240,16 @@ markdown("""
     được ghi vào `conversion.json` và loại trước khi chia tập.
 """)
 module_cells("prepare_phenikaa.py", [
-    (None, "5.1. Đọc nhãn và biến đổi hình học", "Dựng hộp 3D, chuyển hệ camera, cắt mặt phẳng gần và chiếu bbox."),
-    ("assign_splits", "5.2. Chia train/validation/test theo sequence", "Cố định seed; không trộn frame cùng sequence giữa các tập."),
-    ("prepare", "5.3. Hàm chuyển đổi và xuất dữ liệu", "Xuất ảnh, nhãn 8 cột, manifest, thống kê và overlay.")])
+    (None, "5.1. Import, tên lớp và đọc nhãn", "Khai báo ba lớp và hàm đọc file nhãn TXT của PHENIKAA."),
+    ("box_corners", "5.2. Hộp 3D và đổi hệ toạ độ", "Dựng 8 góc hộp, chuyển sang hệ camera, cắt phần sau mặt phẳng gần."),
+    ("projected_label", "5.3. Chiếu hộp ra bbox 2D", "Tạo một dòng nhãn 8 cột: lớp, bbox chuẩn hoá và XYZ theo mét."),
+    ("assign_splits", "5.4. Chia train/validation/test theo sequence", "Cố định seed; không trộn frame cùng sequence giữa các tập."),
+    ("prepare", "5.5. Hàm chuyển đổi và xuất dữ liệu", "Xuất ảnh, nhãn 8 cột, manifest, thống kê và overlay.")])
+markdown("""
+    ### 5.6. Chạy chuyển đổi
+
+    Bước này lâu nhất trước khi train; có thể mất vài phút tuỳ số frame.
+""")
 code('''
     prepare(RAW_ROOT, CALIB_ROOT, DATASET, seed=SEED, ratios=SPLIT_RATIOS,
             split_file=SPLIT_FILE, max_width=MAX_WIDTH, frame_stride=FRAME_STRIDE,
@@ -203,11 +264,16 @@ markdown("""
     GT–prediction một-một tại IoU 0.5 và chặn fitness vô hạn khi chưa có depth match.
 """)
 module_cells("train_distance.py", [
-    (None, "6.1. Ghép detection và bảo vệ fitness", "Kế thừa trainer/validator của fork; không thay kiến trúc hoặc loss distance."),
-    ("validate_dataset", "6.2. Kiểm tra nhãn và rò rỉ sequence", "Kiểm tra tám cột, class ID, bbox, đơn vị, manifest và giao sequence."),
-    ("stage_dataset", "6.3. Tạo tập chạy thử nhỏ", "Tối đa 16 ảnh mỗi split cho smoke train; hỗ trợ staging input chỉ đọc."),
-    ("train", "6.4. Hàm fine-tune và lưu cấu hình", "Khởi tạo từ pretrained; ghi hash checkpoint, commit, môi trường và log."),
-    ("evaluate", "6.5. Hàm đánh giá", "Detection, MAE/RMSE theo mét, MRE phần trăm và tỷ lệ GT có depth match.")])
+    (None, "6.1. Ghép cặp GT với dự đoán", "Ghép một-một theo IoU 0.5, giống thứ tự ghép của fork."),
+    ("validation_types", "6.2. Validator và fitness có kiểm tra", "Kế thừa trainer/validator của fork; reset MAE mỗi lần validate, không đổi head/loss."),
+    ("validate_dataset", "6.3. Kiểm tra nhãn và rò rỉ sequence", "Kiểm tra tám cột, class ID, bbox, đơn vị, manifest và giao sequence."),
+    ("stage_dataset", "6.4. Sao chép dữ liệu sang thư mục ghi được", "Input Kaggle chỉ đọc; copy nhãn và tạo symlink ảnh."),
+    ("make_smoke_dataset", "6.5. Tạo tập chạy thử nhỏ", "Tối đa 16 ảnh mỗi split cho smoke train."),
+    ("train", "6.6. Hàm fine-tune và lưu cấu hình", "Khởi tạo từ pretrained; ghi hash checkpoint, commit, môi trường và log."),
+    ("evaluate", "6.7. Hàm đánh giá", "Detection, MAE/RMSE theo mét, MRE phần trăm và tỷ lệ GT có depth match.")])
+markdown("""
+    ### 6.8. Chạy kiểm tra dữ liệu đã chuyển
+""")
 code('''
     dataset_stats = validate_dataset(DATASET)
     print(json.dumps(dataset_stats, indent=2))
@@ -326,12 +392,15 @@ markdown("""
     MAE 0.981 m / MRE 4.48% trên KITTI là kết quả tác giả, không phải kết quả PHENIKAA của notebook.
 """)
 cell_labels = [
-    "Cấu hình input và tham số", "Hàm tìm thư mục input", "Hàm xác định ba đường dẫn",
-    "Chạy tìm dữ liệu, calibration và checkpoint", "Cài fork YOLO11-dist",
-    "Kiểm tra checkpoint và calibration", "Hàm đọc nhãn và chiếu hình học",
-    "Hàm chia sequence", "Hàm chuyển đổi dữ liệu", "Chạy chuyển đổi PHENIKAA",
-    "Hàm ghép detection và bảo vệ fitness", "Hàm kiểm tra nhãn 8 cột",
-    "Hàm tạo dữ liệu chạy thử", "Hàm fine-tune", "Hàm đánh giá",
+    "Tên input Kaggle", "Tham số chuyển dữ liệu", "Tham số huấn luyện", "Thư mục làm việc",
+    "Hàm tìm thư mục mount", "Hàm chọn ứng viên", "Hàm kiểm tra override",
+    "Hàm xác định ba đường dẫn", "Chạy tìm dữ liệu, calibration và checkpoint",
+    "Tải fork", "Cài fork và thư viện", "Import và kiểm tra GPU",
+    "Kiểm tra checkpoint", "Đọc calibration",
+    "Hàm đọc nhãn", "Hàm hộp 3D", "Hàm chiếu bbox", "Hàm chia sequence",
+    "Hàm chuyển đổi dữ liệu", "Chạy chuyển đổi PHENIKAA",
+    "Hàm ghép cặp", "Validator và fitness", "Hàm kiểm tra nhãn 8 cột",
+    "Hàm sao chép dữ liệu", "Hàm tạo dữ liệu chạy thử", "Hàm fine-tune", "Hàm đánh giá",
     "Chạy kiểm tra dữ liệu đã chuyển", "Hiển thị overlay", "Chạy thử 1 epoch",
     "Chạy fine-tune đầy đủ", "Xem kết quả validation", "Đánh giá test tùy chọn",
     "Đóng gói và tải checkpoint",
@@ -362,6 +431,3 @@ for index, cell in enumerate(cells):
 target = HERE / "phenikaa_yolo11_dist_finetune.ipynb"
 target.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 print(target)
-upload_target = HERE / "phenikaa_kaggle_tung_o.ipynb"
-upload_target.write_text(target.read_text(encoding="utf-8"), encoding="utf-8")
-print(upload_target)

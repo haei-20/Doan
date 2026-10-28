@@ -29,12 +29,13 @@ class TrafficSignCatalogTest {
 
     @Test
     fun buildsDisplayNames() {
-        assertEquals("Tốc độ tối đa 60 km/h", TrafficSignCatalog.displayName("P.127*60"))
+        assertEquals("Giới hạn tốc độ (60km/h)", TrafficSignCatalog.displayName("P.127*60"))
         assertEquals("Cấm đi ngược chiều", TrafficSignCatalog.displayName("P.102"))
         assertEquals("Đèn đỏ", TrafficSignCatalog.displayName("light_red"))
 
-        // Biển kèm phần phụ sau dấu *
-        assertEquals("Cấm xe ô tô tải (Xe tải)", TrafficSignCatalog.displayName("P.106a*Xe tải"))
+        // Nhãn kèm phần phụ sau dấu * có tên riêng theo bộ dữ liệu
+        assertEquals("Cấm xe tải", TrafficSignCatalog.displayName("P.106a*Xe tải"))
+        assertEquals("Chỉ dành cho xe máy", TrafficSignCatalog.displayName("S.505a*Xe máy"))
 
         assertEquals("Cấm xe sơ-mi rơ-moóc", TrafficSignCatalog.displayName("B.8a"))
 

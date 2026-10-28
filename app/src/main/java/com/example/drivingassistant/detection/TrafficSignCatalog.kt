@@ -13,53 +13,61 @@ enum class TrafficLightColor {
  */
 object TrafficSignCatalog {
 
+    // Khóa là nhãn đầy đủ trong labels.txt, tên giữ nguyên theo classes_vie.txt
+    // (bỏ dấu * chú thích ở cuối tên)
     private val signNames = mapOf(
-        "P.102" to "Cấm đi ngược chiều",
-        "P.103a" to "Cấm xe ô tô",
-        "P.104" to "Cấm xe máy",
-        "P.106a" to "Cấm xe ô tô tải",
-        "P.107" to "Cấm ô tô khách và ô tô tải",
-        "P.111" to "Cấm xe hai và ba bánh",
-        "P.117" to "Hạn chế chiều cao",
-        "P.123a" to "Cấm rẽ trái",
-        "P.123b" to "Cấm rẽ phải",
-        "P.124a" to "Cấm quay đầu xe",
-        "P.124b1" to "Cấm ô tô quay đầu xe",
-        "P.124c" to "Cấm rẽ trái và quay đầu xe",
-        "P.124d" to "Cấm rẽ phải và quay đầu xe",
-        "P.129" to "Kiểm tra",
-        "P.130" to "Cấm dừng xe và đỗ xe",
-        "P.131a" to "Cấm đỗ xe",
-        "P.137" to "Cấm rẽ trái và rẽ phải",
-        "P.139" to "Cấm đi thẳng và rẽ phải",
-        "B.8a" to "Cấm xe sơ-mi rơ-moóc",
-        "R.301e" to "Các xe chỉ được rẽ trái",
-        "R.302a" to "Hướng phải đi vòng chướng ngại vật",
-        "R.303" to "Nơi giao nhau chạy theo vòng xuyến",
-        "R.415a" to "Biển gộp làn đường theo phương tiện",
-        "I.407a" to "Đường một chiều",
-        "I.409" to "Chỗ quay xe",
-        "I.434a" to "Bến xe buýt",
-        "W.201a" to "Chỗ ngoặt nguy hiểm vòng bên trái",
-        "W.201b" to "Chỗ ngoặt nguy hiểm vòng bên phải",
-        "W.202b" to "Nhiều chỗ ngoặt nguy hiểm liên tiếp",
-        "W.203b" to "Đường bị hẹp bên trái",
-        "W.203c" to "Đường bị hẹp bên phải",
-        "W.205a" to "Giao nhau với đường đồng cấp",
-        "W.205b" to "Đường giao nhau (ngã ba bên trái)",
-        "W.205c" to "Đường giao nhau (ngã ba bên phải)",
-        "W.207" to "Giao nhau với đường không ưu tiên",
-        "W.210" to "Giao nhau với đường sắt có rào chắn",
-        "W.221b" to "Đường lồi lõm",
         "W.224" to "Đường người đi bộ cắt ngang",
-        "W.225" to "Trẻ em",
-        "W.233" to "Nguy hiểm khác",
-        "W.239b" to "Chiều cao tĩnh không thực tế",
+        "W.205c" to "Đường giao nhau (ngã ba bên phải)",
+        "P.102" to "Cấm đi ngược chiều",
+        "R.302a" to "Phải đi vòng sang bên phải",
+        "W.205a" to "Giao nhau với đường đồng cấp",
+        "W.207" to "Giao nhau với đường không ưu tiên",
+        "W.201a" to "Chỗ ngoặt nguy hiểm vòng bên trái",
+        "P.123a" to "Cấm rẽ trái",
+        "I.434a" to "Bến xe buýt",
+        "R.303" to "Nơi giao nhau chạy theo vòng xuyến",
+        "P.130" to "Cấm dừng và đỗ xe",
+        "I.409" to "Chỗ quay xe",
+        "R.415a" to "Biển gộp làn đường theo phương tiện",
         "W.245a" to "Đi chậm",
-        "W.246a" to "Chú ý chướng ngại vật",
-        "W.246c" to "Chú ý chướng ngại vật",
-        "S.505a" to "Biển phụ loại xe",
-        "Camera" to "Camera giám sát"
+        "P.106a*Xe tải" to "Cấm xe tải",
+        "W.203c" to "Đường bị thu hẹp về phía phải",
+        "P.117*" to "Giới hạn chiều cao",
+        "P.124a*" to "Cấm quay đầu",
+        "P.107" to "Cấm ô tô khách và ô tô tải",
+        "P.124d" to "Cấm rẽ phải và quay đầu",
+        "P.103a" to "Cấm ô tô",
+        "W.203b" to "Đường bị thu hẹp về phía trái",
+        "W.221b" to "Gồ giảm tốc phía trước",
+        "P.111" to "Cấm xe hai và ba bánh",
+        "P.129" to "Kiểm tra",
+        "S.505a*Xe máy" to "Chỉ dành cho xe máy",
+        "W.246a" to "Chướng ngoại vật phía trước",
+        "W.225" to "Trẻ em",
+        "S.505a*Xe tải và công" to "Xe tải và xe công",
+        "P.104" to "Cấm mô tô và xe máy",
+        "S.505a*Xe tải" to "Chỉ dành cho xe tải",
+        "Camera" to "Đường có camera giám sát",
+        "P.123b" to "Cấm rẽ phải",
+        "W.202b" to "Nhiều chỗ ngoặt nguy hiểm liên tiếp, chỗ đầu tiên sang phải",
+        "B.8a" to "Cấm xe sơ-mi rơ-moóc",
+        "P.137" to "Cấm rẽ trái và phải",
+        "P.139" to "Cấm đi thẳng và rẽ phải",
+        "W.205b" to "Đường giao nhau (ngã ba bên trái)",
+        "P.127*50" to "Giới hạn tốc độ (50km/h)",
+        "P.127*60" to "Giới hạn tốc độ (60km/h)",
+        "P.127*80" to "Giới hạn tốc độ (80km/h)",
+        "P.127*40" to "Giới hạn tốc độ (40km/h)",
+        "R.301e" to "Các xe chỉ được rẽ trái",
+        "W.239b*" to "Chiều cao tĩnh không thực tế",
+        "W.233" to "Nguy hiểm khác",
+        "I.407a" to "Đường một chiều",
+        "P.131a" to "Cấm đỗ xe",
+        "P.124b1" to "Cấm ô tô quay đầu xe (được rẽ trái)",
+        "W.210" to "Giao nhau với đường sắt có rào chắn",
+        "P.124c" to "Cấm rẽ trái và quay đầu xe",
+        "W.201b" to "Chỗ ngoặt nguy hiểm vòng bên phải",
+        "W.246c" to "Chú ý chướng ngại vật – vòng tránh sang bên phải"
     )
 
     fun isTrafficLight(label: String): Boolean =
@@ -112,19 +120,13 @@ object TrafficSignCatalog {
      * Biển có tên tiếng Việt trong danh mục (đọc được cho người lái).
      */
     fun hasName(label: String): Boolean =
-        speedLimitKmh(label) != null ||
-                lightColor(label) != null ||
-                signCode(label) in signNames
+        lightColor(label) != null || label in signNames
 
     /**
-     * Tên hiển thị / đọc cho người lái.
+     * Tên hiển thị / đọc cho người lái, theo đúng cách gọi của bộ dữ liệu.
      * Biển chưa có trong danh mục thì hiện "Biển báo", không đọc mã như "B.8a".
      */
     fun displayName(label: String): String {
-
-        speedLimitKmh(label)?.let {
-            return "Tốc độ tối đa $it km/h"
-        }
 
         lightColor(label)?.let {
             return when (it) {
@@ -134,11 +136,6 @@ object TrafficSignCatalog {
             }
         }
 
-        val code = signCode(label)
-        val extra = label.substringAfter("*", "").trim()
-
-        val name = signNames[code] ?: return "Biển báo"
-
-        return if (extra.isNotEmpty()) "$name ($extra)" else name
+        return signNames[label] ?: "Biển báo"
     }
 }

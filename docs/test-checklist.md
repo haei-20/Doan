@@ -8,7 +8,7 @@
 
 | Lệnh | Nội dung | Ghi chú |
 | --- | --- | --- |
-| `gradlew :app:testDebugUnitTest` | `TrafficSignCatalogTest`: đọc giới hạn tốc độ, màu đèn, tên biển | Chạy trên máy tính |
+| `gradlew :app:testDebugUnitTest` | `TrafficSignCatalogTest`: đọc giới hạn tốc độ, màu đèn, tên biển; `TripStatsTrackerTest`: quãng đường, bỏ GPS trôi khi đứng yên, bỏ điểm sai số lớn / nhảy vị trí | Chạy trên máy tính |
 | `gradlew :app:connectedDebugAndroidTest` | `SignLightDetectorTest`: nạp model thật, chạy trên ảnh cố định `test_speed_limit_40.jpg`, mong đợi `P.127*40`, confidence > 0.8, đúng vị trí | Cần điện thoại kết nối USB |
 
 ## Kiểm thử thủ công
@@ -22,6 +22,7 @@
 | G2 | GPS | Thu hồi quyền vị trí | Thông báo "Không có quyền GPS", app không crash | | |
 | B1 | Backend | Mở app khi backend tắt | Trang chủ "Mất kết nối", nút làm mới hoạt động | | |
 | B2 | Backend | Bắt đầu / kết thúc hành trình | Hành trình xuất hiện trong Lịch sử với giờ đúng | | |
+| B4 | Số liệu hành trình | Lái một đoạn đã biết độ dài (đo bằng Google Maps); dừng đèn đỏ giữa đường | Quãng đường lệch ít so với bản đồ, không tăng khi đứng yên; Tổng kết và Chi tiết hiện quãng đường, tốc độ TB, tốc độ cao nhất | | |
 | B3 | Đồng bộ offline | Tắt mạng → có cảnh báo → bật mạng | Sự kiện được đồng bộ, không mất | | |
 | S1 | Biển báo | Đưa biển P.102, P.123a, W.224 vào khung hình | Đúng mã + tên, khung bám đúng biển | | |
 | S2 | Biển báo | Lia nhanh qua biển (1 khung hình) | Không đổi hiển thị do nhiễu 1 khung hình | | |

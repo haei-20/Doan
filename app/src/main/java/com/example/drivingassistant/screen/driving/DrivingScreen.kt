@@ -363,7 +363,7 @@ fun DrivingScreen(
                 text = when {
                     detectionError != null -> "AI lỗi"
                     detectionResult == null -> "AI đang khởi động"
-                    else -> "AI ${detectionResult?.inferenceTimeMs} ms"
+                    else -> "AI hoạt động"
                 },
                 dotColor = when {
                     detectionError != null -> StatusDanger

@@ -10,7 +10,9 @@ Repository hiện gồm:
 - **Backend** `backend/` (FastAPI, SQLAlchemy, PostgreSQL): API `/health`, quản lý hành trình (`/trips`, `/trips/{trip_id}`, `/trips/{trip_id}/end`) và sự kiện cảnh báo (`/trips/{trip_id}/warnings`); hai bảng `trips`, `warning_events`.
 - **Notebook** nghiên cứu nhận diện biển báo và notebook fine-tune trên Kaggle.
 
-App **chưa có suy luận mô hình**: chưa có detection, độ sâu, tracking hay TTC; ô biển báo/đèn trên HUD đang để `--`, và cảnh báo hiện chỉ phát từ nút thử trong Settings. Pipeline PHENIKAA → fine-tune YOLO11-dist → tracking → TTC → cảnh báo dưới đây là **phương án phát triển đã thống nhất**, chưa phải xác nhận các chức năng này đã tích hợp hoặc được đánh giá trong app.
+App **đã tích hợp nhánh biển báo/đèn giao thông**: model YOLO11n `sign_light_v1.tflite` (55 lớp: 52 biển báo + `light_green/red/yellow`) chạy bằng LiteRT trên khung hình CameraX, vẽ bbox, hiển thị biển đang thấy, giới hạn tốc độ và trạng thái đèn trên HUD; cảnh báo `RED_LIGHT` (thấy đèn đỏ khi xe còn chạy ≥ 15 km/h, đây là trạng thái đèn, chưa phải phát hiện sự kiện vượt đèn đỏ) và `OVER_SPEED` (vượt biển P.127 quá 5 km/h). Các ngưỡng này là giá trị khởi đầu, chưa hiệu chỉnh trên dữ liệu kiểm thử. Mã nằm trong `app/src/main/java/.../detection/`.
+
+App **chưa có** nhánh va chạm: chưa có detection phương tiện, độ sâu, tracking hay TTC. Pipeline PHENIKAA → fine-tune YOLO11-dist → tracking → TTC → cảnh báo dưới đây là **phương án phát triển đã thống nhất**, chưa phải xác nhận các chức năng này đã tích hợp hoặc được đánh giá trong app.
 
 Phạm vi nhánh cảnh báo va chạm gồm ba lớp:
 

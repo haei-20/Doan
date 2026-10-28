@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit
 object RetrofitClient {
 
     private const val BASE_URL =
-        "http://192.168.111.90:8000/"
+        "http://192.168.0.105:8000/"
 
     private val okHttpClient =
         OkHttpClient.Builder()

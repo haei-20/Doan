@@ -1,33 +1,75 @@
 package com.example.drivingassistant.widget
 
+import android.graphics.Bitmap
+import android.graphics.Matrix
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.util.concurrent.Executor
 
+/**
+ * analysisExecutor + onFrame: nếu truyền vào thì mỗi khung hình camera
+ * (đã xoay đúng chiều, cắt theo đúng vùng đang hiển thị) được gửi cho onFrame
+ * trên analysisExecutor. Khung hình cũ bị bỏ qua nếu xử lý chưa xong.
+ */
 @Composable
 fun CameraPreview(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    analysisExecutor: Executor? = null,
+    onFrame: ((Bitmap) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    val currentOnFrame by rememberUpdatedState(onFrame)
 
     val cameraController = remember {
         LifecycleCameraController(context).apply {
 
             cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
 
-            setEnabledUseCases(
-                CameraController.IMAGE_CAPTURE
-            )
+            if (analysisExecutor != null) {
+
+                setEnabledUseCases(
+                    CameraController.IMAGE_CAPTURE or
+                            CameraController.IMAGE_ANALYSIS
+                )
+
+                imageAnalysisBackpressureStrategy =
+                    ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
+
+                imageAnalysisOutputImageFormat =
+                    ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888
+
+                setImageAnalysisAnalyzer(analysisExecutor) { image ->
+                    try {
+                        currentOnFrame?.invoke(
+                            image.toUprightBitmap()
+                        )
+                    } finally {
+                        image.close()
+                    }
+                }
+
+            } else {
+
+                setEnabledUseCases(
+                    CameraController.IMAGE_CAPTURE
+                )
+            }
         }
     }
 
@@ -36,6 +78,7 @@ fun CameraPreview(
         cameraController.bindToLifecycle(lifecycleOwner)
 
         onDispose {
+            cameraController.clearImageAnalysisAnalyzer()
             cameraController.unbind()
         }
     }
@@ -50,5 +93,29 @@ fun CameraPreview(
                 controller = cameraController
             }
         }
+    )
+}
+
+/**
+ * Cắt theo cropRect (vùng khớp với khung xem trước)
+ * rồi xoay theo hướng cầm máy.
+ */
+private fun ImageProxy.toUprightBitmap(): Bitmap {
+
+    val source = toBitmap()
+    val crop = cropRect
+
+    val matrix = Matrix().apply {
+        postRotate(imageInfo.rotationDegrees.toFloat())
+    }
+
+    return Bitmap.createBitmap(
+        source,
+        crop.left,
+        crop.top,
+        crop.width(),
+        crop.height(),
+        matrix,
+        true
     )
 }

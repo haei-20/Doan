@@ -25,13 +25,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.drivingassistant.detection.DetectionResult
+import com.example.drivingassistant.detection.SignLightAnalyzer
+import com.example.drivingassistant.detection.TrafficLightColor
+import com.example.drivingassistant.detection.TrafficSceneState
+import com.example.drivingassistant.detection.TrafficSignCatalog
 import com.example.drivingassistant.model.GpsData
 import com.example.drivingassistant.model.GpsStatus
+import com.example.drivingassistant.model.WarningSeverity
 import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.TripEndRequest
 import com.example.drivingassistant.network.TripSession
+import com.example.drivingassistant.network.WarningSender
 import com.example.drivingassistant.service.LocationTracker
+import com.example.drivingassistant.service.WarningNotifier
 import com.example.drivingassistant.widget.CameraPreview
+import com.example.drivingassistant.widget.DetectionOverlay
 import kotlinx.coroutines.launch
 import java.time.OffsetDateTime
 
@@ -70,12 +79,80 @@ fun DrivingScreen(
         }
     }
 
+    val warningNotifier = remember {
+        WarningNotifier(context.applicationContext)
+    }
+
+    // Kết quả AI nhận diện biển báo + đèn giao thông
+    var detectionResult by remember {
+        mutableStateOf<DetectionResult?>(null)
+    }
+
+    var sceneState by remember {
+        mutableStateOf(TrafficSceneState())
+    }
+
+    var detectionError by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    val signLightAnalyzer = remember {
+        SignLightAnalyzer(
+            context = context.applicationContext,
+
+            onResult = { result, state ->
+                detectionResult = result
+                sceneState = state
+
+                handleTrafficWarnings(
+                    state = state,
+                    gpsData = gpsData,
+                    warningNotifier = warningNotifier,
+                    onSendWarning = { warningType, severity, message, confidence, details ->
+                        coroutineScope.launch {
+                            WarningSender.sendWarning(
+                                context = context.applicationContext,
+                                warningType = warningType,
+                                severity = severity.name,
+                                message = message,
+                                speedKmh = gpsData.speedKmh.toDouble(),
+                                latitude = gpsData.latitude,
+                                longitude = gpsData.longitude,
+                                confidence = confidence?.toDouble(),
+                                details = details
+                            )
+                        }
+                    }
+                )
+            },
+
+            onError = { message ->
+                detectionError = message
+            }
+        )
+    }
+
+    DisposableEffect(signLightAnalyzer) {
+        onDispose {
+            signLightAnalyzer.close()
+            warningNotifier.release()
+        }
+    }
+
     Box(
         modifier = modifier.fillMaxSize()
     ) {
 
-        // Camera chiếm toàn bộ màn hình
+        // Camera chiếm toàn bộ màn hình, mỗi khung hình được đưa vào model
         CameraPreview(
+            modifier = Modifier.fillMaxSize(),
+            analysisExecutor = signLightAnalyzer.executor,
+            onFrame = signLightAnalyzer::analyze
+        )
+
+        // Khung các biển báo / đèn nhận diện được
+        DetectionOverlay(
+            result = detectionResult,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -100,8 +177,18 @@ fun DrivingScreen(
             )
 
             SmallInfoHud(
-                text = "Giới hạn: --"
+                text = "Giới hạn: " + (
+                        sceneState.speedLimitKmh
+                            ?.let { "$it km/h" }
+                            ?: "--"
+                        )
             )
+
+            detectionResult?.let {
+                SmallInfoHud(
+                    text = "AI: ${it.inferenceTimeMs} ms"
+                )
+            }
         }
 
         // Cảnh báo trạng thái GPS
@@ -131,11 +218,29 @@ fun DrivingScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SmallInfoHud(
-                text = "Biển báo: --"
+                text = "Biển báo: " + (
+                        sceneState.currentSign
+                            ?.let { TrafficSignCatalog.displayName(it.label) }
+                            ?: "--"
+                        )
             )
 
             SmallInfoHud(
-                text = "Đèn GT: --"
+                text = "Đèn GT: " + when (sceneState.lightColor) {
+                    TrafficLightColor.RED -> "Đỏ"
+                    TrafficLightColor.YELLOW -> "Vàng"
+                    TrafficLightColor.GREEN -> "Xanh"
+                    null -> "--"
+                }
+            )
+        }
+
+        // Lỗi nạp model nhận diện
+        detectionError?.let { message ->
+            WarningHud(
+                text = message,
+                modifier = Modifier
+                    .align(Alignment.Center)
             )
         }
 
@@ -305,6 +410,103 @@ private fun WarningHud(
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+
+
+// Đang thấy đèn đỏ mà xe vẫn chạy nhanh hơn mức này -> cảnh báo nguy hiểm
+private const val RED_LIGHT_SPEED_KMH = 15f
+
+// Cho phép vượt giới hạn một chút vì GPS có sai số
+private const val OVER_SPEED_TOLERANCE_KMH = 5
+
+
+/**
+ * Đọc thông báo biển báo mới, cảnh báo đèn đỏ và quá tốc độ.
+ * WarningNotifier tự chống lặp theo warningKey + cooldown,
+ * chỉ gửi backend khi cảnh báo thực sự được phát.
+ */
+private fun handleTrafficWarnings(
+    state: TrafficSceneState,
+    gpsData: GpsData,
+    warningNotifier: WarningNotifier,
+    onSendWarning: (
+        warningType: String,
+        severity: WarningSeverity,
+        message: String,
+        confidence: Float?,
+        details: Map<String, Any>
+    ) -> Unit
+) {
+    val speedKmh = gpsData.speedKmh
+
+    // 1. Biển báo mới xuất hiện -> đọc tên biển
+    state.newSign?.let { sign ->
+        warningNotifier.notifyWarning(
+            warningKey = "sign_${sign.label}",
+            message = TrafficSignCatalog.displayName(sign.label),
+            severity = WarningSeverity.ATTENTION,
+            cooldownMs = 15_000L
+        )
+    }
+
+    // 2. Đèn đỏ phía trước mà xe chưa giảm tốc
+    if (
+        state.lightColor == TrafficLightColor.RED &&
+        speedKmh >= RED_LIGHT_SPEED_KMH
+    ) {
+        val message = "Đèn đỏ phía trước, hãy giảm tốc độ"
+
+        val played =
+            warningNotifier.notifyWarning(
+                warningKey = "red_light",
+                message = message,
+                severity = WarningSeverity.DANGER,
+                cooldownMs = 8_000L
+            )
+
+        if (played) {
+            onSendWarning(
+                "RED_LIGHT",
+                WarningSeverity.DANGER,
+                message,
+                null,
+                mapOf("light_color" to "red")
+            )
+        }
+    }
+
+    // 3. Chạy quá tốc độ theo biển giới hạn gần nhất
+    val speedLimit = state.speedLimitKmh
+
+    if (
+        speedLimit != null &&
+        speedKmh > speedLimit + OVER_SPEED_TOLERANCE_KMH
+    ) {
+        val message = "Bạn đang chạy quá tốc độ cho phép $speedLimit km/h"
+
+        val played =
+            warningNotifier.notifyWarning(
+                warningKey = "over_speed",
+                message = message,
+                severity = WarningSeverity.ATTENTION,
+                cooldownMs = 15_000L
+            )
+
+        if (played) {
+            onSendWarning(
+                "OVER_SPEED",
+                WarningSeverity.ATTENTION,
+                message,
+                state.currentSign
+                    ?.takeIf { TrafficSignCatalog.speedLimitKmh(it.label) != null }
+                    ?.confidence,
+                mapOf(
+                    "speed_limit_kmh" to speedLimit,
+                    "speed_kmh" to speedKmh
+                )
+            )
+        }
     }
 }
 

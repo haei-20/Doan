@@ -47,6 +47,7 @@ android {
     // Không nén file model để LiteRT map thẳng từ assets
     androidResources {
         noCompress += "tflite"
+        noCompress += "onnx"
     }
 }
 
@@ -171,6 +172,16 @@ dependencies {
 
     implementation(
         "com.google.ai.edge.litert:litert:1.4.0"
+    )
+
+
+    // -------------------------------------------------
+    // ONNX Runtime - chạy model YOLO11-dist
+    // nhận diện xe, người + ước lượng khoảng cách
+    // -------------------------------------------------
+
+    implementation(
+        "com.microsoft.onnxruntime:onnxruntime-android:1.31.1"
     )
 
 

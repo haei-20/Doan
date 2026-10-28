@@ -2,7 +2,7 @@ import logging
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.config import APP_ENV
@@ -15,6 +15,8 @@ from app.schemas import (
     TripResponse,
     WarningCreate,
     WarningResponse,
+    WarningStatsResponse,
+    WarningTypeStat,
 )
 
 
@@ -246,6 +248,24 @@ def get_trip_detail(
         )
     ) or 0
 
+    type_rows = db.execute(
+        select(
+            WarningEvent.warning_type,
+            func.count(WarningEvent.id)
+        )
+        .where(
+            WarningEvent.trip_id == trip_id
+        )
+        .group_by(
+            WarningEvent.warning_type
+        )
+    ).all()
+
+    warnings_by_type = {
+        warning_type: count
+        for warning_type, count in type_rows
+    }
+
     trip_data = TripResponse.model_validate(
         trip
     )
@@ -254,5 +274,63 @@ def get_trip_detail(
         **trip_data.model_dump(),
         total_warnings=total_warnings,
         attention_warnings=attention_warnings,
-        danger_warnings=danger_warnings
+        danger_warnings=danger_warnings,
+        warnings_by_type=warnings_by_type
+    )
+
+
+@app.get(
+    "/stats/warnings",
+    response_model=WarningStatsResponse
+)
+def get_warning_stats(
+    db: Session = Depends(get_db)
+):
+    """
+    Thống kê cảnh báo theo loại trên toàn bộ hành trình
+    (RED_LIGHT, OVER_SPEED, ...), kèm số mức chú ý / nguy hiểm.
+    """
+    total_trips = db.scalar(
+        select(func.count(Trip.id))
+    ) or 0
+
+    rows = db.execute(
+        select(
+            WarningEvent.warning_type,
+            func.count(WarningEvent.id),
+            func.sum(
+                case(
+                    (WarningEvent.severity == "ATTENTION", 1),
+                    else_=0
+                )
+            ),
+            func.sum(
+                case(
+                    (WarningEvent.severity == "DANGER", 1),
+                    else_=0
+                )
+            )
+        )
+        .group_by(
+            WarningEvent.warning_type
+        )
+        .order_by(
+            func.count(WarningEvent.id).desc()
+        )
+    ).all()
+
+    by_type = [
+        WarningTypeStat(
+            warning_type=warning_type,
+            total=total,
+            attention=attention or 0,
+            danger=danger or 0
+        )
+        for warning_type, total, attention, danger in rows
+    ]
+
+    return WarningStatsResponse(
+        total_trips=total_trips,
+        total_warnings=sum(item.total for item in by_type),
+        by_type=by_type
     )

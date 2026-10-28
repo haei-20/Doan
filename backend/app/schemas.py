@@ -47,6 +47,22 @@ class TripDetailResponse(TripResponse):
     attention_warnings: int
     danger_warnings: int
 
+    # Số cảnh báo theo loại, ví dụ {"RED_LIGHT": 2, "OVER_SPEED": 1}
+    warnings_by_type: dict[str, int] = {}
+
+
+class WarningTypeStat(BaseModel):
+    warning_type: str
+    total: int
+    attention: int
+    danger: int
+
+
+class WarningStatsResponse(BaseModel):
+    total_trips: int
+    total_warnings: int
+    by_type: list[WarningTypeStat]
+
 class WarningCreate(BaseModel):
     warning_type: str
 

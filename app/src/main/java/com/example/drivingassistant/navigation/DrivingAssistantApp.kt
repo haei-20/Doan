@@ -80,6 +80,12 @@ fun DrivingAssistantApp(
                             Routes.HOME,
                             false
                         )
+                    },
+
+                    onOpenHistory = {
+                        navController.navigate(Routes.HISTORY) {
+                            popUpTo(Routes.HOME)
+                        }
                     }
                 )
             }
@@ -92,6 +98,10 @@ fun DrivingAssistantApp(
                         navController.navigate(
                             "${Routes.TRIP_DETAIL}/$tripId"
                         )
+                    },
+
+                    onBack = {
+                        navController.popBackStack()
                     }
                 )
             }
@@ -113,7 +123,11 @@ fun DrivingAssistantApp(
 
                 if (tripId != null) {
                     TripDetailScreen(
-                        tripId = tripId
+                        tripId = tripId,
+
+                        onBack = {
+                            navController.popBackStack()
+                        }
                     )
                 }
             }
@@ -122,7 +136,11 @@ fun DrivingAssistantApp(
             composable(Routes.SETTINGS) {
                 SettingsScreen(
                     isDarkMode = isDarkMode,
-                    onDarkModeChange = onDarkModeChange
+                    onDarkModeChange = onDarkModeChange,
+
+                    onBack = {
+                        navController.popBackStack()
+                    }
                 )
             }
         }

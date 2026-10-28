@@ -76,6 +76,11 @@ dependencies {
         libs.androidx.compose.ui.tooling.preview
     )
 
+    // Bộ icon Material (nút quay lại, GPS, camera, cảnh báo...)
+    implementation(
+        "androidx.compose.material:material-icons-core:1.7.8"
+    )
+
     implementation(
         libs.androidx.core.ktx
     )

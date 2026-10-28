@@ -1,5 +1,6 @@
 package com.example.drivingassistant.screen.driving
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,8 +61,10 @@ import com.example.drivingassistant.model.WarningSeverity
 import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.TripEndRequest
 import com.example.drivingassistant.network.TripSession
+import com.example.drivingassistant.network.TripSummary
 import com.example.drivingassistant.network.WarningSender
 import com.example.drivingassistant.service.LocationTracker
+import com.example.drivingassistant.service.TripStatsTracker
 import com.example.drivingassistant.service.WarningNotifier
 import com.example.drivingassistant.ui.theme.StatusAttention
 import com.example.drivingassistant.ui.theme.StatusDanger
@@ -111,9 +115,27 @@ fun DrivingScreen(
         mutableStateOf(false)
     }
 
+    // Quãng đường / tốc độ của hành trình, gửi backend khi kết thúc
+    val tripStatsTracker = remember {
+        TripStatsTracker(startTimeMs = SystemClock.elapsedRealtime())
+    }
+
+    // Số cảnh báo đã phát (đèn đỏ, quá tốc độ) trong hành trình này
+    var warningCount by remember {
+        mutableIntStateOf(0)
+    }
+
     DisposableEffect(locationTracker) {
         locationTracker.start { newGpsData ->
             gpsData = newGpsData
+
+            tripStatsTracker.onLocation(
+                latitude = newGpsData.latitude,
+                longitude = newGpsData.longitude,
+                speedKmh = newGpsData.speedKmh,
+                accuracyMeters = newGpsData.accuracyMeters,
+                timestampMs = SystemClock.elapsedRealtime()
+            )
         }
 
         onDispose {
@@ -166,6 +188,8 @@ fun DrivingScreen(
                     gpsData = gpsData,
                     warningNotifier = warningNotifier,
                     onAlertShown = { message, severity ->
+                        warningCount++
+
                         activeAlert = ActiveAlert(
                             id = (activeAlert?.id ?: 0L) + 1,
                             message = message,
@@ -227,6 +251,11 @@ fun DrivingScreen(
                     return@launch
                 }
 
+                val stats =
+                    tripStatsTracker.stats(
+                        nowMs = SystemClock.elapsedRealtime()
+                    )
+
                 RetrofitClient.api.endTrip(
                     tripId = tripId,
                     request = TripEndRequest(
@@ -239,15 +268,21 @@ fun DrivingScreen(
                         endLongitude =
                             gpsData.longitude,
 
-                        distanceKm = null,
+                        distanceKm = stats.distanceKm,
 
-                        averageSpeedKmh = null,
+                        averageSpeedKmh = stats.averageSpeedKmh,
 
-                        maxSpeedKmh = null
+                        maxSpeedKmh = stats.maxSpeedKmh
                     )
                 )
 
-                TripSession.clear()
+                TripSession.finishTrip(
+                    TripSummary(
+                        tripId = tripId,
+                        stats = stats,
+                        warningCount = warningCount
+                    )
+                )
 
                 onEndTrip()
 

@@ -46,4 +46,14 @@ class TrafficSignCatalogTest {
         assertEquals("P.127", TrafficSignCatalog.signCode("P.127*40"))
         assertEquals("Camera", TrafficSignCatalog.signCode("Camera"))
     }
+
+    @Test
+    fun ordersSignsByPriority() {
+        val labels = listOf("I.409", "W.224", "P.102", "R.303", "P.127*60")
+
+        assertEquals(
+            listOf("P.127*60", "P.102", "W.224", "R.303", "I.409"),
+            labels.sortedBy { TrafficSignCatalog.priority(it) }
+        )
+    }
 }

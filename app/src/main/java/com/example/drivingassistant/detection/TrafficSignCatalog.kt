@@ -78,6 +78,24 @@ object TrafficSignCatalog {
     }
 
     /**
+     * Thứ tự ưu tiên khi đọc / hiển thị nhiều biển cùng lúc (số nhỏ = quan trọng hơn):
+     * giới hạn tốc độ, cấm, nguy hiểm, hiệu lệnh, chỉ dẫn / biển phụ, còn lại.
+     */
+    fun priority(label: String): Int {
+        if (speedLimitKmh(label) != null) {
+            return 0
+        }
+
+        return when (label.firstOrNull()) {
+            'P' -> 1
+            'W' -> 2
+            'R' -> 3
+            'I', 'S' -> 4
+            else -> 5
+        }
+    }
+
+    /**
      * Mã biển không kèm phần phụ, ví dụ "P.106a*Xe tải" -> "P.106a".
      */
     fun signCode(label: String): String =

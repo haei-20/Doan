@@ -307,6 +307,43 @@ internal fun HudNotice(
 }
 
 /**
+ * Khoảng cách tới vật phía trước (và TTC khi đang tiến gần),
+ * chấm màu theo mức nguy cơ.
+ */
+@Composable
+internal fun CollisionChip(
+    text: String,
+    dotColor: Color,
+    scale: Float,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .background(HudBackground, RoundedCornerShape(50))
+            .border(1.dp, HudBorder, RoundedCornerShape(50))
+            .padding(
+                horizontal = (14 * scale).dp,
+                vertical = (8 * scale).dp
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy((8 * scale).dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size((10 * scale).dp)
+                .background(dotColor, CircleShape)
+        )
+
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = (14 * scale).sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+/**
  * Màu theo nhóm biển báo QCVN 41:
  * P cấm (đỏ), W nguy hiểm (vàng cam), R hiệu lệnh (xanh dương),
  * I / S chỉ dẫn, biển phụ (xanh dương đậm).

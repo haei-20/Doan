@@ -2,10 +2,6 @@ package com.example.drivingassistant.detection
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
 import android.os.SystemClock
 import org.tensorflow.lite.Interpreter
 import java.io.FileInputStream
@@ -13,8 +9,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Chạy model YOLO11n "sign_light_v1.tflite" (biển báo + đèn giao thông).
@@ -61,20 +55,7 @@ class SignLightDetector(
 
     private val outputValues: FloatArray
 
-    // Ảnh vuông 640x640 dùng cho letterbox, tái sử dụng mỗi khung hình
-    private val letterboxBitmap =
-        Bitmap.createBitmap(
-            INPUT_SIZE,
-            INPUT_SIZE,
-            Bitmap.Config.ARGB_8888
-        )
-
-    private val letterboxCanvas = Canvas(letterboxBitmap)
-
-    private val letterboxPaint =
-        Paint(Paint.FILTER_BITMAP_FLAG)
-
-    private val pixels = IntArray(INPUT_SIZE * INPUT_SIZE)
+    private val letterboxer = YoloLetterboxer(INPUT_SIZE)
 
     init {
         // output shape: [1, 4 + số class, số box]
@@ -103,7 +84,10 @@ class SignLightDetector(
 
         val startTime = SystemClock.elapsedRealtime()
 
-        val letterbox = preprocess(bitmap)
+        val letterbox =
+            letterboxer.fill(bitmap, inputBuffer.asFloatBuffer())
+
+        inputBuffer.rewind()
 
         outputBuffer.rewind()
         interpreter.run(inputBuffer, outputBuffer)
@@ -129,73 +113,9 @@ class SignLightDetector(
 
     fun close() {
         interpreter.close()
-        letterboxBitmap.recycle()
+        letterboxer.close()
     }
 
-
-    private data class Letterbox(
-        val scale: Float,
-        val padX: Float,
-        val padY: Float
-    )
-
-    private fun preprocess(bitmap: Bitmap): Letterbox {
-
-        // Thu nhỏ giữ nguyên tỉ lệ, phần thừa tô xám 114 (giống Ultralytics)
-        val scale =
-            min(
-                INPUT_SIZE.toFloat() / bitmap.width,
-                INPUT_SIZE.toFloat() / bitmap.height
-            )
-
-        val newWidth = bitmap.width * scale
-        val newHeight = bitmap.height * scale
-
-        val padX = (INPUT_SIZE - newWidth) / 2f
-        val padY = (INPUT_SIZE - newHeight) / 2f
-
-        letterboxCanvas.drawColor(
-            Color.rgb(PAD_VALUE, PAD_VALUE, PAD_VALUE)
-        )
-
-        letterboxCanvas.drawBitmap(
-            bitmap,
-            null,
-            RectF(
-                padX,
-                padY,
-                padX + newWidth,
-                padY + newHeight
-            ),
-            letterboxPaint
-        )
-
-        letterboxBitmap.getPixels(
-            pixels,
-            0,
-            INPUT_SIZE,
-            0,
-            0,
-            INPUT_SIZE,
-            INPUT_SIZE
-        )
-
-        // NCHW: toàn bộ kênh R, rồi G, rồi B
-        val floats = inputBuffer.asFloatBuffer()
-        val planeSize = INPUT_SIZE * INPUT_SIZE
-
-        for (i in 0 until planeSize) {
-            val pixel = pixels[i]
-
-            floats.put(i, ((pixel shr 16) and 0xFF) / 255f)
-            floats.put(planeSize + i, ((pixel shr 8) and 0xFF) / 255f)
-            floats.put(2 * planeSize + i, (pixel and 0xFF) / 255f)
-        }
-
-        inputBuffer.rewind()
-
-        return Letterbox(scale, padX, padY)
-    }
 
     private fun postprocess(
         letterbox: Letterbox,
@@ -231,85 +151,24 @@ class SignLightDetector(
             val w = outputValues[2 * numBoxes + boxIndex] * INPUT_SIZE
             val h = outputValues[3 * numBoxes + boxIndex] * INPUT_SIZE
 
-            // Bỏ letterbox -> pixel khung hình gốc -> chuẩn hoá 0..1
-            val left =
-                ((cx - w / 2f - letterbox.padX) / letterbox.scale) / frameWidth
-            val top =
-                ((cy - h / 2f - letterbox.padY) / letterbox.scale) / frameHeight
-            val right =
-                ((cx + w / 2f - letterbox.padX) / letterbox.scale) / frameWidth
-            val bottom =
-                ((cy + h / 2f - letterbox.padY) / letterbox.scale) / frameHeight
-
             candidates.add(
                 Detection(
                     classId = bestClass,
                     label = labels[bestClass],
                     confidence = bestScore,
-                    box = RectF(
-                        left.coerceIn(0f, 1f),
-                        top.coerceIn(0f, 1f),
-                        right.coerceIn(0f, 1f),
-                        bottom.coerceIn(0f, 1f)
+                    box = letterbox.toFrameBox(
+                        cx, cy, w, h,
+                        frameWidth, frameHeight
                     )
                 )
             )
         }
 
-        return nonMaxSuppression(candidates)
-    }
-
-    /**
-     * NMS theo từng class (giống mặc định của Ultralytics).
-     */
-    private fun nonMaxSuppression(
-        candidates: List<Detection>
-    ): List<Detection> {
-
-        val kept = mutableListOf<Detection>()
-
-        candidates
-            .groupBy { it.classId }
-            .values
-            .forEach { sameClass ->
-
-                val sorted =
-                    sameClass
-                        .sortedByDescending { it.confidence }
-                        .toMutableList()
-
-                while (sorted.isNotEmpty()) {
-                    val best = sorted.removeAt(0)
-                    kept.add(best)
-
-                    sorted.removeAll {
-                        iou(best.box, it.box) > iouThreshold
-                    }
-                }
-            }
-
-        return kept
-            .sortedByDescending { it.confidence }
-            .take(MAX_DETECTIONS)
-    }
-
-    private fun iou(a: RectF, b: RectF): Float {
-
-        val interLeft = max(a.left, b.left)
-        val interTop = max(a.top, b.top)
-        val interRight = min(a.right, b.right)
-        val interBottom = min(a.bottom, b.bottom)
-
-        val interArea =
-            max(0f, interRight - interLeft) *
-                    max(0f, interBottom - interTop)
-
-        val unionArea =
-            a.width() * a.height() +
-                    b.width() * b.height() -
-                    interArea
-
-        return if (unionArea <= 0f) 0f else interArea / unionArea
+        return nonMaxSuppression(
+            candidates,
+            iouThreshold,
+            MAX_DETECTIONS
+        )
     }
 
     private fun loadModel(context: Context): MappedByteBuffer {
@@ -332,7 +191,6 @@ class SignLightDetector(
         const val LABELS_FILE = "labels.txt"
 
         private const val INPUT_SIZE = 640
-        private const val PAD_VALUE = 114
         private const val MAX_DETECTIONS = 50
     }
 }

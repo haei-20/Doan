@@ -14,7 +14,7 @@ enum class TrafficLightColor {
 object TrafficSignCatalog {
 
     // Khóa là nhãn đầy đủ trong labels.txt, tên giữ nguyên theo classes_vie.txt
-    // (bỏ dấu * chú thích ở cuối tên)
+    // (bỏ dấu * chú thích ở cuối tên; sửa lỗi chính tả "ngoại" -> "ngại" ở W.246a)
     private val signNames = mapOf(
         "W.224" to "Đường người đi bộ cắt ngang",
         "W.205c" to "Đường giao nhau (ngã ba bên phải)",
@@ -42,7 +42,7 @@ object TrafficSignCatalog {
         "P.111" to "Cấm xe hai và ba bánh",
         "P.129" to "Kiểm tra",
         "S.505a*Xe máy" to "Chỉ dành cho xe máy",
-        "W.246a" to "Chướng ngoại vật phía trước",
+        "W.246a" to "Chướng ngại vật phía trước",
         "W.225" to "Trẻ em",
         "S.505a*Xe tải và công" to "Xe tải và xe công",
         "P.104" to "Cấm mô tô và xe máy",

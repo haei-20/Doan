@@ -1,0 +1,94 @@
+# Chuẩn giao tiếp đầu ra AI (timeline #30)
+
+Tài liệu thống nhất dữ liệu mà các model AI trả cho app mỗi khung hình, và dữ liệu cảnh báo app gửi lên backend. Mục **Đã triển khai** mô tả đúng mã hiện có; mục **Dự kiến** là thiết kế cho nhánh va chạm, chưa có trong mã.
+
+## 1. Nhánh biển báo / đèn giao thông — Đã triển khai
+
+### 1.1. Model
+
+| Mục | Giá trị |
+| --- | --- |
+| File | `app/src/main/assets/sign_light_v1.tflite` (YOLO11n, xuất từ `D:\trainAI\release_model`) |
+| Lớp | 55 lớp theo `app/src/main/assets/labels.txt`: 52 biển báo (mã QCVN 41), `light_green`, `light_red`, `light_yellow` |
+| Input | `[1, 3, 640, 640]` float32, RGB chia 255, NCHW, letterbox nền xám 114 |
+| Output | `[1, 59, 8400]`: hàng 0–3 là `cx, cy, w, h` chuẩn hoá 0..1 theo ảnh 640; hàng 4–58 là điểm từng lớp (đã qua sigmoid) |
+| Hậu xử lý | Lấy lớp điểm cao nhất, bỏ nếu `< 0.4`, NMS theo từng lớp với IoU `0.5`, tối đa 50 box |
+| Runtime | LiteRT `com.google.ai.edge.litert:litert:1.4.0`, CPU 4 luồng |
+| Mã | `detection/SignLightDetector.kt` |
+
+### 1.2. Kết quả mỗi khung hình — `DetectionResult`
+
+| Trường | Kiểu | Ý nghĩa |
+| --- | --- | --- |
+| `detections` | `List<Detection>` | Các đối tượng sau NMS, sắp theo confidence giảm dần |
+| `frameWidth`, `frameHeight` | `Int` | Kích thước khung hình đã xoay đúng chiều và cắt theo vùng preview |
+| `inferenceTimeMs` | `Long` | Thời gian tiền xử lý + suy luận + hậu xử lý |
+
+`Detection`:
+
+| Trường | Kiểu | Ý nghĩa |
+| --- | --- | --- |
+| `classId` | `Int` | Chỉ số dòng trong `labels.txt` |
+| `label` | `String` | Ví dụ `P.127*50`, `W.224`, `light_red` |
+| `confidence` | `Float` | 0..1 |
+| `box` | `RectF` | `left, top, right, bottom` chuẩn hoá 0..1 theo khung hình (không phải ảnh 640) |
+
+### 1.3. Trạng thái sau khi làm mượt — `TrafficSceneState`
+
+Tạo bởi `detection/TrafficSceneTracker.kt`; chỉ xác nhận khi cùng nhãn xuất hiện **2 khung hình liên tiếp**.
+
+| Trường | Ý nghĩa | Thời gian giữ |
+| --- | --- | --- |
+| `currentSign` | Biển báo (không tính đèn) có confidence cao nhất | 3 giây sau lần thấy cuối |
+| `lightColor` | `RED` / `YELLOW` / `GREEN`, lấy đèn có box lớn nhất | 1,5 giây |
+| `speedLimitKmh` | Giới hạn từ biển `P.127*xx` gần nhất | Tới khi gặp biển giới hạn khác hoặc kết thúc hành trình |
+| `newSign` | Biển vừa được xác nhận ở khung hình này (dùng để đọc thông báo) | 1 khung hình |
+
+### 1.4. Quy ước nhãn
+
+- `P.127*NN` → giới hạn tốc độ `NN` km/h.
+- Phần sau `*` là chú thích phụ của bộ dữ liệu (ví dụ `P.106a*Xe tải`); mã biển là phần trước `*`.
+- `light_*` là đèn giao thông. Đây là **trạng thái đèn**, không phải sự kiện vượt đèn đỏ.
+
+## 2. Sự kiện cảnh báo gửi backend — Đã triển khai
+
+`POST /trips/{trip_id}/warnings`, gửi qua `network/WarningSender.kt`; khi lỗi mạng thì lưu Room và đồng bộ lại bằng WorkManager.
+
+| Trường | Bắt buộc | Ghi chú |
+| --- | --- | --- |
+| `warning_type` | Có | Xem bảng dưới |
+| `severity` | Có | `ATTENTION` hoặc `DANGER` |
+| `message` | Không | Câu đã đọc cho người lái |
+| `speed_kmh`, `latitude`, `longitude` | Không | Từ GPS tại thời điểm cảnh báo |
+| `confidence` | Không | Confidence của detection liên quan, nếu có |
+| `details` | Không | JSON tuỳ loại |
+| `occurred_at` | Không | ISO 8601; app luôn gửi thời điểm thật lúc phát cảnh báo |
+
+| `warning_type` | Trạng thái | Điều kiện hiện tại trong app | `severity` | `details` |
+| --- | --- | --- | --- | --- |
+| `RED_LIGHT` | Đã có | `lightColor == RED` và tốc độ GPS `>= 15` km/h; cooldown 8 s | `DANGER` | `{"light_color": "red"}` |
+| `OVER_SPEED` | Đã có | Tốc độ GPS `> speedLimitKmh + 5`; cooldown 15 s | `ATTENTION` | `{"speed_limit_kmh", "speed_kmh"}` |
+| `COLLISION` | Dự kiến | Theo TTC và vùng nguy cơ (mục 3) | theo mức | `{"track_id", "class", "depth_m", "ttc_s"}` |
+| `DISTANCE` | Dự kiến | Khoảng cách nhỏ hơn khoảng cách an toàn | theo mức | `{"track_id", "depth_m"}` |
+
+Các ngưỡng 15 km/h, 5 km/h và cooldown là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
+
+Thống kê: `GET /trips/{trip_id}` trả thêm `warnings_by_type`; `GET /stats/warnings` trả số cảnh báo theo loại trên toàn bộ hành trình.
+
+## 3. Nhánh va chạm — Dự kiến (chưa có trong mã)
+
+Theo README và `.claude/workflow.md`. Mỗi detection/track nên có:
+
+| Trường | Kiểu | Ghi chú |
+| --- | --- | --- |
+| `frame_id`, `timestamp_ms` | số | Dùng timestamp thật của khung hình, không dùng FPS danh nghĩa |
+| `class_id` | `0 Car`, `1 Rider`, `2 Pedestrian` | Theo bảng ID mục tiêu |
+| `confidence` | 0..1 | |
+| `box` | xyxy chuẩn hoá theo khung hình | Cùng quy ước mục 1.2 |
+| `depth_m` | mét | `Z_camera` từ YOLO11-dist; kiểm tra đầu ra TFLite đã nhân `max_dist` hay chưa, tránh nhân hai lần |
+| `track_id` | số nguyên | Từ ByteTrack/DeepSORT |
+| `ttc_s` | số hoặc `null` | `null` khi không tiếp cận hoặc chưa đủ lịch sử; không dùng 0 hay Infinity |
+| `ttc_status` | `VALID` / `NOT_APPROACHING` / `INSUFFICIENT_HISTORY` / `LOST` | |
+| `risk_level` | `SAFE` / `ATTENTION` / `WARNING` / `DANGER` | Bốn mức thiết kế; app hiện chỉ có `ATTENTION`, `DANGER` |
+
+Khi có model, nên thêm một lớp riêng (ví dụ `detection/CollisionDetector.kt`) trả về cấu trúc trên, để HUD và logic cảnh báo không phụ thuộc chi tiết model.

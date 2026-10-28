@@ -1,0 +1,43 @@
+# Checklist kiểm thử chức năng (timeline #50)
+
+Điền cột **Thực tế** và **Kết quả** (Pass / Fail / Chưa test) mỗi lần kiểm thử. Ghi phiên bản (commit) và thiết bị ở đầu mỗi lần chạy.
+
+- Commit: `________`  Thiết bị: `________`  Ngày: `________`  Người test: `________`
+
+## Kiểm thử tự động
+
+| Lệnh | Nội dung | Ghi chú |
+| --- | --- | --- |
+| `gradlew :app:testDebugUnitTest` | `TrafficSignCatalogTest`: đọc giới hạn tốc độ, màu đèn, tên biển | Chạy trên máy tính |
+| `gradlew :app:connectedDebugAndroidTest` | `SignLightDetectorTest`: nạp model thật, chạy trên ảnh cố định `test_speed_limit_40.jpg`, mong đợi `P.127*40`, confidence > 0.8, đúng vị trí | Cần điện thoại kết nối USB |
+
+## Kiểm thử thủ công
+
+| ID | Chức năng | Bước | Mong đợi | Thực tế | Kết quả |
+| --- | --- | --- | --- | --- | --- |
+| C1 | Camera | Mở màn lái xe 10 phút | Preview mượt, không crash | | |
+| C2 | Camera | Chuyển sang app khác rồi quay lại | Camera và AI chạy lại bình thường | | |
+| C3 | Camera | Xoay ngang / dọc | Bố cục HUD đúng, khung AI bám đúng vật | | |
+| G1 | GPS | Bắt đầu hành trình ngoài trời | Chip GPS "Tốt", tốc độ cập nhật | | |
+| G2 | GPS | Thu hồi quyền vị trí | Thông báo "Không có quyền GPS", app không crash | | |
+| B1 | Backend | Mở app khi backend tắt | Trang chủ "Mất kết nối", nút làm mới hoạt động | | |
+| B2 | Backend | Bắt đầu / kết thúc hành trình | Hành trình xuất hiện trong Lịch sử với giờ đúng | | |
+| B3 | Đồng bộ offline | Tắt mạng → có cảnh báo → bật mạng | Sự kiện được đồng bộ, không mất | | |
+| S1 | Biển báo | Đưa biển P.102, P.123a, W.224 vào khung hình | Đúng mã + tên, khung bám đúng biển | | |
+| S2 | Biển báo | Lia nhanh qua biển (1 khung hình) | Không đổi hiển thị do nhiễu 1 khung hình | | |
+| S3 | Giới hạn tốc độ | Biển P.127 40/50/60/80 | Hiện đúng số trên biển tròn cạnh tốc độ | | |
+| S4 | Quá tốc độ | Tốc độ > giới hạn + 5 km/h | Banner + giọng đọc 1 lần / 15 s; sự kiện `OVER_SPEED` | | |
+| L1 | Đèn | Đèn đỏ / vàng / xanh | Chỉ báo đúng màu | | |
+| L2 | Đèn đỏ | Đèn đỏ + tốc độ ≥ 15 km/h | Banner đỏ + giọng + rung; sự kiện `RED_LIGHT` | | |
+| L3 | Đèn đỏ | Đèn đỏ khi đứng yên | Không cảnh báo | | |
+| A1 | Âm thanh | Cảnh báo lặp liên tục | Có cooldown, không spam | | |
+| H1 | Lịch sử | Mở Lịch sử / Chi tiết | Có loading, lỗi, danh sách rỗng; thống kê theo loại đúng | | |
+| U1 | Giao diện | Màn hình rộng / ô tô (≥ 600 dp) | Trang chủ và Chi tiết chia 2 cột; HUD to hơn | | |
+| U2 | Giao diện | Bấm *Kết thúc* | Có hộp thoại xác nhận | | |
+| P1 | Hiệu năng | Chạy 20–30 phút; Logcat lọc `tag:SignLightAnalyzer` | Ghi lại "Suy luận TB … ms, … FPS"; không crash, máy không quá nóng | | |
+| V1 | *(Dự kiến)* Va chạm | Video xe tiến gần | Khoảng cách, TTC, mức nguy cơ đúng | | |
+| V2 | *(Dự kiến)* Làn đường | Video lệch làn | Cảnh báo lệch làn — nếu nhóm chốt làm chức năng này | | |
+
+## Ghi chú kết quả đã biết
+
+- Model biển báo nhận đúng ảnh biển "40" tổng hợp (confidence ~0.97), nhưng các ảnh "50/60/80" vẽ bằng font máy tính bị nhận nhầm thành `P.127*40` hoặc `P.124a`. Cần kiểm tra lại với ảnh/video biển thật trước khi kết luận về độ chính xác.

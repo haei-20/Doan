@@ -4,7 +4,7 @@ Tài liệu này gom các lỗi đã quan sát khi chạy app thật và các đ
 
 Quy ước trong tài liệu:
 - **[Đã thấy]**: người dùng quan sát được khi chạy app trên điện thoại.
-- **[Đã kiểm tra]**: đọc trực tiếp từ code / notebook trong repo.
+- **[Đã kiểm tra]**: đọc trực tiếp từ code app / notebook.
 - **[Nghi ngờ]**: suy luận hợp lý nhưng chưa có thí nghiệm xác nhận.
 
 ## 1. Hiện trạng
@@ -14,23 +14,25 @@ Quy ước trong tài liệu:
 | Model trong app | `app/src/main/assets/sign_light_v1.tflite` (YOLO11n theo ghi chú trong `SignLightDetector.kt`) |
 | Số lớp | 55 = 52 biển của VNTS + `light_green`, `light_red`, `light_yellow` |
 | Bộ dữ liệu biển | VNTS — https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs (khoảng 3.200 ảnh, có sẵn ảnh thêm filter) |
-| Notebook trong repo | `yolo11n-vn-traffic-sign-detection (2).ipynb` — train `yolo11m.pt`, 52 lớp, `imgsz=640`, `epochs=50`, `batch=16` |
-| Kết quả notebook báo | Validation: P 0.936, R 0.984, mAP50 0.992, mAP50-95 0.807 |
+| Notebook cũ trong repo | `yolo11n-vn-traffic-sign-detection (2).ipynb` — bản cũ: `yolo11m.pt`, 52 lớp, không có đèn |
+| Notebook Kaggle | https://www.kaggle.com/code/b22dccn253ngthh/bi-n-b-o-n-giao-th-ng — có thêm đèn LISA, nhưng vẫn khởi tạo `yolo11m.pt` và đặt tên lớp đèn `traffic_light_*` |
 
-**[Đã kiểm tra]** Notebook trong repo train `yolo11m` với 52 lớp, còn model trong app là YOLO11n với 55 lớp (có đèn). Cần xác nhận `sign_light_v1` được train bằng notebook / quy trình nào trước khi so sánh; các nhận xét ở mục 3 áp dụng cho notebook trong repo và chỉ áp dụng cho `sign_light_v1` nếu nó dùng cùng pipeline.
+**Mốc chuẩn là model trong app (`sign_light_v1`).** Mọi so sánh, hợp đồng xuất model và nhãn đều theo model này. Theo người dùng, notebook trong repo là bản cũ.
+
+**[Đã kiểm tra]** Cả notebook cũ trong repo lẫn notebook Kaggle đều không khớp hoàn toàn với `sign_light_v1`: chúng khởi tạo `yolo11m` (app là YOLO11n), dùng `classes_vie.txt` làm tên lớp (app dùng mã như `P.127*50`), và notebook Kaggle đặt tên đèn `traffic_light_*` (app là `light_*`). Quy trình đã tạo chính xác `sign_light_v1` chưa có trong repo. Vì vậy các vấn đề ở mục 3 tìm thấy trong hai notebook trên là **rủi ro cần kiểm tra trong pipeline train lần tới**, chưa phải nguyên nhân đã xác nhận của `sign_light_v1`. Số validation P 0.936 / R 0.984 / mAP50 0.992 là của notebook cũ, không phải số của `sign_light_v1`.
 
 ## 2. Lỗi quan sát khi chạy thật
 
 1. **[Đã thấy] Nhầm biển giới hạn tốc độ giữa các mức**: 50 thành 40, 40 thành 60, v.v. Đây là lỗi nặng nhất vì app dùng giới hạn này để cảnh báo quá tốc độ (`OVER_SPEED`).
 2. **[Đã thấy] Nhiều biển nền xanh dương thường không nhận ra** (bỏ sót). Các lớp nền xanh trong model: `R.302a`, `R.303`, `R.301e`, `R.415a`, `I.407a`, `I.409`, `I.434a`, `S.505a*...`.
-3. **[Đã thấy] Nhận diện "có cái đúng, nhiều cái sai"** dù validation báo mAP50 0.992 — chênh lệch lớn giữa số đo và thực tế.
+3. **[Đã thấy] Nhận diện "có cái đúng, nhiều cái sai"** khi chạy ngoài đường.
 4. **[Đã kiểm tra] Thiếu lớp kết thúc hiệu lực**: không có DP.127 "Hết hạn chế tốc độ tối đa" và DP.135 "Hết tất cả lệnh cấm". App giữ giới hạn tốc độ mãi tới khi gặp biển giới hạn khác, nên qua hết đoạn 60 km/h vẫn hiện 60 và vẫn cảnh báo quá tốc độ.
 
-## 3. Nguyên nhân tìm thấy trong notebook
+## 3. Rủi ro tìm thấy trong các notebook — kiểm tra lại trong pipeline mới
 
-### 3.1. Augmentation làm sai nhãn và tạo ảnh phi thực tế — **[Đã kiểm tra], ưu tiên sửa**
+### 3.1. Augmentation làm sai nhãn và tạo ảnh phi thực tế — ưu tiên kiểm tra
 
-Pipeline albumentations (offline, trước khi train) có:
+**[Đã kiểm tra]** Notebook cũ trong repo và notebook Kaggle đều có pipeline albumentations (offline, trước khi train):
 
 ```python
 A.HorizontalFlip(p=0.5),
@@ -48,15 +50,15 @@ A.Rotate(limit=15, p=0.5),
 
 ### 3.2. Chia tập theo ảnh ngẫu nhiên làm số đo quá đẹp — **[Đã kiểm tra]**
 
-- Notebook chia train/valid/test bằng `random.shuffle` trên từng ảnh.
+- Hai notebook trên chia train/valid/test bằng `random.shuffle` trên từng ảnh.
 - VNTS đã có sẵn ảnh thêm filter (sáng/tối/mờ/nhiễu) của cùng ảnh gốc, nên bản gốc và bản filter có thể rơi vào hai tập khác nhau.
-- **[Nghi ngờ]** đây là lý do mAP50 0.992 cao hơn nhiều so với chất lượng ngoài đường.
+- **[Nghi ngờ]** nếu pipeline của `sign_light_v1` cũng chia như vậy, số validation sẽ cao hơn chất lượng ngoài đường.
 
 **Cần làm**: nhóm các ảnh cùng nguồn (cùng ảnh gốc / cùng video) và chia theo nhóm; lưu danh sách split và seed. Thêm một **tập test riêng quay bằng chính điện thoại gắn trên xe**, không dùng để chỉnh tham số.
 
 ### 3.3. Ảnh bị kéo giãn thành 640×640 — **[Đã kiểm tra]**
 
-- Notebook dùng `cv2.resize(image, (640, 640))` / `A.Resize(640, 640)`, kéo giãn ảnh, không giữ tỉ lệ.
+- Hai notebook trên dùng `cv2.resize(image, (640, 640))` / `A.Resize(640, 640)`, kéo giãn ảnh, không giữ tỉ lệ.
 - App dùng **letterbox giữ tỉ lệ** (nền xám 114) trên khung hình camera.
 - Biển trong lúc train bị méo khác với lúc chạy thật.
 
@@ -97,9 +99,9 @@ App đọc model theo hợp đồng sau (`app/src/main/java/com/example/drivinga
 | Nhãn | `app/src/main/assets/labels.txt`, **đúng thứ tự chỉ số lớp của model** |
 
 - Đổi `imgsz` thì số box (8400) và `INPUT_SIZE` trong app phải đổi theo.
-- **Giữ nguyên tên nhãn dạng mã** như `classes.txt` của VNTS (`P.127*50`, `S.505a*Xe máy`, `W.239b*`...), không dùng tên tiếng Việt làm nhãn model. Notebook hiện dùng `classes_vie.txt` làm `names`; app lại tra theo mã, nên `labels.txt` phải là mã.
+- **Giữ nguyên tên nhãn dạng mã** như `classes.txt` của VNTS (`P.127*50`, `S.505a*Xe máy`, `W.239b*`...), không dùng tên tiếng Việt làm nhãn model. Các notebook cũ dùng `classes_vie.txt` làm `names`; app tra theo mã, nên `labels.txt` phải là mã.
 - Biển tốc độ phải có dạng `P.127*<số>` để app đọc được giới hạn.
-- Đèn giữ tên `light_red`, `light_yellow`, `light_green`.
+- Đèn giữ tên `light_red`, `light_yellow`, `light_green` (không phải `traffic_light_*` như notebook Kaggle).
 - Lớp mới (DP.127, DP.135...) phải thêm tên tiếng Việt vào `signNames` trong `TrafficSignCatalog.kt`; test `everyModelLabelHasName` sẽ báo nếu thiếu.
 - Thứ tự ưu tiên đọc/hiển thị dựa vào chữ cái đầu mã (`P`, `W`, `R`, `I`, `S`); mã khác (như `B.8a`) xếp cuối.
 
@@ -119,7 +121,7 @@ App đọc model theo hợp đồng sau (`app/src/main/java/com/example/drivinga
 
 ## 8. Checklist ngắn
 
-- [ ] Xác nhận pipeline đã tạo `sign_light_v1` (notebook nào, model n hay m).
+- [ ] Lưu notebook / script đã tạo `sign_light_v1` và model mới vào repo để tái lập được.
 - [ ] Bỏ lật ngang/dọc, xoay 90°; `fliplr=0`, `flipud=0`.
 - [ ] Bỏ resize kéo giãn trước khi train.
 - [ ] Chia tập theo nhóm ảnh gốc / video; tạo tập test quay thật.

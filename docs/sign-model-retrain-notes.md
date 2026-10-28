@@ -14,12 +14,14 @@ Quy ước trong tài liệu:
 | Model trong app | `app/src/main/assets/sign_light_v1.tflite` (YOLO11n theo ghi chú trong `SignLightDetector.kt`) |
 | Số lớp | 55 = 52 biển của VNTS + `light_green`, `light_red`, `light_yellow` |
 | Bộ dữ liệu biển | VNTS — https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs (khoảng 3.200 ảnh, có sẵn ảnh thêm filter) |
+| Notebook train (chuẩn) | https://www.kaggle.com/code/b22dccn518tngthmai/bien-bao-v-den |
+| Notebook xuất TFLite (chuẩn) | https://www.kaggle.com/code/b22dccn518tngthmai/xuat-file |
 | Notebook cũ trong repo | `yolo11n-vn-traffic-sign-detection (2).ipynb` — bản cũ: `yolo11m.pt`, 52 lớp, không có đèn |
 | Notebook Kaggle | https://www.kaggle.com/code/b22dccn253ngthh/bi-n-b-o-n-giao-th-ng — có thêm đèn LISA, nhưng vẫn khởi tạo `yolo11m.pt` và đặt tên lớp đèn `traffic_light_*` |
 
 **Mốc chuẩn là model trong app (`sign_light_v1`).** Mọi so sánh, hợp đồng xuất model và nhãn đều theo model này. Theo người dùng, notebook trong repo là bản cũ.
 
-**[Đã kiểm tra]** Cả notebook cũ trong repo lẫn notebook Kaggle đều không khớp hoàn toàn với `sign_light_v1`: chúng khởi tạo `yolo11m` (app là YOLO11n), dùng `classes_vie.txt` làm tên lớp (app dùng mã như `P.127*50`), và notebook Kaggle đặt tên đèn `traffic_light_*` (app là `light_*`). Quy trình đã tạo chính xác `sign_light_v1` chưa có trong repo. Vì vậy các vấn đề ở mục 3 tìm thấy trong hai notebook trên là **rủi ro cần kiểm tra trong pipeline train lần tới**, chưa phải nguyên nhân đã xác nhận của `sign_light_v1`. Số validation P 0.936 / R 0.984 / mAP50 0.992 là của notebook cũ, không phải số của `sign_light_v1`.
+**[Đã kiểm tra]** Cả notebook cũ trong repo lẫn notebook Kaggle đều không khớp hoàn toàn với `sign_light_v1`: chúng khởi tạo `yolo11m` (app là YOLO11n), dùng `classes_vie.txt` làm tên lớp (app dùng mã như `P.127*50`), và notebook Kaggle đặt tên đèn `traffic_light_*` (app là `light_*`). `sign_light_v1` được train và xuất bằng hai notebook "chuẩn" ở bảng trên (đang để riêng tư, chưa đọc được nội dung). Vì vậy các vấn đề ở mục 3 tìm thấy trong hai notebook cũ là **rủi ro cần kiểm tra trong pipeline train lần tới**, chưa phải nguyên nhân đã xác nhận của `sign_light_v1`. Số validation P 0.936 / R 0.984 / mAP50 0.992 là của notebook cũ, không phải số của `sign_light_v1`.
 
 ## 2. Lỗi quan sát khi chạy thật
 
@@ -121,7 +123,8 @@ App đọc model theo hợp đồng sau (`app/src/main/java/com/example/drivinga
 
 ## 8. Checklist ngắn
 
-- [ ] Lưu notebook / script đã tạo `sign_light_v1` và model mới vào repo để tái lập được.
+- [ ] Mở notebook train chuẩn và kiểm tra các rủi ro ở mục 3 (lật/xoay ảnh, cách chia tập, resize).
+- [ ] Sau khi train lại: cập nhật link notebook train / xuất mới vào bảng mục 1.
 - [ ] Bỏ lật ngang/dọc, xoay 90°; `fliplr=0`, `flipud=0`.
 - [ ] Bỏ resize kéo giãn trước khi train.
 - [ ] Chia tập theo nhóm ảnh gốc / video; tạo tập test quay thật.

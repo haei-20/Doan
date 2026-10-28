@@ -21,6 +21,9 @@ class WarningNotifier(
 
     private var ttsReady = false
 
+    // Tắt thì chỉ rung, không đọc (theo Cài đặt của người dùng)
+    var voiceEnabled = true
+
     private val lastWarningTimes =
         mutableMapOf<String, Long>()
 
@@ -33,7 +36,7 @@ class WarningNotifier(
 
         val vietnameseResult =
             textToSpeech.setLanguage(
-                Locale("vi", "VN")
+                Locale.forLanguageTag("vi-VN")
             )
 
         if (
@@ -72,10 +75,16 @@ class WarningNotifier(
 
         lastWarningTimes[warningKey] = currentTime
 
-        if (ttsReady) {
+        if (ttsReady && voiceEnabled) {
+            // Cảnh báo nguy hiểm ngắt câu đang đọc;
+            // thông báo thường (biển báo...) đọc nối tiếp, không cắt ngang nhau
             textToSpeech.speak(
                 message,
-                TextToSpeech.QUEUE_FLUSH,
+                if (severity == WarningSeverity.DANGER) {
+                    TextToSpeech.QUEUE_FLUSH
+                } else {
+                    TextToSpeech.QUEUE_ADD
+                },
                 null,
                 warningKey
             )

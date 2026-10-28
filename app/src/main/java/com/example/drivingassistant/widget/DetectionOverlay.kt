@@ -62,12 +62,15 @@ fun DetectionOverlay(
                         null -> Color(0xFF00B0FF)
                     }
 
-                Triple(
-                    detection,
-                    color,
-                    "${TrafficSignCatalog.signCode(detection.label)} " +
-                            "${(detection.confidence * 100).toInt()}%"
-                )
+                // Đèn ghi màu đèn, biển báo ghi mã biển cho gọn
+                val text =
+                    if (TrafficSignCatalog.isTrafficLight(detection.label)) {
+                        TrafficSignCatalog.displayName(detection.label)
+                    } else {
+                        TrafficSignCatalog.signCode(detection.label)
+                    }
+
+                Triple(detection, color, text)
             }
 
         // Xe / người: màu cam, nhãn kèm khoảng cách Z

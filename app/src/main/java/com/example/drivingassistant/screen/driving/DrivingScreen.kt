@@ -1,18 +1,38 @@
 package com.example.drivingassistant.screen.driving
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,10 +40,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.example.drivingassistant.detection.DetectionResult
 import com.example.drivingassistant.detection.SignLightAnalyzer
@@ -39,10 +62,25 @@ import com.example.drivingassistant.network.TripSession
 import com.example.drivingassistant.network.WarningSender
 import com.example.drivingassistant.service.LocationTracker
 import com.example.drivingassistant.service.WarningNotifier
+import com.example.drivingassistant.ui.theme.StatusAttention
+import com.example.drivingassistant.ui.theme.StatusDanger
+import com.example.drivingassistant.ui.theme.StatusGood
+import com.example.drivingassistant.ui.theme.StatusIdle
 import com.example.drivingassistant.widget.CameraPreview
 import com.example.drivingassistant.widget.DetectionOverlay
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.OffsetDateTime
+
+/**
+ * Cảnh báo đang hiện trên banner.
+ * id tăng dần để cùng 1 nội dung phát lại vẫn hẹn giờ ẩn lại từ đầu.
+ */
+private data class ActiveAlert(
+    val id: Long,
+    val message: String,
+    val severity: WarningSeverity
+)
 
 @Composable
 fun DrivingScreen(
@@ -69,6 +107,10 @@ fun DrivingScreen(
         mutableStateOf<String?>(null)
     }
 
+    var showEndTripDialog by remember {
+        mutableStateOf(false)
+    }
+
     DisposableEffect(locationTracker) {
         locationTracker.start { newGpsData ->
             gpsData = newGpsData
@@ -76,6 +118,17 @@ fun DrivingScreen(
 
         onDispose {
             locationTracker.stop()
+        }
+    }
+
+    // Giữ màn hình luôn sáng trong lúc lái xe
+    val view = LocalView.current
+
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+
+        onDispose {
+            view.keepScreenOn = false
         }
     }
 
@@ -96,6 +149,10 @@ fun DrivingScreen(
         mutableStateOf<String?>(null)
     }
 
+    var activeAlert by remember {
+        mutableStateOf<ActiveAlert?>(null)
+    }
+
     val signLightAnalyzer = remember {
         SignLightAnalyzer(
             context = context.applicationContext,
@@ -108,6 +165,13 @@ fun DrivingScreen(
                     state = state,
                     gpsData = gpsData,
                     warningNotifier = warningNotifier,
+                    onAlertShown = { message, severity ->
+                        activeAlert = ActiveAlert(
+                            id = (activeAlert?.id ?: 0L) + 1,
+                            message = message,
+                            severity = severity
+                        )
+                    },
                     onSendWarning = { warningType, severity, message, confidence, details ->
                         coroutineScope.launch {
                             WarningSender.sendWarning(
@@ -139,9 +203,87 @@ fun DrivingScreen(
         }
     }
 
-    Box(
-        modifier = modifier.fillMaxSize()
+    // Banner cảnh báo tự ẩn sau vài giây
+    LaunchedEffect(activeAlert?.id) {
+        if (activeAlert != null) {
+            delay(ALERT_VISIBLE_MS)
+            activeAlert = null
+        }
+    }
+
+    fun endTrip() {
+        coroutineScope.launch {
+
+            isEndingTrip = true
+            endTripError = null
+
+            try {
+                val tripId = TripSession.currentTripId
+
+                if (tripId == null) {
+                    endTripError =
+                        "Không tìm thấy hành trình hiện tại"
+
+                    return@launch
+                }
+
+                RetrofitClient.api.endTrip(
+                    tripId = tripId,
+                    request = TripEndRequest(
+                        endedAt =
+                            OffsetDateTime.now().toString(),
+
+                        endLatitude =
+                            gpsData.latitude,
+
+                        endLongitude =
+                            gpsData.longitude,
+
+                        distanceKm = null,
+
+                        averageSpeedKmh = null,
+
+                        maxSpeedKmh = null
+                    )
+                )
+
+                TripSession.clear()
+
+                onEndTrip()
+
+            } catch (e: Exception) {
+                endTripError =
+                    "Không thể kết thúc hành trình"
+
+            } finally {
+                isEndingTrip = false
+            }
+        }
+    }
+
+    val speedLimit = sceneState.speedLimitKmh
+
+    val isOverSpeed =
+        speedLimit != null &&
+                gpsData.speedKmh > speedLimit + OVER_SPEED_TOLERANCE_KMH
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black)
     ) {
+
+        // Màn hình càng lớn (ô tô, tablet) thì HUD càng to
+        val minSide = min(maxWidth, maxHeight)
+
+        val scale = when {
+            minSide >= 600.dp -> 1.4f
+            minSide >= 480.dp -> 1.2f
+            else -> 1f
+        }
+
+        val isLandscape = maxWidth > maxHeight
+        val edge = (16 * scale).dp
 
         // Camera chiếm toàn bộ màn hình, mỗi khung hình được đưa vào model
         CameraPreview(
@@ -156,263 +298,239 @@ fun DrivingScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Tốc độ - góc trên trái
-        SpeedHud(
-            speed = gpsData.speedKmh.toInt(),
+        // Phủ tối nhẹ trên / dưới để chữ HUD luôn dễ đọc
+        Box(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(16.dp)
+                .fillMaxWidth()
+                .fillMaxHeight(0.28f)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)
+                    )
+                )
         )
 
-        // GPS + giới hạn tốc độ - góc trên phải
-        Column(
+        Box(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.End
+                .fillMaxWidth()
+                .fillMaxHeight(0.28f)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))
+                    )
+                )
+        )
+
+        // ----- Góc trên trái: tốc độ + biển giới hạn -----
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(edge),
+            horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            SmallInfoHud(
-                text = "GPS: ${gpsStatusText(gpsData.status)}"
+            SpeedPanel(
+                speedKmh = gpsData.speedKmh.toInt(),
+                isOverSpeed = isOverSpeed,
+                scale = scale
             )
 
-            SmallInfoHud(
-                text = "Giới hạn: " + (
-                        sceneState.speedLimitKmh
-                            ?.let { "$it km/h" }
-                            ?: "--"
-                        )
-            )
-
-            detectionResult?.let {
-                SmallInfoHud(
-                    text = "AI: ${it.inferenceTimeMs} ms"
+            if (speedLimit != null) {
+                SpeedLimitSign(
+                    limitKmh = speedLimit,
+                    scale = scale
                 )
             }
         }
 
-        // Cảnh báo trạng thái GPS
-        if (
-            gpsData.status == GpsStatus.WEAK ||
-            gpsData.status == GpsStatus.WAITING ||
-            gpsData.status == GpsStatus.NO_PERMISSION
+        // ----- Góc trên phải: trạng thái + đèn giao thông -----
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(edge),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
         ) {
-            WarningHud(
-                text = when (gpsData.status) {
-                    GpsStatus.WEAK -> "GPS yếu"
-                    GpsStatus.WAITING -> "Đang chờ GPS"
-                    GpsStatus.NO_PERMISSION -> "Không có quyền GPS"
-                    else -> ""
+            HudChip(
+                text = "GPS ${gpsStatusText(gpsData.status)}",
+                dotColor = gpsStatusColor(gpsData.status),
+                scale = scale
+            )
+
+            HudChip(
+                text = when {
+                    detectionError != null -> "AI lỗi"
+                    detectionResult == null -> "AI đang khởi động"
+                    else -> "AI ${detectionResult?.inferenceTimeMs} ms"
                 },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 90.dp)
+                dotColor = when {
+                    detectionError != null -> StatusDanger
+                    detectionResult == null -> StatusIdle
+                    else -> StatusGood
+                },
+                scale = scale
+            )
+
+            TrafficLightIndicator(
+                color = sceneState.lightColor,
+                scale = scale
             )
         }
 
-        // Thông tin AI
-        Row(
+        // ----- Giữa phía trên: banner cảnh báo -----
+        // Màn hình dọc thì đẩy xuống dưới hàng tốc độ để không đè lên nhau
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(
+                    top = if (isLandscape) edge else (150 * scale).dp,
+                    start = if (isLandscape) (260 * scale).dp else edge,
+                    end = if (isLandscape) (200 * scale).dp else edge
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
+        ) {
+            AnimatedVisibility(
+                visible = activeAlert != null,
+                enter = fadeIn() + slideInVertically { -it },
+                exit = fadeOut() + slideOutVertically { -it }
+            ) {
+                activeAlert?.let { alert ->
+                    AlertBanner(
+                        message = alert.message,
+                        severity = alert.severity,
+                        scale = scale
+                    )
+                }
+            }
+
+            gpsNoticeText(gpsData.status)?.let { text ->
+                HudNotice(
+                    text = text,
+                    scale = scale
+                )
+            }
+
+            detectionError?.let { message ->
+                HudNotice(
+                    text = message,
+                    scale = scale,
+                    color = StatusDanger
+                )
+            }
+        }
+
+        // ----- Hàng dưới: biển báo đang thấy + nút kết thúc -----
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 88.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .fillMaxWidth()
+                .padding(edge),
+            verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
         ) {
-            SmallInfoHud(
-                text = "Biển báo: " + (
-                        sceneState.currentSign
-                            ?.let { TrafficSignCatalog.displayName(it.label) }
-                            ?: "--"
+            endTripError?.let { message ->
+                HudNotice(
+                    text = message,
+                    scale = scale,
+                    color = StatusDanger,
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                // Phần còn lại bên trái nút kết thúc dành cho thẻ biển báo
+                Box(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    val sign = sceneState.currentSign
+
+                    if (sign != null) {
+                        CurrentSignCard(
+                            code = TrafficSignCatalog.signCode(sign.label),
+                            name = TrafficSignCatalog.displayName(sign.label),
+                            scale = scale,
+                            modifier = Modifier.widthIn(max = (420 * scale).dp)
                         )
-            )
-
-            SmallInfoHud(
-                text = "Đèn GT: " + when (sceneState.lightColor) {
-                    TrafficLightColor.RED -> "Đỏ"
-                    TrafficLightColor.YELLOW -> "Vàng"
-                    TrafficLightColor.GREEN -> "Xanh"
-                    null -> "--"
-                }
-            )
-        }
-
-        // Lỗi nạp model nhận diện
-        detectionError?.let { message ->
-            WarningHud(
-                text = message,
-                modifier = Modifier
-                    .align(Alignment.Center)
-            )
-        }
-
-        // Hiển thị lỗi nếu kết thúc hành trình thất bại
-        endTripError?.let { message ->
-            WarningHud(
-                text = message,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 72.dp)
-            )
-        }
-
-        // Nút kết thúc hành trình
-        Button(
-            onClick = {
-                coroutineScope.launch {
-
-                    isEndingTrip = true
-                    endTripError = null
-
-                    try {
-                        val tripId = TripSession.currentTripId
-
-                        if (tripId == null) {
-                            endTripError =
-                                "Không tìm thấy hành trình hiện tại"
-
-                            return@launch
-                        }
-
-                        RetrofitClient.api.endTrip(
-                            tripId = tripId,
-                            request = TripEndRequest(
-                                endedAt =
-                                    OffsetDateTime.now().toString(),
-
-                                endLatitude =
-                                    gpsData.latitude,
-
-                                endLongitude =
-                                    gpsData.longitude,
-
-                                distanceKm = null,
-
-                                averageSpeedKmh = null,
-
-                                maxSpeedKmh = null
-                            )
-                        )
-
-                        TripSession.clear()
-
-                        onEndTrip()
-
-                    } catch (e: Exception) {
-                        endTripError =
-                            "Không thể kết thúc hành trình"
-
-                    } finally {
-                        isEndingTrip = false
                     }
                 }
-            },
 
-            enabled = !isEndingTrip,
+                Spacer(
+                    modifier = Modifier.width((12 * scale).dp)
+                )
 
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 20.dp)
-        ) {
-            Text(
-                text = if (isEndingTrip) {
-                    "Đang kết thúc..."
-                } else {
-                    "Kết thúc hành trình"
+                Button(
+                    onClick = { showEndTripDialog = true },
+                    enabled = !isEndingTrip,
+                    shape = RoundedCornerShape((18 * scale).dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StatusDanger,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.heightIn(min = (56 * scale).dp)
+                ) {
+                    if (isEndingTrip) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size((20 * scale).dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size((22 * scale).dp)
+                        )
+                    }
+
+                    Text(
+                        text = if (isEndingTrip) " Đang kết thúc..." else " Kết thúc",
+                        fontSize = (16 * scale).sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
-            )
+            }
         }
     }
-}
 
-
-@Composable
-private fun SpeedHud(
-    speed: Int,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .size(96.dp)
-            .background(
-                color = Color.Black.copy(
-                    alpha = 0.35f
-                ),
-                shape = RoundedCornerShape(18.dp)
-            ),
-        horizontalAlignment =
-            Alignment.CenterHorizontally,
-        verticalArrangement =
-            Arrangement.Center
-    ) {
-        Text(
-            text = speed.toString(),
-            color = Color.White,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Text(
-            text = "km/h",
-            color = Color.White,
-            fontSize = 12.sp
+    // Hỏi lại trước khi kết thúc để tránh bấm nhầm khi đang lái
+    if (showEndTripDialog) {
+        AlertDialog(
+            onDismissRequest = { showEndTripDialog = false },
+            title = { Text("Kết thúc hành trình?") },
+            text = { Text("Dữ liệu hành trình sẽ được lưu lại trên hệ thống.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showEndTripDialog = false
+                        endTrip()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StatusDanger,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Kết thúc")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showEndTripDialog = false }
+                ) {
+                    Text("Tiếp tục lái")
+                }
+            }
         )
     }
 }
 
 
-@Composable
-private fun SmallInfoHud(
-    text: String
-) {
-    Box(
-        modifier = Modifier
-            .background(
-                color = Color.Black.copy(
-                    alpha = 0.35f
-                ),
-                shape = RoundedCornerShape(12.dp)
-            )
-            .padding(
-                horizontal = 10.dp,
-                vertical = 6.dp
-            )
-    ) {
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-
-@Composable
-private fun WarningHud(
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .background(
-                color = Color.Black.copy(
-                    alpha = 0.45f
-                ),
-                shape = RoundedCornerShape(14.dp)
-            )
-            .padding(
-                horizontal = 16.dp,
-                vertical = 10.dp
-            )
-    ) {
-        Text(
-            text = "⚠ $text",
-            color = Color.White,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
+// Thời gian banner cảnh báo hiện trên màn hình
+private const val ALERT_VISIBLE_MS = 4000L
 
 // Đang thấy đèn đỏ mà xe vẫn chạy nhanh hơn mức này -> cảnh báo nguy hiểm
 private const val RED_LIGHT_SPEED_KMH = 15f
@@ -424,12 +542,13 @@ private const val OVER_SPEED_TOLERANCE_KMH = 5
 /**
  * Đọc thông báo biển báo mới, cảnh báo đèn đỏ và quá tốc độ.
  * WarningNotifier tự chống lặp theo warningKey + cooldown,
- * chỉ gửi backend khi cảnh báo thực sự được phát.
+ * chỉ hiện banner / gửi backend khi cảnh báo thực sự được phát.
  */
 private fun handleTrafficWarnings(
     state: TrafficSceneState,
     gpsData: GpsData,
     warningNotifier: WarningNotifier,
+    onAlertShown: (message: String, severity: WarningSeverity) -> Unit,
     onSendWarning: (
         warningType: String,
         severity: WarningSeverity,
@@ -466,6 +585,8 @@ private fun handleTrafficWarnings(
             )
 
         if (played) {
+            onAlertShown(message, WarningSeverity.DANGER)
+
             onSendWarning(
                 "RED_LIGHT",
                 WarningSeverity.DANGER,
@@ -494,6 +615,8 @@ private fun handleTrafficWarnings(
             )
 
         if (played) {
+            onAlertShown(message, WarningSeverity.ATTENTION)
+
             onSendWarning(
                 "OVER_SPEED",
                 WarningSeverity.ATTENTION,
@@ -519,5 +642,27 @@ private fun gpsStatusText(
         GpsStatus.GOOD -> "Tốt"
         GpsStatus.WEAK -> "Yếu"
         GpsStatus.NO_PERMISSION -> "Lỗi"
+    }
+}
+
+private fun gpsStatusColor(
+    status: GpsStatus
+): Color {
+    return when (status) {
+        GpsStatus.WAITING -> StatusIdle
+        GpsStatus.GOOD -> StatusGood
+        GpsStatus.WEAK -> StatusAttention
+        GpsStatus.NO_PERMISSION -> StatusDanger
+    }
+}
+
+private fun gpsNoticeText(
+    status: GpsStatus
+): String? {
+    return when (status) {
+        GpsStatus.WEAK -> "GPS yếu, tốc độ có thể chưa chính xác"
+        GpsStatus.WAITING -> "Đang chờ tín hiệu GPS"
+        GpsStatus.NO_PERMISSION -> "Không có quyền GPS"
+        GpsStatus.GOOD -> null
     }
 }

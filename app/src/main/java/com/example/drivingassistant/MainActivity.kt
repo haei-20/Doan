@@ -1,14 +1,15 @@
 package com.example.drivingassistant
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import com.example.drivingassistant.data.local.AppSettings
+import com.example.drivingassistant.data.local.ThemeMode
 import com.example.drivingassistant.navigation.DrivingAssistantApp
 import com.example.drivingassistant.ui.theme.DrivingAssistantTheme
 
@@ -17,26 +18,37 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        AppSettings.init(applicationContext)
+
         enableEdgeToEdge()
 
         setContent {
 
-            // Mặc định theo chế độ sáng/tối của hệ thống
-            val systemDarkMode = isSystemInDarkTheme()
+            val isDarkMode = when (AppSettings.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
 
-            var isDarkMode by remember {
-                mutableStateOf(systemDarkMode)
+            // Màu icon thanh trạng thái theo giao diện của app, không theo hệ thống
+            LaunchedEffect(isDarkMode) {
+                val style =
+                    if (isDarkMode) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    }
+
+                enableEdgeToEdge(
+                    statusBarStyle = style,
+                    navigationBarStyle = style
+                )
             }
 
             DrivingAssistantTheme(
                 darkTheme = isDarkMode
             ) {
-                DrivingAssistantApp(
-                    isDarkMode = isDarkMode,
-                    onDarkModeChange = { newValue ->
-                        isDarkMode = newValue
-                    }
-                )
+                DrivingAssistantApp()
             }
         }
     }

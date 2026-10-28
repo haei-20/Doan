@@ -73,9 +73,13 @@ fun DetectionOverlay(
                 style = Stroke(width = 2.dp.toPx())
             )
 
+            // Đèn ghi màu đèn, biển báo ghi mã biển cho gọn
             val text =
-                "${TrafficSignCatalog.signCode(detection.label)} " +
-                        "${(detection.confidence * 100).toInt()}%"
+                if (TrafficSignCatalog.isTrafficLight(detection.label)) {
+                    TrafficSignCatalog.displayName(detection.label)
+                } else {
+                    TrafficSignCatalog.signCode(detection.label)
+                }
 
             val textWidth = labelPaint.measureText(text)
             val textHeight = labelPaint.textSize

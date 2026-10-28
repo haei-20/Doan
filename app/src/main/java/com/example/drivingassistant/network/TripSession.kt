@@ -28,8 +28,4 @@ object TripSession {
         lastSummary = summary
         currentTripId = null
     }
-
-    fun clear() {
-        currentTripId = null
-    }
 }

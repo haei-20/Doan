@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -22,8 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.TripDetailResponse
@@ -45,12 +45,18 @@ import com.example.drivingassistant.network.WarningResponse
 import com.example.drivingassistant.ui.components.CenterMessage
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
+import com.example.drivingassistant.ui.components.SectionTitle
 import com.example.drivingassistant.ui.components.StatTile
 import com.example.drivingassistant.ui.components.isWideLayout
+import com.example.drivingassistant.ui.durationBetween
+import com.example.drivingassistant.ui.formatDayLabel
+import com.example.drivingassistant.ui.formatDecimal
+import com.example.drivingassistant.ui.formatDuration
+import com.example.drivingassistant.ui.formatTime
+import com.example.drivingassistant.ui.parseDateTime
 import com.example.drivingassistant.ui.theme.StatusAttention
 import com.example.drivingassistant.ui.theme.StatusDanger
-import java.time.OffsetDateTime
-import java.time.format.DateTimeFormatter
+import com.example.drivingassistant.ui.warningTypeName
 
 @Composable
 fun TripDetailScreen(
@@ -95,29 +101,34 @@ fun TripDetailScreen(
 
         } catch (e: Exception) {
             errorMessage =
-                "Không thể tải chi tiết hành trình"
+                "Không tải được chi tiết hành trình.\nVui lòng kiểm tra kết nối mạng."
 
         } finally {
             isLoading = false
         }
     }
 
+    val start = parseDateTime(trip?.startedAt)
+    val end = parseDateTime(trip?.endedAt)
+
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+        modifier = modifier.fillMaxSize()
     ) {
 
         ScreenHeader(
-            title = "Hành trình #$tripId",
-            subtitle = trip?.let { formatTripDateTime(it.startedAt) },
+            title = start?.toLocalDate()?.let { formatDayLabel(it) } ?: "Chi tiết hành trình",
+            subtitle = when {
+                start == null -> null
+                end == null -> "Từ ${formatTime(start)} · Chưa kết thúc"
+                else -> "${formatTime(start)} – ${formatTime(end)}"
+            },
             onBack = onBack
         )
 
         when {
             isLoading -> {
                 CenterMessage(
-                    message = "Đang tải...",
+                    message = null,
                     loading = true
                 )
             }
@@ -172,9 +183,9 @@ private fun TripDetailContent(
                 }
 
                 LazyColumn(
-                    modifier = Modifier.weight(1.2f),
+                    modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     warningItems(warnings)
                 }
@@ -204,6 +215,12 @@ private fun TripDetailContent(
 private fun TripOverview(
     trip: TripDetailResponse
 ) {
+    val duration =
+        durationBetween(
+            parseDateTime(trip.startedAt),
+            parseDateTime(trip.endedAt)
+        )
+
     SectionCard(
         title = "Tổng quan"
     ) {
@@ -212,14 +229,14 @@ private fun TripOverview(
         ) {
             StatTile(
                 label = "Quãng đường",
-                value = formatNumber(trip.distanceKm),
+                value = formatDecimal(trip.distanceKm),
                 unit = "km",
                 modifier = Modifier.weight(1f)
             )
 
             StatTile(
                 label = "Thời lượng",
-                value = formatDuration(trip.startedAt, trip.endedAt) ?: "--",
+                value = formatDuration(duration),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -228,36 +245,17 @@ private fun TripOverview(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             StatTile(
-                label = "Tốc độ TB",
-                value = formatNumber(trip.averageSpeedKmh),
+                label = "Tốc độ trung bình",
+                value = formatDecimal(trip.averageSpeedKmh, digits = 0),
                 unit = "km/h",
                 modifier = Modifier.weight(1f)
             )
 
             StatTile(
                 label = "Tốc độ cao nhất",
-                value = formatNumber(trip.maxSpeedKmh),
+                value = formatDecimal(trip.maxSpeedKmh, digits = 0),
                 unit = "km/h",
                 modifier = Modifier.weight(1f)
-            )
-        }
-
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = "Bắt đầu: ${formatTripDateTime(trip.startedAt)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Text(
-                text = "Kết thúc: " + (
-                        trip.endedAt?.let { formatTripDateTime(it) }
-                            ?: "Đang diễn ra"
-                        ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -302,12 +300,6 @@ private fun WarningSummary(
                 .sortedByDescending { it.value }
 
         if (byType.isNotEmpty()) {
-
-            Text(
-                text = "Theo loại",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
 
             val maxCount = byType.first().value.coerceAtLeast(1)
 
@@ -373,12 +365,19 @@ private fun WarningTypeRow(
 private fun LazyListScope.warningItems(
     warnings: List<WarningResponse>
 ) {
+    item {
+        SectionTitle(
+            text = "Diễn biến",
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+        )
+    }
+
     if (warnings.isEmpty()) {
         item {
             CenterMessage(
-                message = "Hành trình này không có cảnh báo nào.",
+                message = "Không có cảnh báo nào trong hành trình này.",
                 icon = Icons.Filled.CheckCircle,
-                modifier = Modifier.height(220.dp)
+                modifier = Modifier.height(200.dp)
             )
         }
 
@@ -406,146 +405,80 @@ private fun WarningItem(
     val isDanger = warning.severity == "DANGER"
     val color = if (isDanger) StatusDanger else StatusAttention
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+    // IntrinsicSize.Min để vạch màu cao bằng phần nội dung
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
     ) {
-        // IntrinsicSize.Min để vạch màu cao bằng phần nội dung
+        // Vạch màu bên trái theo mức độ
+        Box(
+            modifier = Modifier
+                .width(5.dp)
+                .fillMaxHeight()
+                .background(color)
+        )
+
         Row(
-            modifier = Modifier.height(IntrinsicSize.Min)
+            modifier = Modifier
+                .weight(1f)
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            // Vạch màu bên trái theo mức độ
-            Box(
-                modifier = Modifier
-                    .width(6.dp)
-                    .fillMaxHeight()
-                    .background(color)
+            Icon(
+                imageVector = Icons.Filled.Warning,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(22.dp)
             )
 
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Warning,
-                    contentDescription = null,
-                    tint = color
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = warningTypeName(warning.warningType),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-
-                        Text(
-                            text = if (isDanger) "Nguy hiểm" else "Chú ý",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = color,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(color.copy(alpha = 0.15f))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-
-                    if (!warning.message.isNullOrBlank()) {
-                        Text(
-                            text = warning.message,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
+                    Text(
+                        text = warningTypeName(warning.warningType),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
 
                     Text(
-                        text = listOfNotNull(
-                            formatTime(warning.occurredAt),
-                            warning.speedKmh?.let { "${formatNumber(it)} km/h" }
-                        ).joinToString("  •  "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = if (isDanger) "Nguy hiểm" else "Chú ý",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = color,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(color.copy(alpha = 0.15f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
+
+                if (!warning.message.isNullOrBlank()) {
+                    Text(
+                        text = warning.message,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                Text(
+                    text = listOfNotNull(
+                        formatTime(parseDateTime(warning.occurredAt)),
+                        warning.speedKmh?.let { "${formatDecimal(it, digits = 0)} km/h" }
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
-    }
-}
-
-/**
- * Tên loại cảnh báo tiếng Việt.
- */
-private fun warningTypeName(type: String): String =
-    when (type) {
-        "RED_LIGHT" -> "Đèn đỏ"
-        "OVER_SPEED" -> "Quá tốc độ"
-        "COLLISION" -> "Nguy cơ va chạm"
-        "DISTANCE" -> "Khoảng cách gần"
-        else -> type
-    }
-
-
-private fun formatNumber(
-    value: Double?
-): String {
-    return if (value == null) {
-        "--"
-    } else {
-        String.format("%.1f", value)
-    }
-}
-
-
-private fun formatTripDateTime(
-    value: String?
-): String {
-    if (value.isNullOrBlank()) {
-        return "--"
-    }
-
-    return try {
-        val dateTime =
-            OffsetDateTime.parse(value)
-
-        dateTime.format(
-            DateTimeFormatter.ofPattern(
-                "HH:mm, dd/MM/yyyy"
-            )
-        )
-
-    } catch (e: Exception) {
-        value
-    }
-}
-
-
-private fun formatTime(
-    value: String?
-): String? {
-    if (value.isNullOrBlank()) {
-        return null
-    }
-
-    return try {
-        OffsetDateTime.parse(value).format(
-            DateTimeFormatter.ofPattern("HH:mm:ss")
-        )
-
-    } catch (e: Exception) {
-        value
     }
 }

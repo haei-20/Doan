@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drivingassistant.detection.TrafficLightColor
 import com.example.drivingassistant.model.WarningSeverity
-import com.example.drivingassistant.ui.components.StatusDot
 import com.example.drivingassistant.ui.theme.LightGreen
 import com.example.drivingassistant.ui.theme.LightRed
 import com.example.drivingassistant.ui.theme.LightYellow
@@ -170,38 +169,6 @@ internal fun TrafficLightIndicator(
                     )
             )
         }
-    }
-}
-
-/**
- * Chip trạng thái nhỏ: chấm màu + chữ (GPS, AI).
- */
-@Composable
-internal fun HudChip(
-    text: String,
-    dotColor: Color,
-    scale: Float,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .background(HudBackground, RoundedCornerShape(50))
-            .border(1.dp, HudBorder, RoundedCornerShape(50))
-            .padding(
-                horizontal = (12 * scale).dp,
-                vertical = (6 * scale).dp
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy((6 * scale).dp)
-    ) {
-        StatusDot(color = dotColor, size = (8 * scale).dp)
-
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = (12 * scale).sp,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }
 

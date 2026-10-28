@@ -1,5 +1,8 @@
 package com.example.drivingassistant.screen.driving
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -11,16 +14,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -32,8 +39,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,11 +54,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.detection.DetectionResult
 import com.example.drivingassistant.detection.SignLightAnalyzer
 import com.example.drivingassistant.detection.TrafficLightColor
@@ -66,10 +81,7 @@ import com.example.drivingassistant.network.WarningSender
 import com.example.drivingassistant.service.LocationTracker
 import com.example.drivingassistant.service.TripStatsTracker
 import com.example.drivingassistant.service.WarningNotifier
-import com.example.drivingassistant.ui.theme.StatusAttention
 import com.example.drivingassistant.ui.theme.StatusDanger
-import com.example.drivingassistant.ui.theme.StatusGood
-import com.example.drivingassistant.ui.theme.StatusIdle
 import com.example.drivingassistant.widget.CameraPreview
 import com.example.drivingassistant.widget.DetectionOverlay
 import kotlinx.coroutines.delay
@@ -143,19 +155,36 @@ fun DrivingScreen(
         }
     }
 
-    // Giữ màn hình luôn sáng trong lúc lái xe
+    // Giữ màn hình luôn sáng và ẩn thanh trạng thái / điều hướng khi lái xe
+    // (vuốt từ mép màn hình để hiện tạm)
     val view = LocalView.current
 
     DisposableEffect(view) {
         view.keepScreenOn = true
 
+        val window = view.context.findActivity()?.window
+
+        val insetsController =
+            window?.let { WindowCompat.getInsetsController(it, view) }
+
+        insetsController?.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+
+        insetsController?.hide(WindowInsetsCompat.Type.systemBars())
+
         onDispose {
             view.keepScreenOn = false
+            insetsController?.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 
     val warningNotifier = remember {
         WarningNotifier(context.applicationContext)
+    }
+
+    // Bật / tắt giọng đọc theo Cài đặt
+    SideEffect {
+        warningNotifier.voiceEnabled = AppSettings.voiceAlerts
     }
 
     // Kết quả AI nhận diện biển báo + đèn giao thông
@@ -302,231 +331,238 @@ fun DrivingScreen(
         speedLimit != null &&
                 gpsData.speedKmh > speedLimit + OVER_SPEED_TOLERANCE_KMH
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black)
+    // HUD có kích thước cố định, không phóng theo cỡ chữ hệ thống,
+    // để chữ không tràn / đè lên nhau khi người dùng đặt cỡ chữ lớn
+    val density = LocalDensity.current
+
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, fontScale = 1f)
     ) {
-
-        // Màn hình càng lớn (ô tô, tablet) thì HUD càng to
-        val minSide = min(maxWidth, maxHeight)
-
-        val scale = when {
-            minSide >= 600.dp -> 1.4f
-            minSide >= 480.dp -> 1.2f
-            else -> 1f
-        }
-
-        val isLandscape = maxWidth > maxHeight
-        val edge = (16 * scale).dp
-
-        // Camera chiếm toàn bộ màn hình, mỗi khung hình được đưa vào model
-        CameraPreview(
-            modifier = Modifier.fillMaxSize(),
-            analysisExecutor = signLightAnalyzer.executor,
-            onFrame = signLightAnalyzer::analyze
-        )
-
-        // Khung các biển báo / đèn nhận diện được
-        DetectionOverlay(
-            result = detectionResult,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // Phủ tối nhẹ trên / dưới để chữ HUD luôn dễ đọc
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.28f)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)
-                    )
-                )
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.28f)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))
-                    )
-                )
-        )
-
-        // ----- Góc trên trái: tốc độ + biển giới hạn -----
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(edge),
-            horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
-            verticalAlignment = Alignment.CenterVertically
+        BoxWithConstraints(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color.Black)
         ) {
-            SpeedPanel(
-                speedKmh = gpsData.speedKmh.toInt(),
-                isOverSpeed = isOverSpeed,
-                scale = scale
+
+            // Màn hình càng lớn (ô tô, tablet) thì HUD càng to
+            val minSide = min(maxWidth, maxHeight)
+
+            val scale = when {
+                minSide >= 600.dp -> 1.4f
+                minSide >= 480.dp -> 1.2f
+                else -> 1f
+            }
+
+            val isLandscape = maxWidth > maxHeight
+            val edge = (16 * scale).dp
+
+            // Camera chiếm toàn bộ màn hình, mỗi khung hình được đưa vào model
+            CameraPreview(
+                modifier = Modifier.fillMaxSize(),
+                analysisExecutor = signLightAnalyzer.executor,
+                onFrame = signLightAnalyzer::analyze
             )
 
-            if (speedLimit != null) {
-                SpeedLimitSign(
-                    limitKmh = speedLimit,
-                    scale = scale
+            // Khung các biển báo / đèn nhận diện được (tắt được trong Cài đặt)
+            if (AppSettings.showDetections) {
+                DetectionOverlay(
+                    result = detectionResult,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
-        }
 
-        // ----- Góc trên phải: trạng thái + đèn giao thông -----
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(edge),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
-        ) {
-            HudChip(
-                text = "GPS ${gpsStatusText(gpsData.status)}",
-                dotColor = gpsStatusColor(gpsData.status),
-                scale = scale
+            // Phủ tối nhẹ trên / dưới để chữ HUD luôn dễ đọc
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.25f)
+                    .align(Alignment.TopCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent)
+                        )
+                    )
             )
 
-            HudChip(
-                text = when {
-                    detectionError != null -> "AI lỗi"
-                    detectionResult == null -> "AI đang khởi động"
-                    else -> "AI hoạt động"
-                },
-                dotColor = when {
-                    detectionError != null -> StatusDanger
-                    detectionResult == null -> StatusIdle
-                    else -> StatusGood
-                },
-                scale = scale
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.25f)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                        )
+                    )
             )
 
-            TrafficLightIndicator(
-                color = sceneState.lightColor,
-                scale = scale
-            )
-        }
-
-        // ----- Giữa phía trên: banner cảnh báo -----
-        // Màn hình dọc thì đẩy xuống dưới hàng tốc độ để không đè lên nhau
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(
-                    top = if (isLandscape) edge else (150 * scale).dp,
-                    start = if (isLandscape) (260 * scale).dp else edge,
-                    end = if (isLandscape) (200 * scale).dp else edge
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
-        ) {
-            AnimatedVisibility(
-                visible = activeAlert != null,
-                enter = fadeIn() + slideInVertically { -it },
-                exit = fadeOut() + slideOutVertically { -it }
+            // Các khối HUD nằm trong vùng an toàn (tai thỏ, góc bo màn hình)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(edge)
             ) {
-                activeAlert?.let { alert ->
-                    AlertBanner(
-                        message = alert.message,
-                        severity = alert.severity,
+
+                // ----- Góc trên trái: tốc độ + biển giới hạn -----
+                Row(
+                    modifier = Modifier.align(Alignment.TopStart),
+                    horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SpeedPanel(
+                        speedKmh = gpsData.speedKmh.toInt(),
+                        isOverSpeed = isOverSpeed,
+                        scale = scale
+                    )
+
+                    if (speedLimit != null) {
+                        SpeedLimitSign(
+                            limitKmh = speedLimit,
+                            scale = scale
+                        )
+                    }
+                }
+
+                // ----- Góc trên phải: đèn giao thông, chỉ hiện khi thấy đèn -----
+                AnimatedVisibility(
+                    visible = sceneState.lightColor != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.TopEnd)
+                ) {
+                    TrafficLightIndicator(
+                        color = sceneState.lightColor,
                         scale = scale
                     )
                 }
-            }
 
-            gpsNoticeText(gpsData.status)?.let { text ->
-                HudNotice(
-                    text = text,
-                    scale = scale
-                )
-            }
-
-            detectionError?.let { message ->
-                HudNotice(
-                    text = message,
-                    scale = scale,
-                    color = StatusDanger
-                )
-            }
-        }
-
-        // ----- Hàng dưới: biển báo đang thấy + nút kết thúc -----
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(edge),
-            verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
-        ) {
-            endTripError?.let { message ->
-                HudNotice(
-                    text = message,
-                    scale = scale,
-                    color = StatusDanger,
-                    modifier = Modifier.align(Alignment.End)
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                // Phần còn lại bên trái nút kết thúc dành cho thẻ biển báo
-                Box(
-                    modifier = Modifier.weight(1f)
+                // ----- Giữa phía trên: cảnh báo và thông báo -----
+                // Màn hình dọc thì đẩy xuống dưới hàng tốc độ để không đè lên nhau
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(
+                            top = if (isLandscape) 0.dp else (120 * scale).dp,
+                            start = if (isLandscape) (230 * scale).dp else 0.dp,
+                            end = if (isLandscape) (150 * scale).dp else 0.dp
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
                 ) {
-                    val sign = sceneState.currentSign
+                    AnimatedVisibility(
+                        visible = activeAlert != null,
+                        enter = fadeIn() + slideInVertically { -it },
+                        exit = fadeOut() + slideOutVertically { -it }
+                    ) {
+                        activeAlert?.let { alert ->
+                            AlertBanner(
+                                message = alert.message,
+                                severity = alert.severity,
+                                scale = scale
+                            )
+                        }
+                    }
 
-                    if (sign != null) {
-                        CurrentSignCard(
-                            code = TrafficSignCatalog.signCode(sign.label),
-                            name = TrafficSignCatalog.displayName(sign.label),
+                    gpsNoticeText(gpsData.status)?.let { text ->
+                        HudNotice(
+                            text = text,
+                            scale = scale
+                        )
+                    }
+
+                    detectionError?.let { message ->
+                        HudNotice(
+                            text = message,
                             scale = scale,
-                            modifier = Modifier.widthIn(max = (420 * scale).dp)
+                            color = StatusDanger
                         )
                     }
                 }
 
-                Spacer(
-                    modifier = Modifier.width((12 * scale).dp)
-                )
-
-                Button(
-                    onClick = { showEndTripDialog = true },
-                    enabled = !isEndingTrip,
-                    shape = RoundedCornerShape((18 * scale).dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = StatusDanger,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.heightIn(min = (56 * scale).dp)
+                // ----- Hàng dưới: biển báo đang thấy + nút kết thúc -----
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
                 ) {
-                    if (isEndingTrip) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size((20 * scale).dp)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = null,
-                            modifier = Modifier.size((22 * scale).dp)
+                    endTripError?.let { message ->
+                        HudNotice(
+                            text = message,
+                            scale = scale,
+                            color = StatusDanger,
+                            modifier = Modifier.align(Alignment.End)
                         )
                     }
 
-                    Text(
-                        text = if (isEndingTrip) " Đang kết thúc..." else " Kết thúc",
-                        fontSize = (16 * scale).sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        // Phần còn lại bên trái nút kết thúc dành cho thẻ biển báo
+                        Box(
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            val sign = sceneState.currentSign
+
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = sign != null,
+                                enter = fadeIn(),
+                                exit = fadeOut()
+                            ) {
+                                sign?.let {
+                                    CurrentSignCard(
+                                        code = TrafficSignCatalog.signCode(it.label),
+                                        name = TrafficSignCatalog.displayName(it.label),
+                                        scale = scale,
+                                        modifier = Modifier.widthIn(max = (420 * scale).dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(
+                            modifier = Modifier.width((12 * scale).dp)
+                        )
+
+                        Button(
+                            onClick = { showEndTripDialog = true },
+                            enabled = !isEndingTrip,
+                            shape = RoundedCornerShape((18 * scale).dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StatusDanger,
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(
+                                horizontal = (20 * scale).dp,
+                                vertical = (12 * scale).dp
+                            ),
+                            modifier = Modifier.heightIn(min = (56 * scale).dp)
+                        ) {
+                            if (isEndingTrip) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size((20 * scale).dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size((22 * scale).dp)
+                                )
+                            }
+
+                            Text(
+                                text = if (isEndingTrip) "Đang lưu..." else "Kết thúc",
+                                fontSize = (16 * scale).sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = (6 * scale).dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -669,35 +705,23 @@ private fun handleTrafficWarnings(
 }
 
 
-private fun gpsStatusText(
-    status: GpsStatus
-): String {
-    return when (status) {
-        GpsStatus.WAITING -> "Chờ"
-        GpsStatus.GOOD -> "Tốt"
-        GpsStatus.WEAK -> "Yếu"
-        GpsStatus.NO_PERMISSION -> "Lỗi"
-    }
-}
-
-private fun gpsStatusColor(
-    status: GpsStatus
-): Color {
-    return when (status) {
-        GpsStatus.WAITING -> StatusIdle
-        GpsStatus.GOOD -> StatusGood
-        GpsStatus.WEAK -> StatusAttention
-        GpsStatus.NO_PERMISSION -> StatusDanger
-    }
-}
-
+/**
+ * Thông báo nhỏ khi GPS chưa sẵn sàng; GPS tốt thì không hiện gì.
+ */
 private fun gpsNoticeText(
     status: GpsStatus
 ): String? {
     return when (status) {
-        GpsStatus.WEAK -> "GPS yếu, tốc độ có thể chưa chính xác"
-        GpsStatus.WAITING -> "Đang chờ tín hiệu GPS"
-        GpsStatus.NO_PERMISSION -> "Không có quyền GPS"
+        GpsStatus.WEAK -> "Tín hiệu GPS yếu"
+        GpsStatus.WAITING -> "Đang tìm tín hiệu GPS..."
+        GpsStatus.NO_PERMISSION -> "Chưa cấp quyền vị trí"
         GpsStatus.GOOD -> null
     }
 }
+
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }

@@ -8,9 +8,6 @@ import retrofit2.http.Path
 
 interface ApiService {
 
-    @GET("health")
-    suspend fun getHealth(): HealthResponse
-
     @POST("trips")
     suspend fun createTrip(
         @Body request: TripCreateRequest

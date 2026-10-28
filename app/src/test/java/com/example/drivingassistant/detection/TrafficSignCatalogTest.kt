@@ -29,15 +29,33 @@ class TrafficSignCatalogTest {
 
     @Test
     fun buildsDisplayNames() {
-        assertEquals("Tốc độ tối đa 60 km/h", TrafficSignCatalog.displayName("P.127*60"))
+        assertEquals("Giới hạn tốc độ (60km/h)", TrafficSignCatalog.displayName("P.127*60"))
         assertEquals("Cấm đi ngược chiều", TrafficSignCatalog.displayName("P.102"))
         assertEquals("Đèn đỏ", TrafficSignCatalog.displayName("light_red"))
 
-        // Biển kèm phần phụ sau dấu *
-        assertEquals("Cấm xe ô tô tải (Xe tải)", TrafficSignCatalog.displayName("P.106a*Xe tải"))
+        // Nhãn kèm phần phụ sau dấu * có tên riêng theo bộ dữ liệu
+        assertEquals("Cấm xe tải", TrafficSignCatalog.displayName("P.106a*Xe tải"))
+        assertEquals("Chỉ dành cho xe máy", TrafficSignCatalog.displayName("S.505a*Xe máy"))
 
-        // Mã chưa có tên -> đọc theo mã
-        assertEquals("Biển B.8a", TrafficSignCatalog.displayName("B.8a"))
+        assertEquals("Cấm xe sơ-mi rơ-moóc", TrafficSignCatalog.displayName("B.8a"))
+
+        // Mã chưa có tên -> không hiện / đọc mã khó hiểu
+        assertEquals("Biển báo", TrafficSignCatalog.displayName("X.999"))
+        assertFalse(TrafficSignCatalog.hasName("X.999"))
+    }
+
+    @Test
+    fun everyModelLabelHasName() {
+        // Unit test chạy trong thư mục module app
+        val labels =
+            java.io.File("src/main/assets/labels.txt")
+                .readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+
+        val missing = labels.filterNot { TrafficSignCatalog.hasName(it) }
+
+        assertTrue("Nhãn chưa có tên: $missing", missing.isEmpty())
     }
 
     @Test
@@ -45,5 +63,15 @@ class TrafficSignCatalogTest {
         assertEquals("P.106a", TrafficSignCatalog.signCode("P.106a*Xe tải"))
         assertEquals("P.127", TrafficSignCatalog.signCode("P.127*40"))
         assertEquals("Camera", TrafficSignCatalog.signCode("Camera"))
+    }
+
+    @Test
+    fun ordersSignsByPriority() {
+        val labels = listOf("I.409", "W.224", "P.102", "R.303", "P.127*60")
+
+        assertEquals(
+            listOf("P.127*60", "P.102", "W.224", "R.303", "I.409"),
+            labels.sortedBy { TrafficSignCatalog.priority(it) }
+        )
     }
 }

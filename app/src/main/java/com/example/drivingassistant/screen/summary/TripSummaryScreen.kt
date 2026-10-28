@@ -16,9 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,12 +29,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.drivingassistant.network.TripSession
 import com.example.drivingassistant.network.TripSummary
 import com.example.drivingassistant.ui.components.StatTile
+import com.example.drivingassistant.ui.formatDecimal
+import com.example.drivingassistant.ui.formatDuration
 import com.example.drivingassistant.ui.theme.StatusAttention
 import com.example.drivingassistant.ui.theme.StatusGood
+import java.time.Duration
 
 @Composable
 fun TripSummaryScreen(
@@ -44,23 +44,21 @@ fun TripSummaryScreen(
     onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
-    // Số liệu chuyến vừa kết thúc (null nếu mở lại màn này sau khi app khởi động lại)
+    // Số liệu chuyến vừa kết thúc (null nếu app vừa khởi động lại)
     val summary = remember { TripSession.lastSummary }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
         Box(
             modifier = Modifier
-                .size(96.dp)
+                .size(88.dp)
                 .background(StatusGood.copy(alpha = 0.15f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -68,27 +66,31 @@ fun TripSummaryScreen(
                 imageVector = Icons.Filled.CheckCircle,
                 contentDescription = null,
                 tint = StatusGood,
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier.size(52.dp)
             )
         }
 
-        Text(
-            text = "Hành trình đã kết thúc",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "Hoàn thành hành trình",
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center
+            )
 
-        Text(
-            text = "Dữ liệu và các cảnh báo đã được lưu.\nXem lại chi tiết trong Lịch sử hành trình.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+            Text(
+                text = "Hành trình đã được lưu vào lịch sử.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
 
-        summary?.let { tripSummary ->
+        if (summary != null) {
             TripSummaryStats(
-                summary = tripSummary,
+                summary = summary,
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .fillMaxWidth()
@@ -106,16 +108,11 @@ fun TripSummaryScreen(
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 60.dp)
+                    .heightIn(min = 56.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Home,
-                    contentDescription = null
-                )
-
                 Text(
-                    text = "  Về màn hình chính",
-                    fontSize = 17.sp,
+                    text = "Về trang chủ",
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -125,17 +122,11 @@ fun TripSummaryScreen(
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = 52.dp)
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.List,
-                    contentDescription = null
-                )
-
                 Text(
-                    text = "  Xem lịch sử hành trình",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    text = "Xem lịch sử hành trình",
+                    style = MaterialTheme.typography.titleMedium
                 )
             }
         }
@@ -159,14 +150,14 @@ private fun TripSummaryStats(
         ) {
             StatTile(
                 label = "Quãng đường",
-                value = "%.1f".format(stats.distanceKm),
+                value = formatDecimal(stats.distanceKm),
                 unit = "km",
                 modifier = Modifier.weight(1f)
             )
 
             StatTile(
                 label = "Thời lượng",
-                value = formatDurationMs(stats.durationMs),
+                value = formatDuration(Duration.ofMillis(stats.durationMs)),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -176,14 +167,14 @@ private fun TripSummaryStats(
         ) {
             StatTile(
                 label = "Tốc độ TB",
-                value = stats.averageSpeedKmh?.let { "%.0f".format(it) } ?: "--",
+                value = formatDecimal(stats.averageSpeedKmh, digits = 0),
                 unit = "km/h",
                 modifier = Modifier.weight(1f)
             )
 
             StatTile(
                 label = "Cao nhất",
-                value = stats.maxSpeedKmh?.let { "%.0f".format(it) } ?: "--",
+                value = formatDecimal(stats.maxSpeedKmh, digits = 0),
                 unit = "km/h",
                 modifier = Modifier.weight(1f)
             )
@@ -199,16 +190,5 @@ private fun TripSummaryStats(
                 modifier = Modifier.weight(1f)
             )
         }
-    }
-}
-
-
-private fun formatDurationMs(durationMs: Long): String {
-    val minutes = durationMs / 60_000
-
-    return when {
-        minutes < 1 -> "< 1 phút"
-        minutes < 60 -> "$minutes phút"
-        else -> "${minutes / 60}h%02d".format(minutes % 60)
     }
 }

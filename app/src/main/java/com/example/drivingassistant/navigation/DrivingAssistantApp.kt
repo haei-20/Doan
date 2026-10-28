@@ -1,8 +1,9 @@
 package com.example.drivingassistant.navigation
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
@@ -28,23 +29,25 @@ object Routes {
 }
 
 @Composable
-fun DrivingAssistantApp(
-    isDarkMode: Boolean,
-    onDarkModeChange: (Boolean) -> Unit
-) {
+fun DrivingAssistantApp() {
     val navController = rememberNavController()
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize()
-    ) { innerPadding ->
+    // Các màn thường chừa chỗ cho thanh trạng thái / điều hướng;
+    // màn lái xe tự xử lý để camera tràn toàn màn hình
+    val screenModifier = Modifier.safeDrawingPadding()
+
+    // Surface đặt màu nền và màu chữ / icon mặc định theo giao diện sáng / tối
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground
+    ) {
 
         NavHost(
             navController = navController,
-            startDestination = Routes.HOME,
-            modifier = Modifier.padding(innerPadding)
+            startDestination = Routes.HOME
         ) {
 
-            // Home
             composable(Routes.HOME) {
                 HomeScreen(
                     onStartTrip = {
@@ -55,13 +58,18 @@ fun DrivingAssistantApp(
                         navController.navigate(Routes.HISTORY)
                     },
 
+                    onOpenTrip = { tripId ->
+                        navController.navigate("${Routes.TRIP_DETAIL}/$tripId")
+                    },
+
                     onOpenSettings = {
                         navController.navigate(Routes.SETTINGS)
-                    }
+                    },
+
+                    modifier = screenModifier
                 )
             }
 
-            // Driving
             composable(Routes.DRIVING) {
                 DrivingScreen(
                     onEndTrip = {
@@ -72,7 +80,6 @@ fun DrivingAssistantApp(
                 )
             }
 
-            // Summary
             composable(Routes.SUMMARY) {
                 TripSummaryScreen(
                     onBackHome = {
@@ -86,27 +93,26 @@ fun DrivingAssistantApp(
                         navController.navigate(Routes.HISTORY) {
                             popUpTo(Routes.HOME)
                         }
-                    }
+                    },
+
+                    modifier = screenModifier
                 )
             }
 
-            // History
             composable(Routes.HISTORY) {
                 HistoryScreen(
                     onTripClick = { tripId ->
-
-                        navController.navigate(
-                            "${Routes.TRIP_DETAIL}/$tripId"
-                        )
+                        navController.navigate("${Routes.TRIP_DETAIL}/$tripId")
                     },
 
                     onBack = {
                         navController.popBackStack()
-                    }
+                    },
+
+                    modifier = screenModifier
                 )
             }
 
-            // Trip Detail
             composable(
                 route = "${Routes.TRIP_DETAIL}/{tripId}",
 
@@ -127,20 +133,20 @@ fun DrivingAssistantApp(
 
                         onBack = {
                             navController.popBackStack()
-                        }
+                        },
+
+                        modifier = screenModifier
                     )
                 }
             }
 
-            // Settings
             composable(Routes.SETTINGS) {
                 SettingsScreen(
-                    isDarkMode = isDarkMode,
-                    onDarkModeChange = onDarkModeChange,
-
                     onBack = {
                         navController.popBackStack()
-                    }
+                    },
+
+                    modifier = screenModifier
                 )
             }
         }

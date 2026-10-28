@@ -57,7 +57,7 @@ class SignLightAnalyzer(
                 loadFailed = true
 
                 mainExecutor.execute {
-                    onError("Không nạp được model nhận diện")
+                    onError("Không khởi động được tính năng nhận diện")
                 }
                 return
             }

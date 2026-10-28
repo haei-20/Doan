@@ -35,8 +35,10 @@
 | U1 | Giao diện | Màn hình rộng / ô tô (≥ 600 dp) | Trang chủ và Chi tiết chia 2 cột; HUD to hơn | | |
 | U2 | Giao diện | Bấm *Kết thúc* | Có hộp thoại xác nhận | | |
 | P1 | Hiệu năng | Chạy 20–30 phút; Logcat lọc `tag:SignLightAnalyzer` | Ghi lại "Suy luận TB … ms, … FPS"; không crash, máy không quá nóng | | |
-| V1 | *(Dự kiến)* Va chạm | Video xe tiến gần | Khoảng cách, TTC, mức nguy cơ đúng | | |
-| V2 | *(Dự kiến)* Làn đường | Video lệch làn | Cảnh báo lệch làn — nếu nhóm chốt làm chức năng này | | |
+| V1 | *(Dự kiến)* Vật cản | Video có xe / người đi bộ phía trước | Khung đúng lớp `Car` / `Rider` / `Pedestrian` | | |
+| V2 | *(Dự kiến)* Khoảng cách | Vật cản phía trước ở nhiều khoảng cách | Khoảng cách (m) hợp lý, cảnh báo khi gần hơn khoảng cách an toàn | | |
+
+Phát hiện làn đường / lệch làn là **hướng phát triển tương lai**, không thuộc phạm vi kiểm thử của đồ án.
 
 ## Ghi chú kết quả đã biết
 

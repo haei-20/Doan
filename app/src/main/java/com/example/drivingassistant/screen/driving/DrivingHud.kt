@@ -24,12 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drivingassistant.detection.TrafficLightColor
 import com.example.drivingassistant.model.WarningSeverity
-import com.example.drivingassistant.ui.components.StatusDot
 import com.example.drivingassistant.ui.theme.LightGreen
 import com.example.drivingassistant.ui.theme.LightRed
 import com.example.drivingassistant.ui.theme.LightYellow
@@ -173,40 +171,12 @@ internal fun TrafficLightIndicator(
     }
 }
 
-/**
- * Chip trạng thái nhỏ: chấm màu + chữ (GPS, AI).
- */
-@Composable
-internal fun HudChip(
-    text: String,
-    dotColor: Color,
-    scale: Float,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .background(HudBackground, RoundedCornerShape(50))
-            .border(1.dp, HudBorder, RoundedCornerShape(50))
-            .padding(
-                horizontal = (12 * scale).dp,
-                vertical = (6 * scale).dp
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy((6 * scale).dp)
-    ) {
-        StatusDot(color = dotColor, size = (8 * scale).dp)
-
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = (12 * scale).sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
+// Nền thẻ biển báo trong hơn các khối HUD khác vì thẻ to và có thể hiện nhiều thẻ
+private val SignCardBackground = Color(0x990B0F14)
 
 /**
  * Biển báo đang thấy: huy hiệu mã biển (màu theo nhóm biển) + tên biển.
+ * Tên biển tự xuống dòng để luôn đọc được đầy đủ, không bị cắt "...".
  */
 @Composable
 internal fun CurrentSignCard(
@@ -219,48 +189,39 @@ internal fun CurrentSignCard(
 
     Row(
         modifier = modifier
-            .background(HudBackground, RoundedCornerShape((18 * scale).dp))
-            .border(1.dp, HudBorder, RoundedCornerShape((18 * scale).dp))
-            .padding((10 * scale).dp),
+            .background(SignCardBackground, RoundedCornerShape((16 * scale).dp))
+            .border(1.dp, HudBorder, RoundedCornerShape((16 * scale).dp))
+            .padding(
+                horizontal = (10 * scale).dp,
+                vertical = (8 * scale).dp
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy((12 * scale).dp)
+        horizontalArrangement = Arrangement.spacedBy((10 * scale).dp)
     ) {
         Box(
             modifier = Modifier
-                .height((44 * scale).dp)
-                .widthIn(min = (64 * scale).dp)
-                .background(badgeColor, RoundedCornerShape((12 * scale).dp))
-                .padding(horizontal = (8 * scale).dp),
+                .height((36 * scale).dp)
+                .widthIn(min = (58 * scale).dp)
+                .background(badgeColor, RoundedCornerShape((10 * scale).dp))
+                .padding(horizontal = (6 * scale).dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = code,
                 color = Color.White,
-                fontSize = (14 * scale).sp,
+                fontSize = (13 * scale).sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
         }
 
-        Column {
-            Text(
-                text = "BIỂN BÁO",
-                color = Color.White.copy(alpha = 0.6f),
-                fontSize = (10 * scale).sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.sp
-            )
-
-            Text(
-                text = name,
-                color = Color.White,
-                fontSize = (16 * scale).sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = (19 * scale).sp
-            )
-        }
+        Text(
+            text = name,
+            color = Color.White,
+            fontSize = (14 * scale).sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = (17 * scale).sp
+        )
     }
 }
 
@@ -340,6 +301,43 @@ internal fun HudNotice(
             text = text,
             color = Color.White,
             fontSize = (13 * scale).sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+/**
+ * Khoảng cách tới vật phía trước (và TTC khi đang tiến gần),
+ * chấm màu theo mức nguy cơ.
+ */
+@Composable
+internal fun CollisionChip(
+    text: String,
+    dotColor: Color,
+    scale: Float,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .background(HudBackground, RoundedCornerShape(50))
+            .border(1.dp, HudBorder, RoundedCornerShape(50))
+            .padding(
+                horizontal = (14 * scale).dp,
+                vertical = (8 * scale).dp
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy((8 * scale).dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size((10 * scale).dp)
+                .background(dotColor, CircleShape)
+        )
+
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = (14 * scale).sp,
             fontWeight = FontWeight.SemiBold
         )
     }

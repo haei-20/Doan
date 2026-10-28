@@ -4,8 +4,9 @@ package com.example.drivingassistant.detection
  * Trạng thái biển báo / đèn sau khi làm mượt qua nhiều khung hình.
  */
 data class TrafficSceneState(
-    // Biển báo gần nhất (không tính đèn), giữ lại vài giây sau khi khuất
-    val currentSign: Detection? = null,
+    // Các biển báo đang thấy (không tính đèn), xếp theo mức ưu tiên,
+    // mỗi biển được giữ lại vài giây sau khi khuất
+    val currentSigns: List<Detection> = emptyList(),
 
     // Màu đèn đang thấy (đã xác nhận qua vài khung hình liên tiếp)
     val lightColor: TrafficLightColor? = null,
@@ -13,8 +14,9 @@ data class TrafficSceneState(
     // Giới hạn tốc độ của đoạn đường, giữ tới khi gặp biển giới hạn khác
     val speedLimitKmh: Int? = null,
 
-    // Biển báo vừa xuất hiện lần đầu ở khung hình này (để đọc thông báo)
-    val newSign: Detection? = null
+    // Các biển vừa được xác nhận lần đầu ở khung hình này (để đọc thông báo),
+    // xếp theo mức ưu tiên
+    val newSigns: List<Detection> = emptyList()
 )
 
 /**
@@ -22,6 +24,9 @@ data class TrafficSceneState(
  * 1 khung hình nhận nhầm, hoặc 1 khung hình bỏ sót.
  * Lớp này chỉ xác nhận khi đối tượng xuất hiện liên tiếp
  * và giữ kết quả thêm một lúc sau khi mất dấu.
+ *
+ * Mỗi loại biển được theo dõi riêng, nên một cột có nhiều biển
+ * vẫn xác nhận được tất cả, không chỉ biển có độ tin cậy cao nhất.
  */
 class TrafficSceneTracker(
     private val confirmFrames: Int = 2,
@@ -29,11 +34,17 @@ class TrafficSceneTracker(
     private val lightHoldMs: Long = 1500L
 ) {
 
+    private class SignTrack(
+        var detection: Detection,
+        var consecutiveFrames: Int,
+        var confirmed: Boolean = false,
+        var lastSeenAt: Long = 0L
+    )
+
     private var state = TrafficSceneState()
 
-    private var signCandidate: String? = null
-    private var signCandidateCount = 0
-    private var signLastSeenAt = 0L
+    // Khóa theo nhãn biển
+    private val signTracks = mutableMapOf<String, SignTrack>()
 
     private var lightCandidate: TrafficLightColor? = null
     private var lightCandidateCount = 0
@@ -44,10 +55,12 @@ class TrafficSceneTracker(
         nowMs: Long
     ): TrafficSceneState {
 
-        val sign =
+        // Cùng một loại biển xuất hiện nhiều lần thì lấy khung tin cậy nhất
+        val signs =
             result.detections
                 .filterNot { TrafficSignCatalog.isTrafficLight(it.label) }
-                .maxByOrNull { it.confidence }
+                .groupBy { it.label }
+                .mapValues { (_, list) -> list.maxBy { it.confidence } }
 
         // Đèn to nhất trong khung hình thường là đèn gần xe nhất
         val light =
@@ -55,41 +68,58 @@ class TrafficSceneTracker(
                 .filter { TrafficSignCatalog.isTrafficLight(it.label) }
                 .maxByOrNull { it.box.width() * it.box.height() }
 
-        var newSign: Detection? = null
-        var currentSign = state.currentSign
+        val newSigns = mutableListOf<Detection>()
         var speedLimit = state.speedLimitKmh
 
-        if (sign != null) {
+        signs.forEach { (label, sign) ->
 
-            if (sign.label == signCandidate) {
-                signCandidateCount++
+            val track = signTracks[label]
+
+            if (track == null) {
+                signTracks[label] = SignTrack(sign, consecutiveFrames = 1)
             } else {
-                signCandidate = sign.label
-                signCandidateCount = 1
+                track.detection = sign
+                track.consecutiveFrames++
+            }
+        }
+
+        val iterator = signTracks.iterator()
+
+        while (iterator.hasNext()) {
+            val (label, track) = iterator.next()
+
+            if (label !in signs) {
+                // Mất dấu: biển chưa xác nhận thì bỏ, đã xác nhận thì giữ thêm một lúc
+                track.consecutiveFrames = 0
+
+                if (!track.confirmed || nowMs - track.lastSeenAt > signHoldMs) {
+                    iterator.remove()
+                }
+                continue
             }
 
-            if (signCandidateCount >= confirmFrames) {
+            if (track.consecutiveFrames >= confirmFrames) {
 
-                if (currentSign?.label != sign.label) {
-                    newSign = sign
-
-                    TrafficSignCatalog.speedLimitKmh(sign.label)?.let {
-                        speedLimit = it
-                    }
+                if (!track.confirmed) {
+                    track.confirmed = true
+                    newSigns += track.detection
                 }
 
-                currentSign = sign
-                signLastSeenAt = nowMs
+                track.lastSeenAt = nowMs
             }
-
-        } else {
-            signCandidate = null
-            signCandidateCount = 0
         }
 
-        if (currentSign != null && nowMs - signLastSeenAt > signHoldMs) {
-            currentSign = null
-        }
+        // Nhiều biển giới hạn cùng lúc thì lấy biển tin cậy nhất
+        newSigns
+            .filter { TrafficSignCatalog.speedLimitKmh(it.label) != null }
+            .maxByOrNull { it.confidence }
+            ?.let { speedLimit = TrafficSignCatalog.speedLimitKmh(it.label) }
+
+        val currentSigns =
+            signTracks.values
+                .filter { it.confirmed }
+                .map { it.detection }
+                .sortedWith(signOrder)
 
         var lightColor = state.lightColor
         val seenColor = light?.let { TrafficSignCatalog.lightColor(it.label) }
@@ -118,12 +148,20 @@ class TrafficSceneTracker(
         }
 
         state = TrafficSceneState(
-            currentSign = currentSign,
+            currentSigns = currentSigns,
             lightColor = lightColor,
             speedLimitKmh = speedLimit,
-            newSign = newSign
+            newSigns = newSigns.sortedWith(signOrder)
         )
 
         return state
+    }
+
+    private companion object {
+
+        // Biển quan trọng đứng trước, cùng mức thì biển tin cậy hơn đứng trước
+        val signOrder: Comparator<Detection> =
+            compareBy<Detection> { TrafficSignCatalog.priority(it.label) }
+                .thenByDescending { it.confidence }
     }
 }

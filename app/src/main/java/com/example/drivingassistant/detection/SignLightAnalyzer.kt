@@ -113,7 +113,7 @@ class SignLightAnalyzer(
             loadFailed = true
 
             mainExecutor.execute {
-                onError("Không nạp được model nhận diện biển báo")
+                onError("Không khởi động được tính năng nhận diện biển báo")
             }
             null
         }
@@ -134,7 +134,7 @@ class SignLightAnalyzer(
             distanceLoadFailed = true
 
             mainExecutor.execute {
-                onError("Không nạp được model khoảng cách")
+                onError("Không khởi động được tính năng đo khoảng cách")
             }
             null
         }

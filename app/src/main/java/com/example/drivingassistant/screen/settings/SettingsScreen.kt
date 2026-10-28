@@ -1,38 +1,53 @@
 package com.example.drivingassistant.screen.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.example.drivingassistant.data.local.AppSettings
+import com.example.drivingassistant.data.local.ThemeMode
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
 
 @Composable
 fun SettingsScreen(
-    isDarkMode: Boolean,
-    onDarkModeChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+
+    val versionName = remember {
+        try {
+            context.packageManager
+                .getPackageInfo(context.packageName, 0)
+                .versionName
+        } catch (e: Exception) {
+            null
+        } ?: "1.0"
+    }
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+        modifier = modifier.fillMaxSize()
     ) {
 
         ScreenHeader(
@@ -44,7 +59,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
@@ -53,42 +68,164 @@ fun SettingsScreen(
             ) {
 
                 SectionCard(
-                    title = "Giao diện"
+                    title = "Giao diện",
+                    contentPadding = 8.dp
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-
-                            Text(
-                                text = "Chế độ tối",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-
-                            Text(
-                                text = if (isDarkMode) {
-                                    "Đỡ chói mắt khi lái xe ban đêm."
-                                } else {
-                                    "Dễ nhìn khi lái xe ban ngày."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Column {
+                        listOf(
+                            ThemeMode.SYSTEM to "Theo hệ thống",
+                            ThemeMode.LIGHT to "Sáng",
+                            ThemeMode.DARK to "Tối"
+                        ).forEach { (mode, label) ->
+                            ThemeOption(
+                                label = label,
+                                selected = AppSettings.themeMode == mode,
+                                onSelect = { AppSettings.updateThemeMode(mode) }
                             )
                         }
+                    }
+                }
 
-                        Switch(
-                            checked = isDarkMode,
-                            onCheckedChange = onDarkModeChange
+                SectionCard(
+                    title = "Khi lái xe",
+                    contentPadding = 8.dp
+                ) {
+                    Column {
+                        SwitchRow(
+                            title = "Đọc cảnh báo bằng giọng nói",
+                            description = "Đọc tên biển báo, cảnh báo đèn đỏ và quá tốc độ.",
+                            checked = AppSettings.voiceAlerts,
+                            onCheckedChange = AppSettings::updateVoiceAlerts
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+
+                        SwitchRow(
+                            title = "Hiện khung nhận diện",
+                            description = "Vẽ khung quanh biển báo và đèn tín hiệu trên camera.",
+                            checked = AppSettings.showDetections,
+                            onCheckedChange = AppSettings::updateShowDetections
                         )
                     }
                 }
+
+                SectionCard(
+                    title = "Thông tin ứng dụng"
+                ) {
+                    InfoRow(label = "Phiên bản", value = versionName)
+
+                    Text(
+                        text = "Driving Assistant hỗ trợ người lái nhận diện biển báo giao thông Việt Nam " +
+                                "và đèn tín hiệu qua camera điện thoại, cảnh báo đèn đỏ, " +
+                                "cảnh báo vượt tốc độ cho phép và lưu lại lịch sử hành trình.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
+    }
+}
+
+
+@Composable
+private fun ThemeOption(
+    label: String,
+    selected: Boolean,
+    onSelect: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .selectable(
+                selected = selected,
+                onClick = onSelect,
+                role = Role.RadioButton
+            )
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f)
+        )
+
+        RadioButton(
+            selected = selected,
+            onClick = null
+        )
+    }
+}
+
+
+@Composable
+private fun SwitchRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .toggleable(
+                value = checked,
+                onValueChange = onCheckedChange,
+                role = Role.Switch
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge
+            )
+
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Switch(
+            checked = checked,
+            onCheckedChange = null
+        )
+    }
+}
+
+
+@Composable
+private fun InfoRow(
+    label: String,
+    value: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f)
+        )
+
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

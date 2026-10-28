@@ -143,6 +143,7 @@ README tác giả báo cáo **MAE 0.981 m, MRE 4.48% trên KITTI**. Đây là s�
 Doan/
 ├── app/                    # Ứng dụng Android hiện có
 ├── backend/                # API FastAPI + PostgreSQL cho hành trình và cảnh báo
+├── docs/                   # Chuẩn đầu ra AI, kịch bản demo, checklist kiểm thử
 ├── gradle/                 # Gradle wrapper và cấu hình phiên bản
 ├── kaggle/                 # Notebook và script fine-tune YOLO11-dist trên Kaggle
 ├── *.ipynb                 # Notebook nghiên cứu

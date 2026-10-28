@@ -76,9 +76,15 @@ class WarningNotifier(
         lastWarningTimes[warningKey] = currentTime
 
         if (ttsReady && voiceEnabled) {
+            // Cảnh báo nguy hiểm ngắt câu đang đọc;
+            // thông báo thường (biển báo...) đọc nối tiếp, không cắt ngang nhau
             textToSpeech.speak(
                 message,
-                TextToSpeech.QUEUE_FLUSH,
+                if (severity == WarningSeverity.DANGER) {
+                    TextToSpeech.QUEUE_FLUSH
+                } else {
+                    TextToSpeech.QUEUE_ADD
+                },
                 null,
                 warningKey
             )

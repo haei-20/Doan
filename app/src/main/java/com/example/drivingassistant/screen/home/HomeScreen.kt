@@ -518,7 +518,7 @@ private fun StartPanel(
             MenuTile(
                 icon = Icons.Filled.Settings,
                 title = "Cài đặt",
-                subtitle = "Giao diện, cảnh báo",
+                subtitle = "Chế độ sáng / tối",
                 onClick = onOpenSettings,
                 modifier = Modifier.weight(1f)
             )

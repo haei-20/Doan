@@ -44,6 +44,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -504,20 +505,32 @@ fun DrivingScreen(
                         Box(
                             modifier = Modifier.weight(1f)
                         ) {
-                            val sign = sceneState.currentSign
+                            // Giữ danh sách cuối cùng để hiệu ứng mờ dần vẫn còn nội dung
+                            val signs = sceneState.currentSigns.take(MAX_VISIBLE_SIGNS)
+                            var shownSigns by remember { mutableStateOf(signs) }
+
+                            if (signs.isNotEmpty()) {
+                                shownSigns = signs
+                            }
 
                             androidx.compose.animation.AnimatedVisibility(
-                                visible = sign != null,
+                                visible = signs.isNotEmpty(),
                                 enter = fadeIn(),
                                 exit = fadeOut()
                             ) {
-                                sign?.let {
-                                    CurrentSignCard(
-                                        code = TrafficSignCatalog.signCode(it.label),
-                                        name = TrafficSignCatalog.displayName(it.label),
-                                        scale = scale,
-                                        modifier = Modifier.widthIn(max = (420 * scale).dp)
-                                    )
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy((6 * scale).dp)
+                                ) {
+                                    shownSigns.forEach { sign ->
+                                        key(sign.label) {
+                                            CurrentSignCard(
+                                                code = TrafficSignCatalog.signCode(sign.label),
+                                                name = TrafficSignCatalog.displayName(sign.label),
+                                                scale = scale,
+                                                modifier = Modifier.widthIn(max = (420 * scale).dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -600,6 +613,9 @@ fun DrivingScreen(
 }
 
 
+// Số thẻ biển báo hiện cùng lúc, để không che quá nhiều camera
+private const val MAX_VISIBLE_SIGNS = 3
+
 // Thời gian banner cảnh báo hiện trên màn hình
 private const val ALERT_VISIBLE_MS = 4000L
 
@@ -630,8 +646,8 @@ private fun handleTrafficWarnings(
 ) {
     val speedKmh = gpsData.speedKmh
 
-    // 1. Biển báo mới xuất hiện -> đọc tên biển
-    state.newSign?.let { sign ->
+    // 1. Biển báo mới xuất hiện -> đọc tên biển, nhiều biển thì đọc lần lượt
+    state.newSigns.forEach { sign ->
         warningNotifier.notifyWarning(
             warningKey = "sign_${sign.label}",
             message = TrafficSignCatalog.displayName(sign.label),
@@ -692,8 +708,8 @@ private fun handleTrafficWarnings(
                 "OVER_SPEED",
                 WarningSeverity.ATTENTION,
                 message,
-                state.currentSign
-                    ?.takeIf { TrafficSignCatalog.speedLimitKmh(it.label) != null }
+                state.currentSigns
+                    .firstOrNull { TrafficSignCatalog.speedLimitKmh(it.label) == speedLimit }
                     ?.confidence,
                 mapOf(
                     "speed_limit_kmh" to speedLimit,

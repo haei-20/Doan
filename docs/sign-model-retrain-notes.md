@@ -11,17 +11,31 @@ Quy ước trong tài liệu:
 
 | Mục | Giá trị |
 | --- | --- |
-| Model trong app | `app/src/main/assets/sign_light_v1.tflite` (YOLO11n theo ghi chú trong `SignLightDetector.kt`) |
-| Số lớp | 55 = 52 biển của VNTS + `light_green`, `light_red`, `light_yellow` |
-| Bộ dữ liệu biển | VNTS — https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs (khoảng 3.200 ảnh, có sẵn ảnh thêm filter) |
+| Model trong app | `app/src/main/assets/sign_light_v1.tflite` — YOLO11n, 55 lớp |
+| Lớp | 52 biển của VNTS (tên dạng mã theo `classes.txt`) + `light_green`, `light_red`, `light_yellow` |
+| Dữ liệu biển | VNTS — https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs (khoảng 3.200 ảnh, có sẵn ảnh thêm filter) |
+| Dữ liệu đèn | LISA Traffic Lights trên Hugging Face (`dronefreak/LISA-Traffic-Lights`), ảnh đường phố Mỹ |
 | Notebook train (chuẩn) | https://www.kaggle.com/code/b22dccn518tngthmai/bien-bao-v-den |
-| Notebook xuất TFLite (chuẩn) | https://www.kaggle.com/code/b22dccn518tngthmai/xuat-file |
-| Notebook cũ trong repo | `yolo11n-vn-traffic-sign-detection (2).ipynb` — bản cũ: `yolo11m.pt`, 52 lớp, không có đèn |
-| Notebook Kaggle | https://www.kaggle.com/code/b22dccn253ngthh/bi-n-b-o-n-giao-th-ng — có thêm đèn LISA, nhưng vẫn khởi tạo `yolo11m.pt` và đặt tên lớp đèn `traffic_light_*` |
+| Notebook xuất TFLite (chuẩn) | https://www.kaggle.com/code/b22dccn518tngthmai/xuat-file (chưa đọc được: Kaggle trả 401). Notebook train cũng có ô xuất TFLite (Ô 10). |
 
-**Mốc chuẩn là model trong app (`sign_light_v1`).** Mọi so sánh, hợp đồng xuất model và nhãn đều theo model này. Theo người dùng, notebook trong repo là bản cũ.
+**Mốc chuẩn là model trong app (`sign_light_v1`) và notebook train chuẩn ở bảng trên.** Notebook `yolo11n-vn-traffic-sign-detection (2).ipynb` trong repo và notebook https://www.kaggle.com/code/b22dccn253ngthh/bi-n-b-o-n-giao-th-ng là bản cũ (train `yolo11m`, có lật/xoay ảnh, kéo giãn ảnh); **không dùng làm căn cứ**.
 
-**[Đã kiểm tra]** Cả notebook cũ trong repo lẫn notebook Kaggle đều không khớp hoàn toàn với `sign_light_v1`: chúng khởi tạo `yolo11m` (app là YOLO11n), dùng `classes_vie.txt` làm tên lớp (app dùng mã như `P.127*50`), và notebook Kaggle đặt tên đèn `traffic_light_*` (app là `light_*`). `sign_light_v1` được train và xuất bằng hai notebook "chuẩn" ở bảng trên (đang để riêng tư, chưa đọc được nội dung). Vì vậy các vấn đề ở mục 3 tìm thấy trong hai notebook cũ là **rủi ro cần kiểm tra trong pipeline train lần tới**, chưa phải nguyên nhân đã xác nhận của `sign_light_v1`. Số validation P 0.936 / R 0.984 / mAP50 0.992 là của notebook cũ, không phải số của `sign_light_v1`.
+### Pipeline của notebook chuẩn — [Đã kiểm tra]
+
+| Bước | Nội dung |
+| --- | --- |
+| Tên lớp biển | Đọc `classes.txt` (dạng mã), khớp với `labels.txt` của app |
+| Chia tập biển | Dùng split có sẵn của VNTS: `split_dataset/train_files.txt` → train, `split_dataset/test_files.txt` → val |
+| Đèn LISA | Tải train + val; đổi `go*` → `light_green`, `stop*` → `light_red`, `warning*` → `light_yellow`; chỉ giữ **1/3 ảnh đèn trong train** (val giữ đủ) |
+| Gộp | Biển giữ id 0..51, đèn đánh tiếp 52..54; ảnh đặt tên `sign_*` / `light_*` |
+| Che đèn trong ảnh biển | Dùng `yolo11n.pt` COCO (class 9) tìm đèn chưa gán nhãn trong ảnh biển rồi tô xám 114 |
+| Gán nhãn biển cho ảnh đèn | Tùy chọn (Ô 6): dùng model biển cũ (`best.pt`, conf 0.6) tự thêm nhãn biển vào ảnh LISA. Chưa biết lần train v1 có chạy bước này không |
+| Train | `YOLO("yolo11n.pt")`, `epochs=60`, `imgsz=640`, `batch=32`, `patience=20`, `fliplr=0.0`; các augment khác để mặc định Ultralytics (mosaic, scale, HSV...) |
+| Resize | Không resize trước; Ultralytics tự letterbox |
+| Đánh giá | `best.val(...)` trên **val** vì không có tập test (`has_test` = False) |
+| Xuất | `best.export(format="tflite", imgsz=640)` + ONNX, `labels.txt`, `classes.json`, `model_info.json` |
+
+Notebook public **không lưu output**, nên chưa có số mAP, mAP theo lớp hay confusion matrix của `sign_light_v1`. Nếu còn, lấy từ `model_info.json` hoặc thư mục `runs/` của lần chạy.
 
 ## 2. Lỗi quan sát khi chạy thật
 
@@ -30,55 +44,44 @@ Quy ước trong tài liệu:
 3. **[Đã thấy] Nhận diện "có cái đúng, nhiều cái sai"** khi chạy ngoài đường.
 4. **[Đã kiểm tra] Thiếu lớp kết thúc hiệu lực**: không có DP.127 "Hết hạn chế tốc độ tối đa" và DP.135 "Hết tất cả lệnh cấm". App giữ giới hạn tốc độ mãi tới khi gặp biển giới hạn khác, nên qua hết đoạn 60 km/h vẫn hiện 60 và vẫn cảnh báo quá tốc độ.
 
-## 3. Rủi ro tìm thấy trong các notebook — kiểm tra lại trong pipeline mới
+## 3. Điểm cần cải thiện trong notebook chuẩn
 
-### 3.1. Augmentation làm sai nhãn và tạo ảnh phi thực tế — ưu tiên kiểm tra
+Những điểm notebook chuẩn **đã làm đúng**, giữ nguyên: YOLO11n, `fliplr=0.0`, không lật/xoay ảnh offline, không kéo giãn ảnh, nhãn dạng mã, tên đèn `light_*`.
 
-**[Đã kiểm tra]** Notebook cũ trong repo và notebook Kaggle đều có pipeline albumentations (offline, trước khi train):
+### 3.1. Không có tập test riêng; val vừa chọn checkpoint vừa báo kết quả — [Đã kiểm tra]
 
-```python
-A.HorizontalFlip(p=0.5),
-A.VerticalFlip(p=0.2),
-A.RandomRotate90(p=0.3),
-A.Rotate(limit=15, p=0.5),
-```
+- `best.pt` được chọn theo val, `patience=20` dừng sớm theo val, rồi số mAP cuối cũng tính trên chính val đó → số báo cáo lạc quan.
+- **[Nghi ngờ]** split có sẵn của VNTS có thể để bản gốc và bản thêm filter của cùng một ảnh ở hai tập khác nhau; cần kiểm tra bằng cách so tên file / ảnh gần trùng giữa `train_files.txt` và `test_files.txt`.
 
-- **Lật ngang không đổi nhãn**: biển có hướng bị lật nhưng giữ nhãn cũ. Ví dụ `P.123a` Cấm rẽ trái lật thành hình Cấm rẽ phải nhưng vẫn nhãn rẽ trái. Các cặp bị ảnh hưởng: `P.123a`/`P.123b`, `W.201a`/`W.201b`, `W.203b`/`W.203c`, `W.205b`/`W.205c`, `P.124c`/`P.124d`, `R.302a`, `R.301e`, `W.202b`, `W.246c`...
-- **Lật ngang/dọc và xoay 90° làm hỏng chữ số**: số trên biển tốc độ bị soi gương hoặc lộn ngược (6 lộn ngược giống 9, 5 soi gương...). **[Nghi ngờ]** đây là một nguyên nhân chính khiến model nhầm 40/50/60/80.
-- Biển thật không bao giờ lộn ngược hay xoay 90° trên camera hành trình.
-- Ultralytics còn có `fliplr=0.5` mặc định khi train, cộng thêm lần lật nữa.
+**Cần làm**: thêm **tập test riêng quay bằng chính điện thoại gắn trên xe**, không dùng để chọn checkpoint hay chỉnh tham số; báo số trên tập này.
 
-**Cần làm**: bỏ `HorizontalFlip`, `VerticalFlip`, `RandomRotate90`; đặt `fliplr=0.0`, `flipud=0.0` khi gọi `model.train(...)`. Giữ xoay nhỏ (khoảng ±10°), sáng/tối, mờ, nhiễu.
+### 3.2. Biển tốc độ bị nhầm số — [Nghi ngờ]
 
-### 3.2. Chia tập theo ảnh ngẫu nhiên làm số đo quá đẹp — **[Đã kiểm tra]**
+Không phải do lật ảnh (notebook chuẩn đã tắt). Các nguyên nhân có thể:
+- Ít mẫu cho từng mức 40/50/60/80 → cần đếm số box mỗi lớp `P.127*`.
+- Biển ở xa chỉ còn vài chục pixel sau khi thu về 640, chữ số khó phân biệt; augment mặc định `scale=0.5` và mosaic còn làm biển nhỏ thêm.
+- Bốn lớp chỉ khác nhau ở chữ số, các đặc trưng khác (vòng đỏ, nền trắng) giống hệt.
 
-- Hai notebook trên chia train/valid/test bằng `random.shuffle` trên từng ảnh.
-- VNTS đã có sẵn ảnh thêm filter (sáng/tối/mờ/nhiễu) của cùng ảnh gốc, nên bản gốc và bản filter có thể rơi vào hai tập khác nhau.
-- **[Nghi ngờ]** nếu pipeline của `sign_light_v1` cũng chia như vậy, số validation sẽ cao hơn chất lượng ngoài đường.
+Hướng thử, đo trên tập test thật:
+- Bổ sung ảnh biển tốc độ, cả ở xa.
+- `imgsz` lớn hơn (800–960): chính xác hơn nhưng chậm hơn trên điện thoại; app phải sửa `INPUT_SIZE` (mục 5).
+- Hai bước: detector chỉ phát hiện "biển giới hạn tốc độ", sau đó một model phân loại nhỏ đọc số trên ảnh crop.
 
-**Cần làm**: nhóm các ảnh cùng nguồn (cùng ảnh gốc / cùng video) và chia theo nhóm; lưu danh sách split và seed. Thêm một **tập test riêng quay bằng chính điện thoại gắn trên xe**, không dùng để chỉnh tham số.
+### 3.3. Biển xanh dương bị bỏ sót — [Nghi ngờ]
 
-### 3.3. Ảnh bị kéo giãn thành 640×640 — **[Đã kiểm tra]**
+- Có thể do ít mẫu, nền trời xanh, hoặc confidence dưới ngưỡng app (0.4).
+- Đèn LISA chiếm phần lớn ảnh train (kể cả sau khi giữ 1/3), còn 52 lớp biển chia nhau khoảng 3.200 ảnh → lớp biển ít mẫu dễ bị học kém.
+- Augment HSV mặc định của Ultralytics (`hsv_h=0.015`) nhỏ, ít khả năng làm lệch màu xanh.
 
-- Hai notebook trên dùng `cv2.resize(image, (640, 640))` / `A.Resize(640, 640)`, kéo giãn ảnh, không giữ tỉ lệ.
-- App dùng **letterbox giữ tỉ lệ** (nền xám 114) trên khung hình camera.
-- Biển trong lúc train bị méo khác với lúc chạy thật.
+**Cần làm**: đếm số mẫu từng lớp; xem recall và confusion matrix theo lớp; bổ sung ảnh lớp nền xanh.
 
-**Cần làm**: không resize trước; để Ultralytics tự letterbox theo `imgsz`.
+### 3.4. Dữ liệu đèn là đèn Mỹ — [Nghi ngờ]
 
-### 3.4. Biển nhỏ / ở xa — **[Nghi ngờ]**
+LISA chụp ở Mỹ, kiểu đèn khác. Đèn Việt Nam thường có đèn đếm ngược, đèn ngang, đèn mũi tên. Nên bổ sung ảnh đèn quay ở Việt Nam.
 
-Khung hình camera được thu về 640×640 nên biển ở xa chỉ còn vài chục pixel, chữ số khó đọc. Các hướng có thể thử, đo trên tập test thật:
-- Thêm ảnh biển ở xa vào tập train.
-- `imgsz` lớn hơn (ví dụ 800–960): chính xác hơn nhưng chậm hơn trên điện thoại; app phải sửa `INPUT_SIZE` (xem mục 5).
-- Hai bước cho biển tốc độ: detector chỉ phát hiện "biển giới hạn tốc độ", sau đó một model phân loại nhỏ đọc số trên ảnh crop.
+### 3.5. Gán nhãn tự động cho ảnh đèn — [Nghi ngờ]
 
-### 3.5. Biển xanh dương bị bỏ sót — **[Nghi ngờ]**
-
-Có thể do ít mẫu, nền trời xanh, hoặc confidence dưới ngưỡng app (0.4). Cần:
-- Đếm số mẫu từng lớp trong train; bổ sung lớp ít mẫu.
-- Xem recall theo từng lớp và confusion matrix, không chỉ số tổng.
-- `HueSaturationValue(hue_shift_limit=10)` không lớn, nhưng cần kiểm tra không làm lệch màu xanh/đỏ quá mức.
+Ô 6 dùng model biển cũ (conf 0.6) để thêm nhãn biển Việt Nam vào ảnh đường phố Mỹ. Nếu model cũ là bản bị lật ảnh, hoặc nhầm biển Mỹ thành biển Việt Nam, nhãn sai sẽ đi vào tập train. Nếu dùng bước này, kiểm tra bằng mắt một mẫu nhãn được thêm trước khi train.
 
 ## 4. Dữ liệu cần bổ sung
 
@@ -101,9 +104,9 @@ App đọc model theo hợp đồng sau (`app/src/main/java/com/example/drivinga
 | Nhãn | `app/src/main/assets/labels.txt`, **đúng thứ tự chỉ số lớp của model** |
 
 - Đổi `imgsz` thì số box (8400) và `INPUT_SIZE` trong app phải đổi theo.
-- **Giữ nguyên tên nhãn dạng mã** như `classes.txt` của VNTS (`P.127*50`, `S.505a*Xe máy`, `W.239b*`...), không dùng tên tiếng Việt làm nhãn model. Các notebook cũ dùng `classes_vie.txt` làm `names`; app tra theo mã, nên `labels.txt` phải là mã.
+- **Giữ nguyên tên nhãn dạng mã** như `classes.txt` của VNTS (`P.127*50`, `S.505a*Xe máy`, `W.239b*`...), không dùng tên tiếng Việt làm nhãn model. Notebook chuẩn đang làm đúng (đọc `classes.txt`); các notebook cũ dùng `classes_vie.txt` là sai với app.
 - Biển tốc độ phải có dạng `P.127*<số>` để app đọc được giới hạn.
-- Đèn giữ tên `light_red`, `light_yellow`, `light_green` (không phải `traffic_light_*` như notebook Kaggle).
+- Đèn giữ tên `light_red`, `light_yellow`, `light_green` (không phải `traffic_light_*` như notebook cũ).
 - Lớp mới (DP.127, DP.135...) phải thêm tên tiếng Việt vào `signNames` trong `TrafficSignCatalog.kt`; test `everyModelLabelHasName` sẽ báo nếu thiếu.
 - Thứ tự ưu tiên đọc/hiển thị dựa vào chữ cái đầu mã (`P`, `W`, `R`, `I`, `S`); mã khác (như `B.8a`) xếp cuối.
 
@@ -119,17 +122,18 @@ App đọc model theo hợp đồng sau (`app/src/main/java/com/example/drivinga
 - Báo cáo Precision, Recall, mAP50, mAP50-95 tổng và **theo từng lớp**; xem riêng confusion matrix giữa `P.127*40/50/60/80` và recall các lớp nền xanh.
 - Đo thời gian suy luận trên điện thoại (Logcat tag `SignLightAnalyzer` in thời gian trung bình và FPS mỗi 5 giây).
 - Ghi lại cấu hình train, seed, danh sách split, phiên bản Ultralytics, hash checkpoint để lặp lại được.
-- Không báo số validation của split ngẫu nhiên như kết quả ngoài đường thật.
+- Không báo số trên val (đã dùng để chọn checkpoint) như kết quả ngoài đường thật.
 
 ## 8. Checklist ngắn
 
-- [ ] Mở notebook train chuẩn và kiểm tra các rủi ro ở mục 3 (lật/xoay ảnh, cách chia tập, resize).
-- [ ] Sau khi train lại: cập nhật link notebook train / xuất mới vào bảng mục 1.
-- [ ] Bỏ lật ngang/dọc, xoay 90°; `fliplr=0`, `flipud=0`.
-- [ ] Bỏ resize kéo giãn trước khi train.
-- [ ] Chia tập theo nhóm ảnh gốc / video; tạo tập test quay thật.
-- [ ] Thêm dữ liệu biển tốc độ, biển xanh dương, ảnh nền, DP.127, DP.135.
-- [ ] Đếm mẫu theo lớp; xem confusion matrix và recall theo lớp.
+- [ ] Giữ các điểm đúng của notebook chuẩn: YOLO11n, `fliplr=0.0`, không lật/xoay offline, không kéo giãn, nhãn dạng mã, `light_*`.
+- [ ] Lưu lại số mAP, mAP theo lớp, confusion matrix của lần train (notebook public hiện không có output).
+- [ ] Kiểm tra split VNTS có để ảnh gốc và ảnh filter của cùng ảnh ở hai tập khác nhau không.
+- [ ] Tạo tập test quay thật bằng điện thoại, không dùng để chọn checkpoint.
+- [ ] Thêm dữ liệu: biển tốc độ (cả ở xa), biển nền xanh, ảnh nền không có biển, đèn Việt Nam, `DP.127`, `DP.135`.
+- [ ] Đếm mẫu theo lớp; xem confusion matrix giữa `P.127*40/50/60/80` và recall các lớp nền xanh.
+- [ ] Nếu dùng Ô 6 gán nhãn tự động, kiểm tra bằng mắt nhãn được thêm.
 - [ ] Xuất TFLite đúng hợp đồng mục 5; cập nhật `labels.txt` và `signNames`.
 - [ ] Đo lại trên điện thoại và so với `sign_light_v1` trên cùng tập test.
 - [ ] Sửa logic hết giới hạn tốc độ trong app (mục 6).
+- [ ] Cập nhật link notebook train / xuất mới vào bảng mục 1.

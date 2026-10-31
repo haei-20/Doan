@@ -6,6 +6,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Integer,
     Numeric,
     String,
     Text,
@@ -24,9 +25,9 @@ class User(Base):
         primary_key=True
     )
 
-    # Tên đăng nhập, luôn lưu chữ thường
-    username: Mapped[str] = mapped_column(
-        String(50),
+    # Email dùng để đăng nhập và khôi phục mật khẩu, luôn lưu chữ thường
+    email: Mapped[str] = mapped_column(
+        String(255),
         nullable=False,
         unique=True
     )
@@ -39,11 +40,6 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(
         String(100),
         nullable=False
-    )
-
-    email: Mapped[str | None] = mapped_column(
-        String(255),
-        nullable=True
     )
 
     is_active: Mapped[bool] = mapped_column(
@@ -90,6 +86,52 @@ class AuthToken(Base):
     expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False
+    )
+
+
+class PasswordResetCode(Base):
+    __tablename__ = "password_reset_codes"
+
+    id: Mapped[int] = mapped_column(
+        BigInteger,
+        primary_key=True
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE"
+        ),
+        nullable=False
+    )
+
+    # SHA-256 của mã 6 số gửi qua email
+    code_hash: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False
+    )
+
+    # Số lần nhập sai, quá giới hạn thì mã bị huỷ
+    attempts: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False
+    )
+
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False
+    )
+
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
     )
 
 

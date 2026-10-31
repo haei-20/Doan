@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.drivingassistant.data.local.AppDatabase
+import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.WarningCreateRequest
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import retrofit2.HttpException
 
 class WarningSyncWorker(
     appContext: Context,
@@ -23,6 +25,14 @@ class WarningSyncWorker(
         object : TypeToken<Map<String, Any>>() {}.type
 
     override suspend fun doWork(): Result {
+
+        // Worker có thể chạy khi app chưa mở -> tự nạp token đã lưu
+        AuthSession.init(applicationContext)
+
+        if (AuthSession.token == null) {
+            // Chưa đăng nhập: giữ cảnh báo, đăng nhập lại rồi gửi tiếp
+            return Result.retry()
+        }
 
         val dao =
             AppDatabase
@@ -86,6 +96,16 @@ class WarningSyncWorker(
                 dao.deleteById(
                     warning.id
                 )
+
+            } catch (e: HttpException) {
+
+                if (e.code() == 404 || e.code() == 422) {
+                    // Hành trình không còn / không thuộc tài khoản đang đăng nhập,
+                    // hoặc dữ liệu hỏng -> gửi lại cũng không được, bỏ cảnh báo này
+                    dao.deleteById(warning.id)
+                } else {
+                    return Result.retry()
+                }
 
             } catch (e: Exception) {
 

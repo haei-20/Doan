@@ -66,13 +66,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.drivingassistant.data.local.AppSettings
-import com.example.drivingassistant.detection.CollisionState
 import com.example.drivingassistant.detection.DetectionResult
 import com.example.drivingassistant.detection.SignLightAnalyzer
 import com.example.drivingassistant.detection.TrafficLightColor
 import com.example.drivingassistant.detection.TrafficSceneState
 import com.example.drivingassistant.detection.TrafficSignCatalog
-import com.example.drivingassistant.detection.TtcStatus
 import com.example.drivingassistant.model.GpsData
 import com.example.drivingassistant.model.GpsStatus
 import com.example.drivingassistant.model.WarningSeverity
@@ -84,9 +82,7 @@ import com.example.drivingassistant.network.WarningSender
 import com.example.drivingassistant.service.LocationTracker
 import com.example.drivingassistant.service.TripStatsTracker
 import com.example.drivingassistant.service.WarningNotifier
-import com.example.drivingassistant.ui.theme.StatusAttention
 import com.example.drivingassistant.ui.theme.StatusDanger
-import com.example.drivingassistant.ui.theme.StatusGood
 import com.example.drivingassistant.widget.CameraPreview
 import com.example.drivingassistant.widget.DetectionOverlay
 import kotlinx.coroutines.delay
@@ -201,10 +197,6 @@ fun DrivingScreen(
         mutableStateOf(TrafficSceneState())
     }
 
-    var collisionState by remember {
-        mutableStateOf(CollisionState())
-    }
-
     var detectionError by remember {
         mutableStateOf<String?>(null)
     }
@@ -217,10 +209,9 @@ fun DrivingScreen(
         SignLightAnalyzer(
             context = context.applicationContext,
 
-            onResult = { result, state, collision ->
+            onResult = { result, state ->
                 detectionResult = result
                 sceneState = state
-                collisionState = collision
 
                 val onAlertShown = { message: String, severity: WarningSeverity ->
                     warningCount++
@@ -257,14 +248,6 @@ fun DrivingScreen(
 
                 handleTrafficWarnings(
                     state = state,
-                    gpsData = gpsData,
-                    warningNotifier = warningNotifier,
-                    onAlertShown = onAlertShown,
-                    onSendWarning = onSendWarning
-                )
-
-                handleCollisionWarnings(
-                    state = collision,
                     gpsData = gpsData,
                     warningNotifier = warningNotifier,
                     onAlertShown = onAlertShown,
@@ -453,24 +436,12 @@ fun DrivingScreen(
                     }
                 }
 
-                // ----- Góc trên phải: khoảng cách vật phía trước + đèn giao thông -----
+                // ----- Góc trên phải: đèn giao thông -----
                 Column(
                     modifier = Modifier.align(Alignment.TopEnd),
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
                 ) {
-                    collisionChipText(collisionState)?.let { text ->
-                        CollisionChip(
-                            text = text,
-                            dotColor = when (collisionSeverity(collisionState, gpsData.speedKmh)) {
-                                WarningSeverity.DANGER -> StatusDanger
-                                WarningSeverity.ATTENTION -> StatusAttention
-                                null -> StatusGood
-                            },
-                            scale = scale
-                        )
-                    }
-
                     // Đèn giao thông chỉ hiện khi thấy đèn
                     AnimatedVisibility(
                         visible = sceneState.lightColor != null,
@@ -671,18 +642,6 @@ private const val RED_LIGHT_SPEED_KMH = 15f
 // Cho phép vượt giới hạn một chút vì GPS có sai số
 private const val OVER_SPEED_TOLERANCE_KMH = 5
 
-// Ngưỡng cảnh báo va chạm: GIÁ TRỊ TẠM, chưa kiểm chứng trên dữ liệu có nhãn,
-// cần chỉnh theo validation (workflow.md mục E) trước khi đưa vào báo cáo.
-// Xe chạy chậm hơn mức này thì không cảnh báo va chạm (tránh báo nhầm khi dừng đèn)
-private const val COLLISION_MIN_SPEED_KMH = 10f
-
-private const val TTC_DANGER_S = 1.5f
-private const val TTC_ATTENTION_S = 3.0f
-
-// Khoảng cách / tốc độ xe mình nhỏ hơn mức này (giây) -> bám quá sát
-private const val HEADWAY_ATTENTION_S = 0.8f
-
-
 /**
  * Đọc thông báo biển báo mới, cảnh báo đèn đỏ và quá tốc độ.
  * WarningNotifier tự chống lặp theo warningKey + cooldown,
@@ -775,111 +734,6 @@ private fun handleTrafficWarnings(
                 )
             )
         }
-    }
-}
-
-
-/**
- * Mức nguy cơ va chạm với vật thể gần nhất phía trước, null = an toàn / chưa đủ dữ liệu.
- */
-private fun collisionSeverity(
-    state: CollisionState,
-    speedKmh: Float
-): WarningSeverity? {
-
-    val distance = state.distanceM ?: return null
-
-    if (speedKmh < COLLISION_MIN_SPEED_KMH) {
-        return null
-    }
-
-    val ttc = state.ttcSeconds.takeIf { state.ttcStatus == TtcStatus.APPROACHING }
-    val headway = distance / (speedKmh / 3.6f)
-
-    return when {
-        ttc != null && ttc <= TTC_DANGER_S -> WarningSeverity.DANGER
-        ttc != null && ttc <= TTC_ATTENTION_S -> WarningSeverity.ATTENTION
-        headway < HEADWAY_ATTENTION_S -> WarningSeverity.ATTENTION
-        else -> null
-    }
-}
-
-/**
- * Cảnh báo va chạm phía trước theo TTC và khoảng cách bám xe.
- */
-private fun handleCollisionWarnings(
-    state: CollisionState,
-    gpsData: GpsData,
-    warningNotifier: WarningNotifier,
-    onAlertShown: (message: String, severity: WarningSeverity) -> Unit,
-    onSendWarning: (
-        warningType: String,
-        severity: WarningSeverity,
-        message: String,
-        confidence: Float?,
-        details: Map<String, Any>
-    ) -> Unit
-) {
-    val lead = state.lead ?: return
-    val severity = collisionSeverity(state, gpsData.speedKmh) ?: return
-    val name = obstacleName(lead.label)
-
-    val message = when (severity) {
-        WarningSeverity.DANGER -> "Nguy hiểm, $name phía trước rất gần, phanh ngay"
-        WarningSeverity.ATTENTION -> "Chú ý giữ khoảng cách với $name phía trước"
-    }
-
-    val played =
-        warningNotifier.notifyWarning(
-            warningKey = "collision_${severity.name}",
-            message = message,
-            severity = severity,
-            cooldownMs = if (severity == WarningSeverity.DANGER) 4_000L else 10_000L
-        )
-
-    if (played) {
-        onAlertShown(message, severity)
-
-        val details = buildMap<String, Any> {
-            put("object_class", lead.label)
-            put("track_id", state.trackId ?: -1)
-            state.distanceM?.let { put("distance_m", it) }
-            state.closingSpeedMps?.let { put("closing_speed_mps", it) }
-            state.ttcSeconds?.let { put("ttc_s", it) }
-            put("ttc_status", state.ttcStatus.name)
-        }
-
-        onSendWarning(
-            "FORWARD_COLLISION",
-            severity,
-            message,
-            lead.confidence,
-            details
-        )
-    }
-}
-
-private fun collisionChipText(
-    state: CollisionState
-): String? {
-    val distance = state.distanceM ?: return null
-    val ttc = state.ttcSeconds
-
-    return if (state.ttcStatus == TtcStatus.APPROACHING && ttc != null) {
-        "Trước ${"%.1f".format(distance)} m · TTC ${"%.1f".format(ttc)} s"
-    } else {
-        "Trước ${"%.1f".format(distance)} m"
-    }
-}
-
-// Tên lớp KITTI của model khoảng cách -> tên đọc cho người lái
-private fun obstacleName(label: String): String {
-    return when (label) {
-        "Pedestrian", "Person_sitting" -> "người đi bộ"
-        "Cyclist" -> "người đi xe đạp"
-        "Truck" -> "xe tải"
-        "Tram" -> "tàu điện"
-        else -> "xe"
     }
 }
 

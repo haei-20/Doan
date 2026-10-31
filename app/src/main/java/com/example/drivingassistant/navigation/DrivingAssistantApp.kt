@@ -5,12 +5,17 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.drivingassistant.data.local.AuthSession
+import com.example.drivingassistant.screen.auth.LoginScreen
+import com.example.drivingassistant.screen.auth.RegisterScreen
 import com.example.drivingassistant.screen.driving.DrivingScreen
 import com.example.drivingassistant.screen.history.HistoryScreen
 import com.example.drivingassistant.screen.history.TripDetailScreen
@@ -19,6 +24,9 @@ import com.example.drivingassistant.screen.settings.SettingsScreen
 import com.example.drivingassistant.screen.summary.TripSummaryScreen
 
 object Routes {
+    const val LOGIN = "login"
+    const val REGISTER = "register"
+
     const val HOME = "home"
     const val DRIVING = "driving"
     const val SUMMARY = "summary"
@@ -36,6 +44,36 @@ fun DrivingAssistantApp() {
     // màn lái xe tự xử lý để camera tràn toàn màn hình
     val screenModifier = Modifier.safeDrawingPadding()
 
+    // Chỉ tính 1 lần lúc mở app: đã đăng nhập thì vào thẳng màn chính
+    val startDestination = remember {
+        if (AuthSession.isLoggedIn) Routes.HOME else Routes.LOGIN
+    }
+
+    val isLoggedIn = AuthSession.isLoggedIn
+
+    // Đăng xuất hoặc phiên hết hạn (backend trả 401) -> về màn Đăng nhập, xoá back stack
+    LaunchedEffect(isLoggedIn) {
+        val currentRoute = navController.currentDestination?.route
+
+        if (!isLoggedIn && currentRoute != Routes.LOGIN && currentRoute != Routes.REGISTER) {
+            navController.navigate(Routes.LOGIN) {
+                popUpTo(navController.graph.id) {
+                    inclusive = true
+                }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    fun goHomeAfterLogin() {
+        navController.navigate(Routes.HOME) {
+            popUpTo(navController.graph.id) {
+                inclusive = true
+            }
+            launchSingleTop = true
+        }
+    }
+
     // Surface đặt màu nền và màu chữ / icon mặc định theo giao diện sáng / tối
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -45,8 +83,39 @@ fun DrivingAssistantApp() {
 
         NavHost(
             navController = navController,
-            startDestination = Routes.HOME
+            startDestination = startDestination
         ) {
+
+            composable(Routes.LOGIN) {
+                LoginScreen(
+                    onLoggedIn = ::goHomeAfterLogin,
+
+                    onOpenRegister = {
+                        navController.navigate(Routes.REGISTER) {
+                            launchSingleTop = true
+                        }
+                    },
+
+                    modifier = screenModifier
+                )
+            }
+
+            composable(Routes.REGISTER) {
+                RegisterScreen(
+                    onRegistered = ::goHomeAfterLogin,
+
+                    onOpenLogin = {
+                        // Đến từ màn Đăng nhập thì quay lại, tránh chồng 2 màn
+                        if (!navController.popBackStack(Routes.LOGIN, false)) {
+                            navController.navigate(Routes.LOGIN) {
+                                popUpTo(navController.graph.id) { inclusive = true }
+                            }
+                        }
+                    },
+
+                    modifier = screenModifier
+                )
+            }
 
             composable(Routes.HOME) {
                 HomeScreen(

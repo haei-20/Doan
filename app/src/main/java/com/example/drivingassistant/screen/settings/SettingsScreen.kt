@@ -67,6 +67,8 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
 
+                AccountSection()
+
                 SectionCard(
                     title = "Giao diện",
                     contentPadding = 8.dp

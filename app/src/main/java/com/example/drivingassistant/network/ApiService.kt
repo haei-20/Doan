@@ -1,5 +1,6 @@
 package com.example.drivingassistant.network
 
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
@@ -7,6 +8,36 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 
 interface ApiService {
+
+    // ----- Người dùng / đăng nhập -----
+
+    @POST("auth/register")
+    suspend fun register(
+        @Body request: RegisterRequest
+    ): AuthResponse
+
+    @POST("auth/login")
+    suspend fun login(
+        @Body request: LoginRequest
+    ): AuthResponse
+
+    @POST("auth/logout")
+    suspend fun logout(): Response<Unit>
+
+    @GET("auth/me")
+    suspend fun getMe(): UserResponse
+
+    @PATCH("auth/me")
+    suspend fun updateMe(
+        @Body request: UpdateProfileRequest
+    ): UserResponse
+
+    @POST("auth/change-password")
+    suspend fun changePassword(
+        @Body request: ChangePasswordRequest
+    ): Response<Unit>
+
+    // ----- Hành trình / cảnh báo -----
 
     @POST("trips")
     suspend fun createTrip(

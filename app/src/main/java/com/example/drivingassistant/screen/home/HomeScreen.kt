@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.model.GpsData
 import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.TripCreateRequest
@@ -298,8 +299,11 @@ private fun HomeHeader(
         Column(
             modifier = Modifier.weight(1f)
         ) {
+            val firstName =
+                AuthSession.user?.fullName?.trim()?.split(" ")?.lastOrNull()
+
             Text(
-                text = greeting(),
+                text = if (firstName.isNullOrBlank()) greeting() else "${greeting()}, $firstName",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

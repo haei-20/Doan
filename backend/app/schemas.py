@@ -1,7 +1,8 @@
+import re
 from typing import Literal
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class TripCreate(BaseModel):
@@ -107,3 +108,91 @@ class WarningResponse(BaseModel):
     details: dict | None
 
     occurred_at: datetime
+
+
+# ---------------- Người dùng / đăng nhập ----------------
+
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _normalize_email(value: str) -> str:
+    value = value.strip().lower()
+
+    if not EMAIL_PATTERN.match(value):
+        raise ValueError("Email không hợp lệ")
+
+    return value
+
+
+def _strip_full_name(value: str) -> str:
+    value = value.strip()
+
+    if not value:
+        raise ValueError("Họ tên không được để trống")
+
+    return value
+
+
+class UserRegister(BaseModel):
+    email: str = Field(max_length=255)
+    password: str = Field(min_length=6, max_length=128)
+    full_name: str = Field(min_length=1, max_length=100)
+
+    _email = field_validator("email")(_normalize_email)
+    _full_name = field_validator("full_name")(_strip_full_name)
+
+
+class UserLogin(BaseModel):
+    email: str = Field(min_length=1, max_length=255)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def lower_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class UserUpdate(BaseModel):
+    full_name: str = Field(min_length=1, max_length=100)
+
+    _full_name = field_validator("full_name")(_strip_full_name)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=6, max_length=128)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(max_length=255)
+
+    _email = field_validator("email")(_normalize_email)
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str = Field(max_length=255)
+    code: str = Field(pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=6, max_length=128)
+
+    _email = field_validator("email")(_normalize_email)
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
+class UserResponse(BaseModel):
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
+    id: int
+    email: str
+    full_name: str
+    created_at: datetime
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse

@@ -1,18 +1,40 @@
 import logging
 from datetime import datetime, timezone
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Response
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from app.auth import (
+    ResetCodeTooSoon,
+    consume_reset_code,
+    create_reset_code,
+    get_current_token,
+    get_current_user,
+    hash_password,
+    issue_token,
+    revoke_all_tokens,
+    revoke_token,
+    verify_password,
+)
 from app.config import APP_ENV
 from app.database import get_db, test_database_connection
-from app.models import Trip, WarningEvent
+from app.mailer import send_email
+from app.models import Trip, User, WarningEvent
 from app.schemas import (
+    ForgotPasswordRequest,
+    MessageResponse,
+    PasswordChange,
+    ResetPasswordRequest,
+    TokenResponse,
     TripCreate,
     TripDetailResponse,
     TripEnd,
     TripResponse,
+    UserLogin,
+    UserRegister,
+    UserResponse,
+    UserUpdate,
     WarningCreate,
     WarningResponse,
     WarningStatsResponse,
@@ -65,6 +87,261 @@ def health_check():
     }
 
 
+# ======================== Người dùng / đăng nhập ========================
+
+@app.post(
+    "/auth/register",
+    response_model=TokenResponse,
+    status_code=201
+)
+def register(
+    data: UserRegister,
+    db: Session = Depends(get_db)
+):
+    existing = db.scalar(
+        select(User).where(User.email == data.email)
+    )
+
+    if existing is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Email này đã được đăng ký"
+        )
+
+    user = User(
+        email=data.email,
+        password_hash=hash_password(data.password),
+        full_name=data.full_name,
+        is_active=True,
+        created_at=datetime.now(timezone.utc)
+    )
+
+    db.add(user)
+    db.flush()
+
+    token = issue_token(db, user)
+
+    db.commit()
+    db.refresh(user)
+
+    logger.info("Đăng ký tài khoản mới: %s", user.email)
+
+    return TokenResponse(
+        access_token=token,
+        user=UserResponse.model_validate(user)
+    )
+
+
+@app.post(
+    "/auth/login",
+    response_model=TokenResponse
+)
+def login(
+    data: UserLogin,
+    db: Session = Depends(get_db)
+):
+    user = db.scalar(
+        select(User).where(User.email == data.email)
+    )
+
+    if user is None or not verify_password(data.password, user.password_hash):
+        raise HTTPException(
+            status_code=401,
+            detail="Sai email hoặc mật khẩu"
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=403,
+            detail="Tài khoản đã bị khoá"
+        )
+
+    token = issue_token(db, user)
+    db.commit()
+
+    return TokenResponse(
+        access_token=token,
+        user=UserResponse.model_validate(user)
+    )
+
+
+@app.post(
+    "/auth/logout",
+    status_code=204
+)
+def logout(
+    token: str = Depends(get_current_token),
+    db: Session = Depends(get_db)
+):
+    revoke_token(db, token)
+    db.commit()
+
+    return Response(status_code=204)
+
+
+@app.get(
+    "/auth/me",
+    response_model=UserResponse
+)
+def get_me(
+    current_user: User = Depends(get_current_user)
+):
+    return current_user
+
+
+@app.patch(
+    "/auth/me",
+    response_model=UserResponse
+)
+def update_me(
+    data: UserUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    current_user.full_name = data.full_name
+
+    db.commit()
+    db.refresh(current_user)
+
+    return current_user
+
+
+@app.post(
+    "/auth/change-password",
+    status_code=204
+)
+def change_password(
+    data: PasswordChange,
+    token: str = Depends(get_current_token),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if not verify_password(data.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=400,
+            detail="Mật khẩu hiện tại không đúng"
+        )
+
+    current_user.password_hash = hash_password(data.new_password)
+
+    # Đăng xuất các thiết bị khác, giữ phiên hiện tại
+    revoke_all_tokens(db, current_user.id, keep_token=token)
+
+    db.commit()
+
+    return Response(status_code=204)
+
+
+@app.post(
+    "/auth/forgot-password",
+    response_model=MessageResponse
+)
+def forgot_password(
+    data: ForgotPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    """
+    Gửi mã 6 số tới email. Email chưa đăng ký cũng trả cùng câu trả lời
+    để người khác không dò được email nào có tài khoản.
+    """
+    reply = MessageResponse(
+        message="Nếu email đã đăng ký, mã khôi phục đã được gửi tới hộp thư. "
+                "Mã có hiệu lực trong 15 phút."
+    )
+
+    user = db.scalar(
+        select(User).where(User.email == data.email)
+    )
+
+    if user is None or not user.is_active:
+        return reply
+
+    try:
+        code = create_reset_code(db, user)
+    except ResetCodeTooSoon as e:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Vui lòng chờ {e.seconds_left} giây rồi gửi lại mã"
+        )
+
+    try:
+        send_email(
+            to=user.email,
+            subject="Mã khôi phục mật khẩu Driving Assistant",
+            body=(
+                f"Xin chào {user.full_name},\n\n"
+                f"Mã khôi phục mật khẩu của bạn là: {code}\n\n"
+                "Mã có hiệu lực trong 15 phút. Nếu bạn không yêu cầu đổi mật khẩu, "
+                "hãy bỏ qua email này.\n\n"
+                "Driving Assistant"
+            )
+        )
+    except Exception:
+        db.rollback()
+        logger.exception("Không gửi được email khôi phục tới %s", user.email)
+        raise HTTPException(
+            status_code=503,
+            detail="Không gửi được email, vui lòng thử lại sau"
+        )
+
+    db.commit()
+
+    return reply
+
+
+@app.post(
+    "/auth/reset-password",
+    status_code=204
+)
+def reset_password(
+    data: ResetPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    user = db.scalar(
+        select(User).where(User.email == data.email)
+    )
+
+    if user is None or not consume_reset_code(db, user, data.code):
+        # Lưu lại số lần nhập sai
+        db.commit()
+        raise HTTPException(
+            status_code=400,
+            detail="Mã không đúng hoặc đã hết hạn"
+        )
+
+    user.password_hash = hash_password(data.new_password)
+
+    # Đăng xuất mọi thiết bị đang dùng mật khẩu cũ
+    revoke_all_tokens(db, user.id)
+
+    db.commit()
+
+    return Response(status_code=204)
+
+
+def get_own_trip(
+    db: Session,
+    trip_id: int,
+    user: User
+) -> Trip:
+    """
+    Lấy hành trình của chính người dùng; hành trình của người khác
+    cũng trả 404 để không lộ là hành trình đó có tồn tại.
+    """
+    trip = db.get(Trip, trip_id)
+
+    if trip is None or trip.user_id != user.id:
+        raise HTTPException(
+            status_code=404,
+            detail="Trip not found"
+        )
+
+    return trip
+
+
+# ======================== Hành trình ========================
+
+
 @app.post(
     "/trips",
     response_model=TripResponse,
@@ -72,9 +349,11 @@ def health_check():
 )
 def create_trip(
     trip_data: TripCreate,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     trip = Trip(
+        user_id=current_user.id,
         started_at=trip_data.started_at,
         start_latitude=trip_data.start_latitude,
         start_longitude=trip_data.start_longitude,
@@ -93,10 +372,13 @@ def create_trip(
     response_model=list[TripResponse]
 )
 def get_trips(
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    statement = select(Trip).order_by(
-        Trip.started_at.desc()
+    statement = (
+        select(Trip)
+        .where(Trip.user_id == current_user.id)
+        .order_by(Trip.started_at.desc())
     )
 
     trips = db.scalars(statement).all()
@@ -111,15 +393,10 @@ def get_trips(
 def end_trip(
     trip_id: int,
     trip_data: TripEnd,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    trip = db.get(Trip, trip_id)
-
-    if trip is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Trip not found"
-        )
+    trip = get_own_trip(db, trip_id, current_user)
 
     if trip.ended_at is not None:
         raise HTTPException(
@@ -147,15 +424,10 @@ def end_trip(
 def create_warning(
     trip_id: int,
     warning_data: WarningCreate,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    trip = db.get(Trip, trip_id)
-
-    if trip is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Trip not found"
-        )
+    trip = get_own_trip(db, trip_id, current_user)
 
     warning = WarningEvent(
         trip_id=trip_id,
@@ -185,15 +457,10 @@ def create_warning(
 )
 def get_trip_warnings(
     trip_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    trip = db.get(Trip, trip_id)
-
-    if trip is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Trip not found"
-        )
+    trip = get_own_trip(db, trip_id, current_user)
 
     statement = (
         select(WarningEvent)
@@ -215,15 +482,10 @@ def get_trip_warnings(
 )
 def get_trip_detail(
     trip_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    trip = db.get(Trip, trip_id)
-
-    if trip is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Trip not found"
-        )
+    trip = get_own_trip(db, trip_id, current_user)
 
     total_warnings = db.scalar(
         select(func.count(WarningEvent.id))
@@ -284,14 +546,16 @@ def get_trip_detail(
     response_model=WarningStatsResponse
 )
 def get_warning_stats(
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
-    Thống kê cảnh báo theo loại trên toàn bộ hành trình
+    Thống kê cảnh báo theo loại trên các hành trình của người dùng
     (RED_LIGHT, OVER_SPEED, ...), kèm số mức chú ý / nguy hiểm.
     """
     total_trips = db.scalar(
         select(func.count(Trip.id))
+        .where(Trip.user_id == current_user.id)
     ) or 0
 
     rows = db.execute(
@@ -311,6 +575,8 @@ def get_warning_stats(
                 )
             )
         )
+        .join(Trip, Trip.id == WarningEvent.trip_id)
+        .where(Trip.user_id == current_user.id)
         .group_by(
             WarningEvent.warning_type
         )

@@ -6,6 +6,9 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import (
+    ResetCodeTooSoon,
+    consume_reset_code,
+    create_reset_code,
     get_current_token,
     get_current_user,
     hash_password,
@@ -16,9 +19,13 @@ from app.auth import (
 )
 from app.config import APP_ENV
 from app.database import get_db, test_database_connection
+from app.mailer import send_email
 from app.models import Trip, User, WarningEvent
 from app.schemas import (
+    ForgotPasswordRequest,
+    MessageResponse,
     PasswordChange,
+    ResetPasswordRequest,
     TokenResponse,
     TripCreate,
     TripDetailResponse,
@@ -92,20 +99,19 @@ def register(
     db: Session = Depends(get_db)
 ):
     existing = db.scalar(
-        select(User).where(User.username == data.username)
+        select(User).where(User.email == data.email)
     )
 
     if existing is not None:
         raise HTTPException(
             status_code=409,
-            detail="Tên đăng nhập đã được sử dụng"
+            detail="Email này đã được đăng ký"
         )
 
     user = User(
-        username=data.username,
+        email=data.email,
         password_hash=hash_password(data.password),
         full_name=data.full_name,
-        email=data.email,
         is_active=True,
         created_at=datetime.now(timezone.utc)
     )
@@ -118,7 +124,7 @@ def register(
     db.commit()
     db.refresh(user)
 
-    logger.info("Đăng ký tài khoản mới: %s", user.username)
+    logger.info("Đăng ký tài khoản mới: %s", user.email)
 
     return TokenResponse(
         access_token=token,
@@ -135,15 +141,13 @@ def login(
     db: Session = Depends(get_db)
 ):
     user = db.scalar(
-        select(User).where(
-            User.username == data.username.strip().lower()
-        )
+        select(User).where(User.email == data.email)
     )
 
     if user is None or not verify_password(data.password, user.password_hash):
         raise HTTPException(
             status_code=401,
-            detail="Sai tên đăng nhập hoặc mật khẩu"
+            detail="Sai email hoặc mật khẩu"
         )
 
     if not user.is_active:
@@ -195,7 +199,6 @@ def update_me(
     db: Session = Depends(get_db)
 ):
     current_user.full_name = data.full_name
-    current_user.email = data.email
 
     db.commit()
     db.refresh(current_user)
@@ -223,6 +226,93 @@ def change_password(
 
     # Đăng xuất các thiết bị khác, giữ phiên hiện tại
     revoke_all_tokens(db, current_user.id, keep_token=token)
+
+    db.commit()
+
+    return Response(status_code=204)
+
+
+@app.post(
+    "/auth/forgot-password",
+    response_model=MessageResponse
+)
+def forgot_password(
+    data: ForgotPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    """
+    Gửi mã 6 số tới email. Email chưa đăng ký cũng trả cùng câu trả lời
+    để người khác không dò được email nào có tài khoản.
+    """
+    reply = MessageResponse(
+        message="Nếu email đã đăng ký, mã khôi phục đã được gửi tới hộp thư. "
+                "Mã có hiệu lực trong 15 phút."
+    )
+
+    user = db.scalar(
+        select(User).where(User.email == data.email)
+    )
+
+    if user is None or not user.is_active:
+        return reply
+
+    try:
+        code = create_reset_code(db, user)
+    except ResetCodeTooSoon as e:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Vui lòng chờ {e.seconds_left} giây rồi gửi lại mã"
+        )
+
+    try:
+        send_email(
+            to=user.email,
+            subject="Mã khôi phục mật khẩu Driving Assistant",
+            body=(
+                f"Xin chào {user.full_name},\n\n"
+                f"Mã khôi phục mật khẩu của bạn là: {code}\n\n"
+                "Mã có hiệu lực trong 15 phút. Nếu bạn không yêu cầu đổi mật khẩu, "
+                "hãy bỏ qua email này.\n\n"
+                "Driving Assistant"
+            )
+        )
+    except Exception:
+        db.rollback()
+        logger.exception("Không gửi được email khôi phục tới %s", user.email)
+        raise HTTPException(
+            status_code=503,
+            detail="Không gửi được email, vui lòng thử lại sau"
+        )
+
+    db.commit()
+
+    return reply
+
+
+@app.post(
+    "/auth/reset-password",
+    status_code=204
+)
+def reset_password(
+    data: ResetPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    user = db.scalar(
+        select(User).where(User.email == data.email)
+    )
+
+    if user is None or not consume_reset_code(db, user, data.code):
+        # Lưu lại số lần nhập sai
+        db.commit()
+        raise HTTPException(
+            status_code=400,
+            detail="Mã không đúng hoặc đã hết hạn"
+        )
+
+    user.password_hash = hash_password(data.new_password)
+
+    # Đăng xuất mọi thiết bị đang dùng mật khẩu cũ
+    revoke_all_tokens(db, user.id)
 
     db.commit()
 

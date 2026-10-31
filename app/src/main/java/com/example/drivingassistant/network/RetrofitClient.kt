@@ -25,6 +25,7 @@ object RetrofitClient {
                 TimeUnit.SECONDS
             )
             .retryOnConnectionFailure(true)
+            .addInterceptor(AuthInterceptor)
             .build()
 
     val api: ApiService by lazy {

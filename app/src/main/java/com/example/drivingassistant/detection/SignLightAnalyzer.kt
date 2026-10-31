@@ -9,17 +9,15 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Chạy 2 model trên 1 luồng nền riêng và trả kết quả về luồng chính:
- * biển báo / đèn (LiteRT) và xe, người + khoảng cách (ONNX Runtime).
- * Cả 2 model chạy trên mọi khung hình.
+ * Chạy model biển báo / đèn (LiteRT) trên 1 luồng nền riêng
+ * và trả kết quả về luồng chính.
  *
  * Model được nạp ở luồng nền ngay khung hình đầu tiên
  * để không làm giật giao diện khi mở màn hình lái xe.
- * Model khoảng cách lỗi thì nhận diện biển báo vẫn chạy, và ngược lại.
  */
 class SignLightAnalyzer(
     context: Context,
-    private val onResult: (DetectionResult, TrafficSceneState, CollisionState) -> Unit,
+    private val onResult: (DetectionResult, TrafficSceneState) -> Unit,
     private val onError: (String) -> Unit = {}
 ) {
 
@@ -34,15 +32,9 @@ class SignLightAnalyzer(
 
     private val tracker = TrafficSceneTracker()
 
-    private val collisionTracker = CollisionTracker()
-
     private var detector: SignLightDetector? = null
 
     private var loadFailed = false
-
-    private var distanceDetector: DistanceDetector? = null
-
-    private var distanceLoadFailed = false
 
     @Volatile
     private var closed = false
@@ -52,30 +44,14 @@ class SignLightAnalyzer(
      */
     fun analyze(bitmap: Bitmap) {
 
-        if (closed || (loadFailed && distanceLoadFailed)) {
+        if (closed || loadFailed) {
             return
         }
 
         val nowMs = SystemClock.elapsedRealtime()
 
-        val signResult =
-            signDetector()?.detect(bitmap)
-                ?: DetectionResult(
-                    detections = emptyList(),
-                    frameWidth = bitmap.width,
-                    frameHeight = bitmap.height,
-                    inferenceTimeMs = 0L
-                )
-
-        val (obstacles, distanceTimeMs) =
-            distanceDetector()?.detect(bitmap)
-                ?: (emptyList<Detection>() to 0L)
-
         val result =
-            signResult.copy(
-                obstacles = obstacles,
-                inferenceTimeMs = signResult.inferenceTimeMs + distanceTimeMs
-            )
+            signDetector()?.detect(bitmap) ?: return
 
         logPerformance(result.inferenceTimeMs)
 
@@ -85,15 +61,9 @@ class SignLightAnalyzer(
                 nowMs = nowMs
             )
 
-        val collisionState =
-            collisionTracker.update(
-                obstacles = obstacles,
-                nowMs = nowMs
-            )
-
         mainExecutor.execute {
             if (!closed) {
-                onResult(result, state, collisionState)
+                onResult(result, state)
             }
         }
     }
@@ -114,27 +84,6 @@ class SignLightAnalyzer(
 
             mainExecutor.execute {
                 onError("Không khởi động được tính năng nhận diện biển báo")
-            }
-            null
-        }
-    }
-
-    private fun distanceDetector(): DistanceDetector? {
-
-        if (distanceLoadFailed) {
-            return null
-        }
-
-        return distanceDetector ?: try {
-            DistanceDetector(appContext).also {
-                distanceDetector = it
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Không nạp được model khoảng cách", e)
-            distanceLoadFailed = true
-
-            mainExecutor.execute {
-                onError("Không khởi động được tính năng đo khoảng cách")
             }
             null
         }
@@ -180,9 +129,6 @@ class SignLightAnalyzer(
         executor.execute {
             detector?.close()
             detector = null
-
-            distanceDetector?.close()
-            distanceDetector = null
         }
 
         executor.shutdown()

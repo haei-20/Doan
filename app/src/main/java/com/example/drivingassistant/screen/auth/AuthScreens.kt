@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,16 +48,19 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.drivingassistant.data.local.AuthSession
+import com.example.drivingassistant.network.ForgotPasswordRequest
 import com.example.drivingassistant.network.LoginRequest
 import com.example.drivingassistant.network.RegisterRequest
+import com.example.drivingassistant.network.ResetPasswordRequest
 import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.toUserMessage
 import com.example.drivingassistant.ui.theme.BrandBlue
 import com.example.drivingassistant.ui.theme.StatusDanger
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 // Cùng quy tắc với backend (schemas.py)
-private val USERNAME_REGEX = Regex("^[A-Za-z0-9_.]{3,50}$")
 private val EMAIL_REGEX = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 private const val MIN_PASSWORD_LENGTH = 6
 
@@ -68,23 +72,30 @@ internal fun validatePassword(password: String): String? =
     }
 
 internal fun validateEmail(email: String): String? =
-    if (email.isNotBlank() && !EMAIL_REGEX.matches(email.trim())) {
-        "Email không hợp lệ"
-    } else {
-        null
+    when {
+        email.isBlank() -> "Vui lòng nhập email"
+        !EMAIL_REGEX.matches(email.trim()) -> "Email không hợp lệ"
+        else -> null
     }
+
+private val emailKeyboard = KeyboardOptions(
+    keyboardType = KeyboardType.Email,
+    imeAction = ImeAction.Next
+)
 
 
 @Composable
 fun LoginScreen(
     onLoggedIn: () -> Unit,
     onOpenRegister: () -> Unit,
-    modifier: Modifier = Modifier
+    onForgotPassword: () -> Unit,
+    modifier: Modifier = Modifier,
+    notice: String? = null
 ) {
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
-    var username by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -92,8 +103,8 @@ fun LoginScreen(
     fun submit() {
         if (isLoading) return
 
-        if (username.isBlank() || password.isEmpty()) {
-            errorMessage = "Vui lòng nhập tên đăng nhập và mật khẩu"
+        if (email.isBlank() || password.isEmpty()) {
+            errorMessage = "Vui lòng nhập email và mật khẩu"
             return
         }
 
@@ -107,7 +118,7 @@ fun LoginScreen(
                 val response =
                     RetrofitClient.api.login(
                         LoginRequest(
-                            username = username.trim(),
+                            email = email.trim(),
                             password = password
                         )
                     )
@@ -128,16 +139,21 @@ fun LoginScreen(
         subtitle = "Đăng nhập để lưu và xem lại hành trình của bạn",
         modifier = modifier
     ) {
+        if (notice != null && errorMessage == null) {
+            Text(
+                text = notice,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
         OutlinedTextField(
-            value = username,
-            onValueChange = { username = it; errorMessage = null },
-            label = { Text("Tên đăng nhập") },
+            value = email,
+            onValueChange = { email = it; errorMessage = null },
+            label = { Text("Email") },
             singleLine = true,
             enabled = !isLoading,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Ascii,
-                imeAction = ImeAction.Next
-            ),
+            keyboardOptions = emailKeyboard,
             keyboardActions = KeyboardActions(
                 onNext = { focusManager.moveFocus(FocusDirection.Down) }
             ),
@@ -152,6 +168,14 @@ fun LoginScreen(
             imeAction = ImeAction.Done,
             onImeAction = ::submit
         )
+
+        TextButton(
+            onClick = onForgotPassword,
+            enabled = !isLoading,
+            modifier = Modifier.align(Alignment.End)
+        ) {
+            Text("Quên mật khẩu?")
+        }
 
         ErrorText(errorMessage)
 
@@ -181,7 +205,6 @@ fun RegisterScreen(
     val focusManager = LocalFocusManager.current
 
     var fullName by rememberSaveable { mutableStateOf("") }
-    var username by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
@@ -190,8 +213,6 @@ fun RegisterScreen(
 
     fun validate(): String? = when {
         fullName.isBlank() -> "Vui lòng nhập họ tên"
-        !USERNAME_REGEX.matches(username.trim()) ->
-            "Tên đăng nhập gồm 3–50 ký tự: chữ không dấu, số, dấu chấm hoặc gạch dưới"
         validateEmail(email) != null -> validateEmail(email)
         validatePassword(password) != null -> validatePassword(password)
         password != confirmPassword -> "Mật khẩu nhập lại không khớp"
@@ -217,10 +238,9 @@ fun RegisterScreen(
                 val response =
                     RetrofitClient.api.register(
                         RegisterRequest(
-                            username = username.trim(),
+                            email = email.trim(),
                             password = password,
-                            fullName = fullName.trim(),
-                            email = email.trim().ifBlank { null }
+                            fullName = fullName.trim()
                         )
                     )
 
@@ -241,7 +261,7 @@ fun RegisterScreen(
 
     AuthLayout(
         title = "Tạo tài khoản",
-        subtitle = "Mỗi tài khoản có lịch sử hành trình riêng",
+        subtitle = "Dùng Gmail để lấy lại mật khẩu khi quên",
         modifier = modifier
     ) {
         OutlinedTextField(
@@ -256,30 +276,14 @@ fun RegisterScreen(
         )
 
         OutlinedTextField(
-            value = username,
-            onValueChange = { username = it; errorMessage = null },
-            label = { Text("Tên đăng nhập") },
-            supportingText = { Text("Chữ không dấu, số, dấu chấm hoặc gạch dưới") },
-            singleLine = true,
-            enabled = !isLoading,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Ascii,
-                imeAction = ImeAction.Next
-            ),
-            keyboardActions = nextField,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
             value = email,
             onValueChange = { email = it; errorMessage = null },
-            label = { Text("Email (không bắt buộc)") },
+            label = { Text("Gmail") },
+            placeholder = { Text("ten@gmail.com") },
+            supportingText = { Text("Mã khôi phục mật khẩu sẽ gửi tới địa chỉ này") },
             singleLine = true,
             enabled = !isLoading,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email,
-                imeAction = ImeAction.Next
-            ),
+            keyboardOptions = emailKeyboard,
             keyboardActions = nextField,
             modifier = Modifier.fillMaxWidth()
         )
@@ -316,6 +320,236 @@ fun RegisterScreen(
             enabled = !isLoading,
             onClick = onOpenLogin
         )
+    }
+}
+
+
+/**
+ * Quên mật khẩu, 2 bước:
+ * 1. Nhập email -> backend gửi mã 6 số qua email.
+ * 2. Nhập mã + mật khẩu mới -> xong thì quay về màn Đăng nhập.
+ */
+@Composable
+fun ForgotPasswordScreen(
+    onPasswordReset: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+
+    var email by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    var newPassword by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
+    var codeSent by rememberSaveable { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var infoMessage by remember { mutableStateOf<String?>(null) }
+
+    // Đếm ngược trước khi cho gửi lại mã (backend giới hạn 60 giây)
+    var resendSeconds by remember { mutableStateOf(0) }
+
+    LaunchedEffect(resendSeconds) {
+        if (resendSeconds > 0) {
+            delay(1_000L)
+            resendSeconds -= 1
+        }
+    }
+
+    fun sendCode() {
+        if (isLoading) return
+
+        val error = validateEmail(email)
+        if (error != null) {
+            errorMessage = error
+            return
+        }
+
+        focusManager.clearFocus()
+
+        coroutineScope.launch {
+            isLoading = true
+            errorMessage = null
+
+            try {
+                val response =
+                    RetrofitClient.api.forgotPassword(
+                        ForgotPasswordRequest(email = email.trim())
+                    )
+
+                infoMessage = response.message
+                codeSent = true
+                resendSeconds = 60
+
+            } catch (e: Exception) {
+                errorMessage = e.toUserMessage("Không gửi được mã")
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    fun resetPassword() {
+        if (isLoading) return
+
+        val error = when {
+            !Regex("^\\d{6}$").matches(code.trim()) -> "Mã khôi phục gồm 6 chữ số"
+            validatePassword(newPassword) != null -> validatePassword(newPassword)
+            newPassword != confirmPassword -> "Mật khẩu nhập lại không khớp"
+            else -> null
+        }
+        if (error != null) {
+            errorMessage = error
+            return
+        }
+
+        focusManager.clearFocus()
+
+        coroutineScope.launch {
+            isLoading = true
+            errorMessage = null
+
+            try {
+                val response =
+                    RetrofitClient.api.resetPassword(
+                        ResetPasswordRequest(
+                            email = email.trim(),
+                            code = code.trim(),
+                            newPassword = newPassword
+                        )
+                    )
+
+                if (response.isSuccessful) {
+                    onPasswordReset()
+                } else {
+                    errorMessage = HttpException(response).toUserMessage("Không đặt lại được mật khẩu")
+                }
+
+            } catch (e: Exception) {
+                errorMessage = e.toUserMessage("Không đặt lại được mật khẩu")
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    AuthLayout(
+        title = "Quên mật khẩu",
+        subtitle =
+            if (codeSent) "Nhập mã 6 số trong email và mật khẩu mới"
+            else "Nhập Gmail đã đăng ký để nhận mã khôi phục",
+        modifier = modifier
+    ) {
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it; errorMessage = null },
+            label = { Text("Gmail") },
+            singleLine = true,
+            // Đã gửi mã thì khoá email, muốn đổi thì bấm "Đổi email"
+            enabled = !isLoading && !codeSent,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Email,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(onDone = { sendCode() }),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (!codeSent) {
+            ErrorText(errorMessage)
+
+            SubmitButton(
+                text = "Gửi mã",
+                isLoading = isLoading,
+                onClick = ::sendCode
+            )
+        } else {
+            if (infoMessage != null) {
+                Text(
+                    text = infoMessage!!,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            OutlinedTextField(
+                value = code,
+                onValueChange = { value ->
+                    code = value.filter { it.isDigit() }.take(6)
+                    errorMessage = null
+                },
+                label = { Text("Mã khôi phục") },
+                singleLine = true,
+                enabled = !isLoading,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.NumberPassword,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            PasswordField(
+                value = newPassword,
+                onValueChange = { newPassword = it; errorMessage = null },
+                label = "Mật khẩu mới (ít nhất $MIN_PASSWORD_LENGTH ký tự)",
+                enabled = !isLoading,
+                imeAction = ImeAction.Next,
+                onImeAction = { focusManager.moveFocus(FocusDirection.Down) }
+            )
+
+            PasswordField(
+                value = confirmPassword,
+                onValueChange = { confirmPassword = it; errorMessage = null },
+                label = "Nhập lại mật khẩu mới",
+                enabled = !isLoading,
+                imeAction = ImeAction.Done,
+                onImeAction = ::resetPassword
+            )
+
+            ErrorText(errorMessage)
+
+            SubmitButton(
+                text = "Đặt lại mật khẩu",
+                isLoading = isLoading,
+                onClick = ::resetPassword
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TextButton(
+                    onClick = {
+                        codeSent = false
+                        code = ""
+                        infoMessage = null
+                        errorMessage = null
+                    },
+                    enabled = !isLoading
+                ) {
+                    Text("Đổi email")
+                }
+
+                TextButton(
+                    onClick = ::sendCode,
+                    enabled = !isLoading && resendSeconds == 0
+                ) {
+                    Text(if (resendSeconds > 0) "Gửi lại mã (${resendSeconds}s)" else "Gửi lại mã")
+                }
+            }
+        }
+
+        TextButton(
+            onClick = onBack,
+            enabled = !isLoading,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Text("Quay lại đăng nhập")
+        }
     }
 }
 

@@ -19,7 +19,6 @@ object AuthSession {
     private const val PREFS_NAME = "auth_session"
     private const val KEY_TOKEN = "token"
     private const val KEY_USER_ID = "user_id"
-    private const val KEY_USERNAME = "username"
     private const val KEY_FULL_NAME = "full_name"
     private const val KEY_EMAIL = "email"
 
@@ -29,9 +28,8 @@ object AuthSession {
 
     data class User(
         val id: Long,
-        val username: String,
-        val fullName: String,
-        val email: String?
+        val email: String,
+        val fullName: String
     )
 
     // Interceptor đọc token trên luồng mạng nên để @Volatile
@@ -59,15 +57,14 @@ object AuthSession {
         prefs = preferences
 
         val savedToken = preferences.getString(KEY_TOKEN, null)
-        val savedUsername = preferences.getString(KEY_USERNAME, null)
+        val savedEmail = preferences.getString(KEY_EMAIL, null)
 
-        if (savedToken != null && savedUsername != null) {
+        if (savedToken != null && savedEmail != null) {
             token = savedToken
             user = User(
                 id = preferences.getLong(KEY_USER_ID, 0L),
-                username = savedUsername,
-                fullName = preferences.getString(KEY_FULL_NAME, null) ?: savedUsername,
-                email = preferences.getString(KEY_EMAIL, null)
+                email = savedEmail,
+                fullName = preferences.getString(KEY_FULL_NAME, null) ?: savedEmail
             )
         }
     }
@@ -85,14 +82,12 @@ object AuthSession {
     fun updateUser(user: UserResponse) {
         this.user = User(
             id = user.id,
-            username = user.username,
-            fullName = user.fullName,
-            email = user.email
+            email = user.email,
+            fullName = user.fullName
         )
 
         prefs?.edit()
             ?.putLong(KEY_USER_ID, user.id)
-            ?.putString(KEY_USERNAME, user.username)
             ?.putString(KEY_FULL_NAME, user.fullName)
             ?.putString(KEY_EMAIL, user.email)
             ?.apply()

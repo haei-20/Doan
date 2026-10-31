@@ -73,17 +73,7 @@ fun DetectionOverlay(
                 Triple(detection, color, text)
             }
 
-        // Xe / người: màu cam, nhãn kèm khoảng cách Z
-        val obstacles =
-            result.obstacles.map { detection ->
-                Triple(
-                    detection,
-                    Color(0xFFFF9500),
-                    "${detection.label} ${"%.1f".format(detection.distanceM ?: 0f)} m"
-                )
-            }
-
-        (obstacles + signs).forEach { (detection, color, text) ->
+        signs.forEach { (detection, color, text) ->
 
             val left = offsetX + detection.box.left * result.frameWidth * scale
             val top = offsetY + detection.box.top * result.frameHeight * scale

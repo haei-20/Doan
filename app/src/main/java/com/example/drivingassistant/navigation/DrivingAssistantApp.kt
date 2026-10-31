@@ -6,7 +6,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -14,6 +17,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.drivingassistant.data.local.AuthSession
+import com.example.drivingassistant.screen.auth.ForgotPasswordScreen
 import com.example.drivingassistant.screen.auth.LoginScreen
 import com.example.drivingassistant.screen.auth.RegisterScreen
 import com.example.drivingassistant.screen.driving.DrivingScreen
@@ -26,6 +30,7 @@ import com.example.drivingassistant.screen.summary.TripSummaryScreen
 object Routes {
     const val LOGIN = "login"
     const val REGISTER = "register"
+    const val FORGOT_PASSWORD = "forgot_password"
 
     const val HOME = "home"
     const val DRIVING = "driving"
@@ -55,7 +60,7 @@ fun DrivingAssistantApp() {
     LaunchedEffect(isLoggedIn) {
         val currentRoute = navController.currentDestination?.route
 
-        if (!isLoggedIn && currentRoute != Routes.LOGIN && currentRoute != Routes.REGISTER) {
+        if (!isLoggedIn && currentRoute !in setOf(Routes.LOGIN, Routes.REGISTER, Routes.FORGOT_PASSWORD)) {
             navController.navigate(Routes.LOGIN) {
                 popUpTo(navController.graph.id) {
                     inclusive = true
@@ -65,7 +70,12 @@ fun DrivingAssistantApp() {
         }
     }
 
+    // Thông báo hiện ở màn Đăng nhập, ví dụ sau khi đặt lại mật khẩu
+    var loginNotice by remember { mutableStateOf<String?>(null) }
+
     fun goHomeAfterLogin() {
+        loginNotice = null
+
         navController.navigate(Routes.HOME) {
             popUpTo(navController.graph.id) {
                 inclusive = true
@@ -91,9 +101,34 @@ fun DrivingAssistantApp() {
                     onLoggedIn = ::goHomeAfterLogin,
 
                     onOpenRegister = {
+                        loginNotice = null
                         navController.navigate(Routes.REGISTER) {
                             launchSingleTop = true
                         }
+                    },
+
+                    onForgotPassword = {
+                        loginNotice = null
+                        navController.navigate(Routes.FORGOT_PASSWORD) {
+                            launchSingleTop = true
+                        }
+                    },
+
+                    notice = loginNotice,
+
+                    modifier = screenModifier
+                )
+            }
+
+            composable(Routes.FORGOT_PASSWORD) {
+                ForgotPasswordScreen(
+                    onPasswordReset = {
+                        loginNotice = "Đã đặt lại mật khẩu, hãy đăng nhập bằng mật khẩu mới"
+                        navController.popBackStack(Routes.LOGIN, false)
+                    },
+
+                    onBack = {
+                        navController.popBackStack()
                     },
 
                     modifier = screenModifier

@@ -37,7 +37,6 @@ import com.example.drivingassistant.network.UpdateProfileRequest
 import com.example.drivingassistant.network.toUserMessage
 import com.example.drivingassistant.screen.auth.ErrorText
 import com.example.drivingassistant.screen.auth.PasswordField
-import com.example.drivingassistant.screen.auth.validateEmail
 import com.example.drivingassistant.screen.auth.validatePassword
 import com.example.drivingassistant.ui.components.SectionCard
 import com.example.drivingassistant.ui.theme.StatusDanger
@@ -87,7 +86,7 @@ internal fun AccountSection() {
                 )
 
                 Text(
-                    text = "@${user.username}" + (user.email?.let { " · $it" } ?: ""),
+                    text = user.email,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -143,7 +142,6 @@ internal fun AccountSection() {
     if (showEditProfile) {
         EditProfileDialog(
             initialFullName = user.fullName,
-            initialEmail = user.email.orEmpty(),
             onDismiss = { showEditProfile = false },
             onSaved = {
                 showEditProfile = false
@@ -199,22 +197,17 @@ internal fun AccountSection() {
 @Composable
 private fun EditProfileDialog(
     initialFullName: String,
-    initialEmail: String,
     onDismiss: () -> Unit,
     onSaved: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
 
     var fullName by remember { mutableStateOf(initialFullName) }
-    var email by remember { mutableStateOf(initialEmail) }
     var isSaving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     fun save() {
-        error = when {
-            fullName.isBlank() -> "Vui lòng nhập họ tên"
-            else -> validateEmail(email)
-        }
+        error = if (fullName.isBlank()) "Vui lòng nhập họ tên" else null
         if (error != null) return
 
         coroutineScope.launch {
@@ -223,8 +216,7 @@ private fun EditProfileDialog(
                 val updated =
                     RetrofitClient.api.updateMe(
                         UpdateProfileRequest(
-                            fullName = fullName.trim(),
-                            email = email.trim().ifBlank { null }
+                            fullName = fullName.trim()
                         )
                     )
                 AuthSession.updateUser(updated)
@@ -246,15 +238,6 @@ private fun EditProfileDialog(
                     value = fullName,
                     onValueChange = { fullName = it; error = null },
                     label = { Text("Họ và tên") },
-                    singleLine = true,
-                    enabled = !isSaving,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it; error = null },
-                    label = { Text("Email (không bắt buộc)") },
                     singleLine = true,
                     enabled = !isSaving,
                     modifier = Modifier.fillMaxWidth()

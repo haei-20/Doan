@@ -3,28 +3,24 @@ package com.example.drivingassistant.network
 import com.google.gson.annotations.SerializedName
 
 data class RegisterRequest(
-    val username: String,
+    val email: String,
     val password: String,
 
     @SerializedName("full_name")
-    val fullName: String,
-
-    val email: String? = null
+    val fullName: String
 )
 
 data class LoginRequest(
-    val username: String,
+    val email: String,
     val password: String
 )
 
 data class UserResponse(
     val id: Long,
-    val username: String,
+    val email: String,
 
     @SerializedName("full_name")
     val fullName: String,
-
-    val email: String?,
 
     @SerializedName("created_at")
     val createdAt: String
@@ -42,9 +38,7 @@ data class AuthResponse(
 
 data class UpdateProfileRequest(
     @SerializedName("full_name")
-    val fullName: String,
-
-    val email: String? = null
+    val fullName: String
 )
 
 data class ChangePasswordRequest(
@@ -53,4 +47,20 @@ data class ChangePasswordRequest(
 
     @SerializedName("new_password")
     val newPassword: String
+)
+
+data class ForgotPasswordRequest(
+    val email: String
+)
+
+data class ResetPasswordRequest(
+    val email: String,
+    val code: String,
+
+    @SerializedName("new_password")
+    val newPassword: String
+)
+
+data class MessageResponse(
+    val message: String
 )

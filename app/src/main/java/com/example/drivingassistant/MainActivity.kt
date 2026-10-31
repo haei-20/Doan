@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import com.example.drivingassistant.data.local.AppSettings
+import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.data.local.ThemeMode
 import com.example.drivingassistant.navigation.DrivingAssistantApp
 import com.example.drivingassistant.ui.theme.DrivingAssistantTheme
@@ -19,6 +20,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         AppSettings.init(applicationContext)
+        AuthSession.init(applicationContext)
 
         enableEdgeToEdge()
 

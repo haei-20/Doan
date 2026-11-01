@@ -418,25 +418,15 @@ fun DrivingScreen(
                     .padding(edge)
             ) {
 
-                // ----- Góc trên trái: tốc độ + biển giới hạn -----
-                Row(
-                    modifier = Modifier.align(Alignment.TopStart),
-                    horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SpeedPanel(
-                        speedKmh = gpsData.speedKmh.toInt(),
-                        isOverSpeed = isOverSpeed,
-                        scale = scale
-                    )
-
-                    if (speedLimit != null) {
-                        SpeedLimitSign(
-                            limitKmh = speedLimit,
-                            scale = scale
-                        )
-                    }
-                }
+                // ----- Góc trên trái: tốc độ -----
+                // Biển giới hạn tốc độ không ghim cố định trên màn hình,
+                // chỉ hiện thẻ như các biển khác khi vừa nhận ra
+                SpeedPanel(
+                    speedKmh = gpsData.speedKmh.toInt(),
+                    isOverSpeed = isOverSpeed,
+                    scale = scale,
+                    modifier = Modifier.align(Alignment.TopStart)
+                )
 
                 // ----- Góc trên phải: đèn giao thông -----
                 Column(

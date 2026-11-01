@@ -110,8 +110,11 @@ internal fun SpeedLimitSign(
         Text(
             text = limitKmh.toString(),
             color = Color.Black,
-            fontSize = (28 * scale).sp,
-            fontWeight = FontWeight.Black
+            // Số 3 chữ số (100, 110, 120) thu nhỏ để không tràn ra viền đỏ
+            fontSize = (if (limitKmh >= 100) 22 * scale else 28 * scale).sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

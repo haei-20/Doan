@@ -32,7 +32,10 @@ class TripStatsTracker(
     private val maxPlausibleSpeedKmh: Double = 200.0
 ) {
 
-    private var distanceMeters = 0.0
+    // Ghi trên luồng chính (GPS), đọc thêm từ luồng phân tích ảnh
+    @Volatile
+    var distanceMeters = 0.0
+        private set
     private var maxSpeedKmh: Float? = null
 
     private var lastLatitude: Double? = null

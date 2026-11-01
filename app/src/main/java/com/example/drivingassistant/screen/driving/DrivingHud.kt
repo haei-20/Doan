@@ -88,38 +88,6 @@ internal fun SpeedPanel(
 }
 
 /**
- * Biển giới hạn tốc độ vẽ giống biển P.127 thật:
- * nền trắng, viền đỏ, số đen.
- */
-@Composable
-internal fun SpeedLimitSign(
-    limitKmh: Int,
-    scale: Float,
-    modifier: Modifier = Modifier
-) {
-    val size = (76 * scale).dp
-
-    Box(
-        modifier = modifier
-            .size(size)
-            .shadow(6.dp, CircleShape)
-            .background(Color.White, CircleShape)
-            .border((9 * scale).dp, Color(0xFFD7262E), CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = limitKmh.toString(),
-            color = Color.Black,
-            // Số 3 chữ số (100, 110, 120) thu nhỏ để không tràn ra viền đỏ
-            fontSize = (if (limitKmh >= 100) 22 * scale else 28 * scale).sp,
-            fontWeight = FontWeight.Black,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
-/**
  * Cột đèn giao thông nằm ngang: đèn nào đang sáng thì phát sáng,
  * các đèn còn lại mờ. Không thấy đèn thì cả 3 đều mờ.
  */

@@ -41,7 +41,7 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 | --- | --- | --- |
 | `currentSigns` | Danh sách biển báo đã xác nhận (không tính đèn), xếp theo ưu tiên `TrafficSignCatalog.priority`: giới hạn tốc độ, cấm (P), nguy hiểm (W), hiệu lệnh (R), chỉ dẫn/phụ (I, S); HUD hiện tối đa 3 thẻ | Mỗi biển 3 giây sau lần thấy cuối |
 | `lightColor` | `RED` / `YELLOW` / `GREEN`, lấy đèn có box lớn nhất | 1,5 giây |
-| `speedLimitKmh` | Giới hạn từ biển `P.127*xx` gần nhất | Tới khi gặp biển giới hạn khác, gặp `DP.127`/`DP.135`, xe đi thêm quá 2 km (GPS) kể từ lúc thấy biển, hoặc kết thúc hành trình |
+| `speedLimitKmh` | Giới hạn từ biển `P.127*xx` gần nhất; chỉ dùng cho cảnh báo `OVER_SPEED` và tô đỏ ô tốc độ, không ghim biển cố định trên HUD (biển tốc độ hiện thẻ như biển khác) | Tới khi gặp biển giới hạn khác, gặp `DP.127`/`DP.135`, xe đi thêm quá 2 km (GPS) kể từ lúc thấy biển, hoặc kết thúc hành trình |
 | `newSigns` | Các biển vừa được xác nhận ở khung hình này, cùng thứ tự ưu tiên; giọng nói đọc nối tiếp (`QUEUE_ADD`), cảnh báo `DANGER` ngắt ngang (`QUEUE_FLUSH`) | 1 khung hình |
 
 ### 1.4. Quy ước nhãn

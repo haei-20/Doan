@@ -12,8 +12,18 @@ class TrafficSignCatalogTest {
     fun readsSpeedLimitFromLabel() {
         assertEquals(50, TrafficSignCatalog.speedLimitKmh("P.127*50"))
         assertEquals(80, TrafficSignCatalog.speedLimitKmh("P.127*80"))
+        assertEquals(120, TrafficSignCatalog.speedLimitKmh("P.127*120"))
         assertNull(TrafficSignCatalog.speedLimitKmh("P.102"))
+        assertNull(TrafficSignCatalog.speedLimitKmh("DP.127"))
         assertNull(TrafficSignCatalog.speedLimitKmh("light_red"))
+    }
+
+    @Test
+    fun recognisesEndOfSpeedLimitSigns() {
+        assertTrue(TrafficSignCatalog.endsSpeedLimit("DP.127"))
+        assertTrue(TrafficSignCatalog.endsSpeedLimit("DP.135"))
+        assertFalse(TrafficSignCatalog.endsSpeedLimit("P.127*60"))
+        assertEquals("Hết hạn chế tốc độ tối đa", TrafficSignCatalog.displayName("DP.127"))
     }
 
     @Test
@@ -67,10 +77,10 @@ class TrafficSignCatalogTest {
 
     @Test
     fun ordersSignsByPriority() {
-        val labels = listOf("I.409", "W.224", "P.102", "R.303", "P.127*60")
+        val labels = listOf("I.409", "W.224", "P.102", "R.303", "P.127*60", "DP.127")
 
         assertEquals(
-            listOf("P.127*60", "P.102", "W.224", "R.303", "I.409"),
+            listOf("P.127*60", "DP.127", "P.102", "W.224", "R.303", "I.409"),
             labels.sortedBy { TrafficSignCatalog.priority(it) }
         )
     }

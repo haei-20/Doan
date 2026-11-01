@@ -48,6 +48,11 @@ android {
     androidResources {
         noCompress += "tflite"
     }
+
+    // Unit test chạy trên JVM: lớp Android (RectF...) trả giá trị mặc định thay vì ném lỗi
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {

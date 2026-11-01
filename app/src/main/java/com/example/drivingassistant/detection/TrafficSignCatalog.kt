@@ -67,7 +67,17 @@ object TrafficSignCatalog {
         "W.210" to "Giao nhau với đường sắt có rào chắn",
         "P.124c" to "Cấm rẽ trái và quay đầu xe",
         "W.201b" to "Chỗ ngoặt nguy hiểm vòng bên phải",
-        "W.246c" to "Chú ý chướng ngại vật – vòng tránh sang bên phải"
+        "W.246c" to "Chú ý chướng ngại vật – vòng tránh sang bên phải",
+
+        // Lớp mới ở model v2 (tên theo QCVN 41:2019/BGTVT)
+        "DP.127" to "Hết hạn chế tốc độ tối đa",
+        "DP.135" to "Hết tất cả các lệnh cấm",
+        "P.127*30" to "Giới hạn tốc độ (30km/h)",
+        "P.127*70" to "Giới hạn tốc độ (70km/h)",
+        "P.127*90" to "Giới hạn tốc độ (90km/h)",
+        "P.127*100" to "Giới hạn tốc độ (100km/h)",
+        "P.127*110" to "Giới hạn tốc độ (110km/h)",
+        "P.127*120" to "Giới hạn tốc độ (120km/h)"
     )
 
     fun isTrafficLight(label: String): Boolean =
@@ -93,11 +103,18 @@ object TrafficSignCatalog {
     }
 
     /**
+     * Biển làm hết hiệu lực giới hạn tốc độ đang áp dụng:
+     * DP.127 "Hết hạn chế tốc độ tối đa" và DP.135 "Hết tất cả các lệnh cấm".
+     */
+    fun endsSpeedLimit(label: String): Boolean =
+        label == "DP.127" || label == "DP.135"
+
+    /**
      * Thứ tự ưu tiên khi đọc / hiển thị nhiều biển cùng lúc (số nhỏ = quan trọng hơn):
-     * giới hạn tốc độ, cấm, nguy hiểm, hiệu lệnh, chỉ dẫn / biển phụ, còn lại.
+     * giới hạn tốc độ và hết hạn chế, cấm, nguy hiểm, hiệu lệnh, chỉ dẫn / biển phụ, còn lại.
      */
     fun priority(label: String): Int {
-        if (speedLimitKmh(label) != null) {
+        if (speedLimitKmh(label) != null || endsSpeedLimit(label)) {
             return 0
         }
 

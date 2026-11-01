@@ -209,6 +209,8 @@ fun DrivingScreen(
         SignLightAnalyzer(
             context = context.applicationContext,
 
+            odometerMeters = { tripStatsTracker.distanceMeters },
+
             onResult = { result, state ->
                 detectionResult = result
                 sceneState = state
@@ -710,9 +712,11 @@ private fun handleTrafficWarnings(
     ) {
         val message = "Bạn đang chạy quá tốc độ cho phép $speedLimit km/h"
 
+        // Khóa theo mức giới hạn: đổi sang biển giới hạn khác thì cảnh báo ngay,
+        // không phải chờ hết thời gian chờ của mức cũ
         val played =
             warningNotifier.notifyWarning(
-                warningKey = "over_speed",
+                warningKey = "over_speed_$speedLimit",
                 message = message,
                 severity = WarningSeverity.ATTENTION,
                 cooldownMs = 15_000L

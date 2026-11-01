@@ -8,10 +8,10 @@ Tài liệu thống nhất dữ liệu mà các model AI trả cho app mỗi khu
 
 | Mục | Giá trị |
 | --- | --- |
-| File | `app/src/main/assets/sign_light_v1.tflite` (YOLO11n, xuất từ `D:\trainAI\release_model`) |
-| Lớp | 55 lớp theo `app/src/main/assets/labels.txt`: 52 biển báo (mã QCVN 41), `light_green`, `light_red`, `light_yellow` |
+| File | `app/src/main/assets/sign_light_v2.tflite` (YOLO11n, xuất từ `D:\trainAI2\release_model_v2`, sha256 `2f07db29…b4cb8d`; notebook train https://www.kaggle.com/code/b22dccn518tngthmai/train-v2) |
+| Lớp | 63 lớp theo `app/src/main/assets/labels.txt`: id 0–51 biển báo giữ như v1, 52–54 `light_green`, `light_red`, `light_yellow`, 55–62 lớp mới `DP.127`, `DP.135`, `P.127*30/70/90/100/110/120` |
 | Input | `[1, 3, 640, 640]` float32, RGB chia 255, NCHW, letterbox nền xám 114 |
-| Output | `[1, 59, 8400]`: hàng 0–3 là `cx, cy, w, h` chuẩn hoá 0..1 theo ảnh 640; hàng 4–58 là điểm từng lớp (đã qua sigmoid) |
+| Output | `[1, 67, 8400]`: hàng 0–3 là `cx, cy, w, h` chuẩn hoá 0..1 theo ảnh 640; hàng 4–66 là điểm từng lớp (đã qua sigmoid) |
 | Hậu xử lý | Lấy lớp điểm cao nhất, bỏ nếu `< 0.4`, NMS theo từng lớp với IoU `0.5`, tối đa 50 box |
 | Runtime | LiteRT `com.google.ai.edge.litert:litert:1.4.0`, CPU 4 luồng |
 | Mã | `detection/SignLightDetector.kt` |
@@ -41,12 +41,13 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 | --- | --- | --- |
 | `currentSigns` | Danh sách biển báo đã xác nhận (không tính đèn), xếp theo ưu tiên `TrafficSignCatalog.priority`: giới hạn tốc độ, cấm (P), nguy hiểm (W), hiệu lệnh (R), chỉ dẫn/phụ (I, S); HUD hiện tối đa 3 thẻ | Mỗi biển 3 giây sau lần thấy cuối |
 | `lightColor` | `RED` / `YELLOW` / `GREEN`, lấy đèn có box lớn nhất | 1,5 giây |
-| `speedLimitKmh` | Giới hạn từ biển `P.127*xx` gần nhất | Tới khi gặp biển giới hạn khác hoặc kết thúc hành trình |
+| `speedLimitKmh` | Giới hạn từ biển `P.127*xx` gần nhất | Tới khi gặp biển giới hạn khác, gặp `DP.127`/`DP.135`, xe đi thêm quá 2 km (GPS) kể từ lúc thấy biển, hoặc kết thúc hành trình |
 | `newSigns` | Các biển vừa được xác nhận ở khung hình này, cùng thứ tự ưu tiên; giọng nói đọc nối tiếp (`QUEUE_ADD`), cảnh báo `DANGER` ngắt ngang (`QUEUE_FLUSH`) | 1 khung hình |
 
 ### 1.4. Quy ước nhãn
 
 - `P.127*NN` → giới hạn tốc độ `NN` km/h.
+- `DP.127` (hết hạn chế tốc độ tối đa), `DP.135` (hết tất cả các lệnh cấm) → bỏ giới hạn tốc độ đang áp dụng; nếu cùng lúc thấy biển giới hạn mới thì áp dụng biển mới.
 - Phần sau `*` là chú thích phụ của bộ dữ liệu (ví dụ `P.106a*Xe tải`); mã biển là phần trước `*`.
 - `light_*` là đèn giao thông. Đây là **trạng thái đèn**, không phải sự kiện vượt đèn đỏ.
 
@@ -67,11 +68,11 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 | `warning_type` | Trạng thái | Điều kiện hiện tại trong app | `severity` | `details` |
 | --- | --- | --- | --- | --- |
 | `RED_LIGHT` | Đã có | `lightColor == RED` và tốc độ GPS `>= 15` km/h; cooldown 8 s | `DANGER` | `{"light_color": "red"}` |
-| `OVER_SPEED` | Đã có | Tốc độ GPS `> speedLimitKmh + 5`; cooldown 15 s | `ATTENTION` | `{"speed_limit_kmh", "speed_kmh"}` |
+| `OVER_SPEED` | Đã có | Tốc độ GPS `> speedLimitKmh + 5`; cooldown 15 s, tính riêng cho từng mức giới hạn | `ATTENTION` | `{"speed_limit_kmh", "speed_kmh"}` |
 | `COLLISION` | Dự kiến | Theo TTC và vùng nguy cơ (mục 3) | theo mức | `{"track_id", "class", "depth_m", "ttc_s"}` |
 | `DISTANCE` | Dự kiến | Khoảng cách nhỏ hơn khoảng cách an toàn | theo mức | `{"track_id", "depth_m"}` |
 
-Các ngưỡng 15 km/h, 5 km/h và cooldown là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
+Các ngưỡng 15 km/h, 5 km/h, 2 km và cooldown là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
 
 Thống kê: `GET /trips/{trip_id}` trả thêm `warnings_by_type`; `GET /stats/warnings` trả số cảnh báo theo loại trên toàn bộ hành trình.
 

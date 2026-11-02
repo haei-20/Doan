@@ -80,6 +80,13 @@ object TrafficSignCatalog {
         "P.127*120" to "Giới hạn tốc độ (120km/h)"
     )
 
+    /**
+     * Lớp "sign_other" của model v3: biển báo không thuộc danh sách đã học.
+     * App bỏ qua hoàn toàn (không vẽ khung, không hiện thẻ, không đọc).
+     */
+    fun isIgnored(label: String): Boolean =
+        label == "sign_other"
+
     fun isTrafficLight(label: String): Boolean =
         label.startsWith("light_")
 

@@ -27,6 +27,13 @@ class TrafficSignCatalogTest {
     }
 
     @Test
+    fun ignoresOtherSigns() {
+        assertTrue(TrafficSignCatalog.isIgnored("sign_other"))
+        assertFalse(TrafficSignCatalog.isIgnored("P.102"))
+        assertFalse(TrafficSignCatalog.hasName("sign_other"))
+    }
+
+    @Test
     fun mapsTrafficLightColors() {
         assertTrue(TrafficSignCatalog.isTrafficLight("light_red"))
         assertFalse(TrafficSignCatalog.isTrafficLight("P.102"))
@@ -63,7 +70,13 @@ class TrafficSignCatalogTest {
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
 
-        val missing = labels.filterNot { TrafficSignCatalog.hasName(it) }
+        // sign_other bị app bỏ qua nên không cần tên
+        val missing =
+            labels
+                .filterNot { TrafficSignCatalog.isIgnored(it) }
+                .filterNot { TrafficSignCatalog.hasName(it) }
+
+        assertTrue("labels.txt thiếu sign_other", "sign_other" in labels)
 
         assertTrue("Nhãn chưa có tên: $missing", missing.isEmpty())
     }

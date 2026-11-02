@@ -11,11 +11,11 @@ import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
 
 /**
- * Chạy model YOLO11n "sign_light_v2.tflite" (60 loại biển báo + 3 màu đèn giao thông).
+ * Chạy model YOLO11n "sign_light_v3.tflite" (60 loại biển báo + 3 màu đèn giao thông + lớp "sign_other").
  *
  * Thông số lấy theo model_info.json của bản xuất:
  * - input  [1, 3, 640, 640] float32, RGB 0..1, NCHW, letterbox nền xám 114
- * - output [1, 4 + 63, 8400]: cx, cy, w, h (chuẩn hoá 0..1) + điểm của từng class
+ * - output [1, 4 + 64, 8400]: cx, cy, w, h (chuẩn hoá 0..1) + điểm của từng class
  * - lọc điểm < 0.4, rồi NMS IoU 0.5
  *
  * Lưu ý: Interpreter không thread-safe, chỉ gọi detect() / close()
@@ -141,7 +141,9 @@ class SignLightDetector(
                 }
             }
 
-            if (bestClass < 0) {
+            // Lớp điểm cao nhất là "biển khác" (sign_other) thì bỏ cả box,
+            // không lấy lớp điểm cao thứ hai thay vào
+            if (bestClass < 0 || TrafficSignCatalog.isIgnored(labels[bestClass])) {
                 continue
             }
 
@@ -187,7 +189,7 @@ class SignLightDetector(
     }
 
     companion object {
-        const val MODEL_FILE = "sign_light_v2.tflite"
+        const val MODEL_FILE = "sign_light_v3.tflite"
         const val LABELS_FILE = "labels.txt"
 
         private const val INPUT_SIZE = 640

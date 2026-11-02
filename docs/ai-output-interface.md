@@ -8,11 +8,11 @@ Tài liệu thống nhất dữ liệu mà các model AI trả cho app mỗi khu
 
 | Mục | Giá trị |
 | --- | --- |
-| File | `app/src/main/assets/sign_light_v2.tflite` (YOLO11n, xuất từ `D:\trainAI2\release_model_v2`, sha256 `2f07db29…b4cb8d`; notebook train https://www.kaggle.com/code/b22dccn518tngthmai/train-v2) |
-| Lớp | 63 lớp theo `app/src/main/assets/labels.txt`: id 0–51 biển báo giữ như v1, 52–54 `light_green`, `light_red`, `light_yellow`, 55–62 lớp mới `DP.127`, `DP.135`, `P.127*30/70/90/100/110/120` |
+| File | `app/src/main/assets/sign_light_v3.tflite` (YOLO11n, xuất từ `D:\trainAI3\release_model_v3`, sha256 `c403d0cf…7600ba`) |
+| Lớp | 64 lớp theo `app/src/main/assets/labels.txt`: id 0–51 biển báo giữ như v1, 52–54 `light_green`, `light_red`, `light_yellow`, 55–62 `DP.127`, `DP.135`, `P.127*30/70/90/100/110/120` (từ v2), 63 `sign_other` (biển không thuộc danh sách, từ v3) |
 | Input | `[1, 3, 640, 640]` float32, RGB chia 255, NCHW, letterbox nền xám 114 |
-| Output | `[1, 67, 8400]`: hàng 0–3 là `cx, cy, w, h` chuẩn hoá 0..1 theo ảnh 640; hàng 4–66 là điểm từng lớp (đã qua sigmoid) |
-| Hậu xử lý | Lấy lớp điểm cao nhất, bỏ nếu `< 0.4`, NMS theo từng lớp với IoU `0.5`, tối đa 50 box |
+| Output | `[1, 68, 8400]`: hàng 0–3 là `cx, cy, w, h` chuẩn hoá 0..1 theo ảnh 640; hàng 4–67 là điểm từng lớp (đã qua sigmoid) |
+| Hậu xử lý | Lấy lớp điểm cao nhất, bỏ nếu `< 0.4`; nếu lớp cao nhất là `sign_other` thì bỏ cả box (không lấy lớp thứ hai); NMS theo từng lớp với IoU `0.5`, tối đa 50 box |
 | Runtime | LiteRT `com.google.ai.edge.litert:litert:1.4.0`, CPU 4 luồng |
 | Mã | `detection/SignLightDetector.kt` |
 

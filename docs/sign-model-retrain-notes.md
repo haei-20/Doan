@@ -7,6 +7,8 @@ Quy ước trong tài liệu:
 - **[Đã kiểm tra]**: đọc trực tiếp từ code app / notebook.
 - **[Nghi ngờ]**: suy luận hợp lý nhưng chưa có thí nghiệm xác nhận.
 
+> **Cập nhật 2026-11-03:** app chuyển sang `sign_light_v3.tflite` (64 lớp). Id 0–62 giống v2; thêm id 63 `sign_other` cho khoảng 35 loại biển VNSign không thuộc danh sách, app bỏ qua lớp này. File ở `D:\trainAI3` (`README_model_v3.md`, `release_model_v3/`). Theo README v3, trên cùng tập TEST 792 ảnh, biển chưa học bị gán nhầm thành biển đã biết giảm từ 75% (v2) xuống 0%; đèn vàng LISA vẫn gần như không bắt (R 0.01).
+>
 > **Cập nhật 2026-11-01:** app đã chuyển sang `sign_light_v2.tflite` (63 lớp, có `DP.127`, `DP.135` và thêm các mức `P.127*30/70/90/100/110/120`). Notebook train v2: https://www.kaggle.com/code/b22dccn518tngthmai/train-v2. File gốc, điểm từng lớp và báo cáo dữ liệu nằm ở `D:\trainAI2` (`README_model_v2.md`, `release_model_v2/`). Theo README v2, trên tập TEST 792 ảnh (VNSign + S2TLD, không dùng chọn checkpoint): biển tốc độ R 0.91, đèn đỏ R 0.88, đèn xanh R 0.84, đèn vàng R 0.60; tập này vẫn chưa phải video quay trên xe. Mục 1–3 bên dưới mô tả v1 và giữ lại làm lịch sử.
 
 ## 1. Hiện trạng (v1)

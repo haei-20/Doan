@@ -156,6 +156,18 @@ Doan/
 
 Mở repository trong Android Studio để làm việc với app. Backend đọc cấu hình kết nối PostgreSQL từ biến môi trường theo `backend/.env.example` (`APP_ENV`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`); không commit file `.env` thật. Việc chuẩn bị PHENIKAA và huấn luyện thuộc môi trường Python của fork tham chiếu, tách khỏi quy trình build Android. Chưa chốt định dạng mô hình triển khai trên Android; cần kiểm chứng giữ đúng nhánh distance khi export và tích hợp.
 
+### Địa chỉ backend và chạy thử ngoài đường (ngrok)
+
+App đọc địa chỉ backend từ `local.properties` (không commit), dòng `api.baseUrl=...`; không khai báo thì dùng `http://10.0.2.2:8000/` (emulator). Đổi địa chỉ xong phải build và cài lại APK.
+
+- Cùng Wi-Fi với máy tính: `api.baseUrl=http://<IP máy tính>:8000/`.
+- Điện thoại dùng 4G ngoài đường: backend chạy trên máy tính ở nhà và được mở ra Internet qua ngrok.
+  1. Cài ngrok (`winget install Ngrok.Ngrok`), lưu authtoken: `ngrok config add-authtoken <token>`.
+  2. Lấy domain tĩnh miễn phí ở dashboard ngrok (mục Domains), đặt `api.baseUrl=https://<domain>/`, build và cài APK.
+  3. Mỗi lần đi test chạy `.\run-public.ps1` ở thư mục repo: script bật PostgreSQL nếu đang tắt, bật backend ở cửa sổ riêng (cổng 8000) và mở ngrok tới domain trên. Kiểm tra bằng `https://<domain>/health`.
+
+Máy tính phải bật (không ngủ) và giữ cả hai cửa sổ trong suốt lúc test. Mất kết nối thì cảnh báo vẫn được lưu offline và gửi lại sau, nhưng đăng nhập, bắt đầu và kết thúc hành trình sẽ lỗi.
+
 ## Fine-tune trên Kaggle
 
 Notebook tự chứa: [phenikaa_yolo11_dist_finetune.ipynb](kaggle/phenikaa_yolo11_dist_finetune.ipynb).

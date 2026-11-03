@@ -1,5 +1,6 @@
 package com.example.drivingassistant.network
 
+import com.example.drivingassistant.BuildConfig
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -7,8 +8,8 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
-    private const val BASE_URL =
-        "http://192.168.0.105:8000/"
+    // Đặt trong local.properties: api.baseUrl=... (xem app/build.gradle.kts)
+    private val BASE_URL = BuildConfig.API_BASE_URL
 
     private val okHttpClient =
         OkHttpClient.Builder()
@@ -25,6 +26,16 @@ object RetrofitClient {
                 TimeUnit.SECONDS
             )
             .retryOnConnectionFailure(true)
+            // ngrok bản miễn phí có thể chèn trang cảnh báo thay cho phản hồi API;
+            // header này bảo ngrok bỏ qua trang đó (server khác thì không ảnh hưởng)
+            .addInterceptor { chain ->
+                chain.proceed(
+                    chain.request()
+                        .newBuilder()
+                        .header("ngrok-skip-browser-warning", "true")
+                        .build()
+                )
+            }
             .addInterceptor(AuthInterceptor)
             .build()
 

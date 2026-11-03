@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,22 @@ plugins {
     // Dùng cho Room
     id("com.google.devtools.ksp") version "2.3.10"
 }
+
+// Địa chỉ backend đọc từ local.properties (không commit), ví dụ:
+//   api.baseUrl=https://ten-mien.ngrok-free.app/
+//   api.baseUrl=http://192.168.0.107:8000/
+// Không khai báo thì dùng 10.0.2.2 (máy tính chạy emulator)
+val apiBaseUrl: String =
+    Properties()
+        .apply {
+            rootProject.file("local.properties")
+                .takeIf { it.exists() }
+                ?.inputStream()
+                ?.use { load(it) }
+        }
+        .getProperty("api.baseUrl", "http://10.0.2.2:8000/")
+        .trim()
+        .let { if (it.endsWith("/")) it else "$it/" }
 
 android {
     namespace = "com.example.drivingassistant"
@@ -22,6 +40,8 @@ android {
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {
@@ -42,6 +62,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     // Không nén file model để LiteRT map thẳng từ assets

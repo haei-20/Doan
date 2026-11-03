@@ -3,13 +3,15 @@
 # Cách dùng (PowerShell, tại thư mục repo):
 #   .\run-public.ps1                      # lấy domain từ api.baseUrl trong local.properties
 #   .\run-public.ps1 -Domain ten.ngrok-free.app
+#   .\run-public.ps1 -NgrokPath D:\tools\ngrok.exe   # chỉ rõ file ngrok.exe
 #
 # Máy tính phải bật suốt lúc điện thoại đi test. Đóng cửa sổ này (hoặc Ctrl+C) là tắt ngrok;
 # backend chạy ở cửa sổ riêng, đóng cửa sổ đó để tắt backend.
 
 param(
     [string]$Domain,
-    [int]$Port = 8000
+    [int]$Port = 8000,
+    [string]$NgrokPath
 )
 
 $ErrorActionPreference = "Stop"
@@ -31,8 +33,16 @@ if (-not $Domain) {
     exit 1
 }
 
-# 2. ngrok
-$ngrok = (Get-Command ngrok -ErrorAction SilentlyContinue).Source
+# 2. ngrok: ưu tiên -NgrokPath, rồi %LOCALAPPDATA%\ngrok\ngrok.exe (bản tải từ ngrok.com),
+#    rồi lệnh ngrok trong PATH, cuối cùng bản cài bằng winget
+$ngrok = $NgrokPath
+if (-not $ngrok) {
+    $local = Join-Path $env:LOCALAPPDATA "ngrok\ngrok.exe"
+    if (Test-Path $local) { $ngrok = $local }
+}
+if (-not $ngrok) {
+    $ngrok = (Get-Command ngrok -ErrorAction SilentlyContinue).Source
+}
 if (-not $ngrok) {
     $ngrok = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Ngrok.Ngrok*\ngrok.exe" -ErrorAction SilentlyContinue |
         Select-Object -First 1 -ExpandProperty FullName

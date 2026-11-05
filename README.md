@@ -10,7 +10,7 @@ Repository hiện gồm:
 - **Backend** `backend/` (FastAPI, SQLAlchemy, PostgreSQL): API `/health`, quản lý hành trình (`/trips`, `/trips/{trip_id}`, `/trips/{trip_id}/end`) và sự kiện cảnh báo (`/trips/{trip_id}/warnings`); hai bảng `trips`, `warning_events`.
 - **Notebook** nghiên cứu nhận diện biển báo và notebook fine-tune trên Kaggle.
 
-App **đã tích hợp nhánh biển báo/đèn giao thông**: model YOLO11n `sign_light_v1.tflite` (55 lớp: 52 biển báo + `light_green/red/yellow`) chạy bằng LiteRT trên khung hình CameraX, vẽ bbox, hiển thị biển đang thấy, giới hạn tốc độ và trạng thái đèn trên HUD; cảnh báo `RED_LIGHT` (thấy đèn đỏ khi xe còn chạy ≥ 15 km/h, đây là trạng thái đèn, chưa phải phát hiện sự kiện vượt đèn đỏ) và `OVER_SPEED` (vượt biển P.127 quá 5 km/h). Các ngưỡng này là giá trị khởi đầu, chưa hiệu chỉnh trên dữ liệu kiểm thử. Mã nằm trong `app/src/main/java/.../detection/`.
+App **đã tích hợp nhánh biển báo/đèn giao thông**: model YOLO11n `sign_light_v1.tflite` (55 lớp: 52 biển báo + `light_green/red/yellow`) chạy bằng LiteRT trên khung hình CameraX, vẽ bbox, hiển thị biển đang thấy và trạng thái đèn trên HUD, đọc tên biển mới bằng giọng nói. App không cảnh báo vượt đèn đỏ hay quá tốc độ: hai chức năng này nằm ngoài phạm vi đồ án vì cần thêm nhiều yếu tố (hướng đi, vạch dừng/giao lộ, hiệu lực biển theo đoạn đường) mới xác định đúng. Mã nằm trong `app/src/main/java/.../detection/`.
 
 App **chưa có** nhánh va chạm: chưa có detection phương tiện, độ sâu, tracking hay TTC. Pipeline PHENIKAA → fine-tune YOLO11-dist → tracking → TTC → cảnh báo dưới đây là **phương án phát triển đã thống nhất**, chưa phải xác nhận các chức năng này đã tích hợp hoặc được đánh giá trong app.
 
@@ -117,7 +117,7 @@ Cảnh báo dự kiến có bốn mức: an toàn, chú ý, cảnh báo, nguy hi
 
 Nhánh biển báo/đèn có dữ liệu và mô hình riêng. Các nguồn nghiên cứu ban đầu trong README cũ gồm Vietnam Traffic Sign Detection (Kaggle) và dronefreak/LISA-Traffic-Lights (Hugging Face); đây chưa phải xác nhận đã chốt bộ dữ liệu cuối cùng hoặc đã có kết quả huấn luyện. Cần kiểm tra taxonomy và độ phù hợp với giao thông Việt Nam trước khi chọn dữ liệu.
 
-Phát hiện đèn đỏ chỉ cho biết trạng thái đèn; cảnh báo nghi ngờ vượt đèn đỏ cần thêm liên kết đèn với hướng di chuyển, vạch dừng/giao lộ và diễn biến theo thời gian. Không kết luận vi phạm chỉ từ một detection đèn đỏ.
+Phát hiện đèn đỏ chỉ cho biết trạng thái đèn, không kết luận vi phạm. Phát hiện vượt đèn đỏ và cảnh báo quá tốc độ **nằm ngoài phạm vi đồ án**: vượt đèn đỏ cần liên kết đèn với hướng di chuyển, vạch dừng/giao lộ và diễn biến theo thời gian; quá tốc độ cần xác định đúng hiệu lực biển giới hạn theo đoạn đường và làn.
 
 ## 5. Đánh giá
 

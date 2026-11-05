@@ -109,7 +109,7 @@ data class TripDetailResponse(
     @SerializedName("danger_warnings")
     val dangerWarnings: Int,
 
-    // Số cảnh báo theo loại, ví dụ {"RED_LIGHT": 2, "OVER_SPEED": 1}.
+    // Số cảnh báo theo loại, ví dụ {"COLLISION": 2, "DISTANCE": 1}.
     // Backend cũ không có trường này -> null
     @SerializedName("warnings_by_type")
     val warningsByType: Map<String, Int>? = null

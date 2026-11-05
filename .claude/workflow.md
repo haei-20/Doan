@@ -58,7 +58,7 @@ Reset hoặc đánh dấu không hợp lệ khi nhảy ID, mất detection lâu,
 - Kết hợp vùng nguy cơ phía trước, diễn biến track, class, confidence và khoảng cách. Lane detection không phải điều kiện bắt buộc trong phạm vi đã chốt; nếu dùng ROI, phải công bố giới hạn của ROI.
 - Bốn mức cảnh báo: an toàn, chú ý, cảnh báo, nguy hiểm cao. Ngưỡng cấu hình theo validation, có hysteresis/cooldown và xử lý mất track. Không tự đưa ngưỡng tùy ý vào báo cáo như đã được kiểm chứng.
 - Kiểm tra có ý nghĩa: vật thể đứng yên so với camera, tiến gần đều, đi xa, đổi ID, mất frame, nhiễu Z, vật thể nằm ngoài vùng nguy cơ; ghi độ trễ và cảnh báo sai/bỏ sót trên dữ liệu có nhãn tham chiếu.
-- Biển báo/đèn là nhánh riêng. Phân biệt trạng thái đèn đỏ với sự kiện vượt đèn đỏ; sự kiện cần ngữ cảnh hướng đi, vạch dừng/giao lộ và thời gian.
+- Biển báo/đèn là nhánh riêng, chỉ nhận diện và hiển thị/đọc. Phát hiện vượt đèn đỏ và cảnh báo quá tốc độ nằm ngoài phạm vi đồ án. Phân biệt trạng thái đèn đỏ với sự kiện vượt đèn đỏ; sự kiện cần ngữ cảnh hướng đi, vạch dừng/giao lộ và thời gian.
 
 ## F. Hoàn tất công việc
 

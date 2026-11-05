@@ -91,8 +91,6 @@ fun durationBetween(start: OffsetDateTime?, end: OffsetDateTime?): Duration? =
  */
 fun warningTypeName(type: String): String =
     when (type) {
-        "RED_LIGHT" -> "Đèn đỏ"
-        "OVER_SPEED" -> "Quá tốc độ"
         "COLLISION" -> "Nguy cơ va chạm"
         "DISTANCE" -> "Khoảng cách gần"
         else -> "Cảnh báo khác"

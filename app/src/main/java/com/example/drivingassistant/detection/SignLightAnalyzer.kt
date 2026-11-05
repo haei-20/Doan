@@ -17,8 +17,6 @@ import java.util.concurrent.Executors
  */
 class SignLightAnalyzer(
     context: Context,
-    // Quãng đường xe đã đi trong hành trình (mét), để giới hạn tốc độ tự hết khi đi xa
-    private val odometerMeters: () -> Double = { 0.0 },
     private val onResult: (DetectionResult, TrafficSceneState) -> Unit,
     private val onError: (String) -> Unit = {}
 ) {
@@ -60,8 +58,7 @@ class SignLightAnalyzer(
         val state =
             tracker.update(
                 result = result,
-                nowMs = nowMs,
-                odometerMeters = odometerMeters()
+                nowMs = nowMs
             )
 
         mainExecutor.execute {

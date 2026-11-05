@@ -42,6 +42,11 @@ android {
             "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+
+        // Chỉ cho phép HTTP không mã hoá khi backend cấu hình là http://
+        // (IP trong mạng LAN, emulator); dùng https (ngrok...) thì chặn
+        manifestPlaceholders["usesCleartextTraffic"] =
+            apiBaseUrl.startsWith("http://").toString()
     }
 
     buildTypes {

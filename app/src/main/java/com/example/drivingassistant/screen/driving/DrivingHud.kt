@@ -43,7 +43,8 @@ internal val HudBorder = Color(0x33FFFFFF)
 
 @Composable
 internal fun SpeedPanel(
-    speedKmh: Int,
+    // null: chưa có tín hiệu GPS
+    speedKmh: Int?,
     scale: Float,
     modifier: Modifier = Modifier
 ) {
@@ -63,7 +64,7 @@ internal fun SpeedPanel(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = speedKmh.toString(),
+            text = speedKmh?.toString() ?: "--",
             color = Color.White,
             fontSize = (52 * scale).sp,
             fontWeight = FontWeight.Black,

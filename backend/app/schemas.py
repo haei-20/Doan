@@ -17,9 +17,10 @@ class TripEnd(BaseModel):
     end_latitude: float | None = None
     end_longitude: float | None = None
 
-    distance_km: float | None = None
-    average_speed_kmh: float | None = None
-    max_speed_kmh: float | None = None
+    # Quãng đường / tốc độ không được âm
+    distance_km: float | None = Field(default=None, ge=0)
+    average_speed_kmh: float | None = Field(default=None, ge=0)
+    max_speed_kmh: float | None = Field(default=None, ge=0)
 
 
 class TripResponse(BaseModel):

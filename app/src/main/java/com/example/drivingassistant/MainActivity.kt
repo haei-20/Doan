@@ -11,7 +11,10 @@ import androidx.compose.runtime.LaunchedEffect
 import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.data.local.ThemeMode
+import com.example.drivingassistant.data.local.TripStore
 import com.example.drivingassistant.navigation.DrivingAssistantApp
+import com.example.drivingassistant.service.TripTracking
+import com.example.drivingassistant.worker.TripSync
 import com.example.drivingassistant.ui.theme.DrivingAssistantTheme
 
 class MainActivity : ComponentActivity() {
@@ -21,6 +24,15 @@ class MainActivity : ComponentActivity() {
 
         AppSettings.init(applicationContext)
         AuthSession.init(applicationContext)
+        TripStore.init(applicationContext)
+
+        // Lần trước app bị tắt khi đang lái -> kết thúc hộ hành trình đó;
+        // còn hành trình chưa gửi được lên máy chủ -> gửi khi có mạng
+        TripTracking.recoverInterruptedTrip(applicationContext)
+
+        if (TripStore.pending().isNotEmpty()) {
+            TripSync.schedule(applicationContext)
+        }
 
         enableEdgeToEdge()
 

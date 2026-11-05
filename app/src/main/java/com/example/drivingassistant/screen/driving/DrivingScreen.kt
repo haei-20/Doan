@@ -3,7 +3,8 @@ package com.example.drivingassistant.screen.driving
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.SystemClock
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,6 +44,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,26 +68,22 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.drivingassistant.data.local.AppSettings
+import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.detection.DetectionResult
 import com.example.drivingassistant.detection.SignLightAnalyzer
 import com.example.drivingassistant.detection.TrafficSceneState
 import com.example.drivingassistant.detection.TrafficSignCatalog
-import com.example.drivingassistant.model.GpsData
 import com.example.drivingassistant.model.GpsStatus
 import com.example.drivingassistant.model.WarningSeverity
-import com.example.drivingassistant.network.RetrofitClient
-import com.example.drivingassistant.network.TripEndRequest
-import com.example.drivingassistant.network.TripSession
-import com.example.drivingassistant.network.TripSummary
-import com.example.drivingassistant.service.LocationTracker
-import com.example.drivingassistant.service.TripStatsTracker
+import com.example.drivingassistant.service.TripTracking
 import com.example.drivingassistant.service.WarningNotifier
+import com.example.drivingassistant.worker.TripSync
+import kotlinx.coroutines.CancellationException
 import com.example.drivingassistant.ui.theme.StatusDanger
 import com.example.drivingassistant.widget.CameraPreview
 import com.example.drivingassistant.widget.DetectionOverlay
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.OffsetDateTime
 
 /**
  * Cảnh báo đang hiện trên banner.
@@ -104,13 +102,9 @@ fun DrivingScreen(
 ) {
     val context = LocalContext.current
 
-    val locationTracker = remember {
-        LocationTracker(context.applicationContext)
-    }
-
-    var gpsData by remember {
-        mutableStateOf(GpsData())
-    }
+    // GPS + quãng đường nằm ở TripTracking (chạy kèm dịch vụ nền),
+    // không mất khi giao diện dựng lại hay khi chuyển sang app khác
+    val gpsData by TripTracking.gpsData.collectAsState()
 
     val coroutineScope = rememberCoroutineScope()
 
@@ -126,32 +120,44 @@ fun DrivingScreen(
         mutableStateOf(false)
     }
 
-    // Quãng đường / tốc độ của hành trình, gửi backend khi kết thúc
-    val tripStatsTracker = remember {
-        TripStatsTracker(startTimeMs = SystemClock.elapsedRealtime())
-    }
-
     // Số cảnh báo đã phát trong hành trình này
     var warningCount by remember {
         mutableIntStateOf(0)
     }
 
-    DisposableEffect(locationTracker) {
-        locationTracker.start { newGpsData ->
-            gpsData = newGpsData
-
-            tripStatsTracker.onLocation(
-                latitude = newGpsData.latitude,
-                longitude = newGpsData.longitude,
-                speedKmh = newGpsData.speedKmh,
-                accuracyMeters = newGpsData.accuracyMeters,
-                timestampMs = SystemClock.elapsedRealtime()
-            )
-        }
+    DisposableEffect(Unit) {
+        TripTracking.start(context)
 
         onDispose {
-            locationTracker.stop()
+            // Rời màn lái xe vì bị đăng xuất (phiên hết hạn): kết thúc hành trình,
+            // gửi lên máy chủ khi đăng nhập lại
+            if (TripTracking.isRunning && !AuthSession.isLoggedIn) {
+                TripTracking.finish(context, warningCount)
+                TripSync.schedule(context)
+            }
         }
+    }
+
+    // Lái xe dùng màn hình ngang: camera nhìn được rộng hơn, khung hình
+    // đưa vào model ít bị cắt; rời màn lái xe thì trả lại như cũ
+    val activity = remember(context) { context.findActivity() }
+
+    DisposableEffect(activity) {
+        val previousOrientation = activity?.requestedOrientation
+
+        activity?.requestedOrientation =
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+
+        onDispose {
+            if (previousOrientation != null) {
+                activity.requestedOrientation = previousOrientation
+            }
+        }
+    }
+
+    // Nút Back của hệ thống: hỏi kết thúc hành trình thay vì thoát ngang
+    BackHandler(enabled = !isEndingTrip) {
+        showEndTripDialog = true
     }
 
     // Giữ màn hình luôn sáng và ẩn thanh trạng thái / điều hướng khi lái xe
@@ -245,49 +251,16 @@ fun DrivingScreen(
             endTripError = null
 
             try {
-                val tripId = TripSession.currentTripId
+                // Kết thúc trên máy trước (không cần mạng),
+                // rồi thử gửi máy chủ; mất mạng thì tự gửi lại khi có mạng
+                TripTracking.finish(context, warningCount)
 
-                if (tripId == null) {
-                    endTripError =
-                        "Không tìm thấy hành trình hiện tại"
-
-                    return@launch
-                }
-
-                val stats =
-                    tripStatsTracker.stats(
-                        nowMs = SystemClock.elapsedRealtime()
-                    )
-
-                RetrofitClient.api.endTrip(
-                    tripId = tripId,
-                    request = TripEndRequest(
-                        endedAt =
-                            OffsetDateTime.now().toString(),
-
-                        endLatitude =
-                            gpsData.latitude,
-
-                        endLongitude =
-                            gpsData.longitude,
-
-                        distanceKm = stats.distanceKm,
-
-                        averageSpeedKmh = stats.averageSpeedKmh,
-
-                        maxSpeedKmh = stats.maxSpeedKmh
-                    )
-                )
-
-                TripSession.finishTrip(
-                    TripSummary(
-                        tripId = tripId,
-                        stats = stats,
-                        warningCount = warningCount
-                    )
-                )
+                TripSync.syncNowOrLater(context)
 
                 onEndTrip()
+
+            } catch (e: CancellationException) {
+                throw e
 
             } catch (e: Exception) {
                 endTripError =
@@ -373,10 +346,11 @@ fun DrivingScreen(
             ) {
 
                 // ----- Góc trên trái: tốc độ -----
-                // Biển giới hạn tốc độ không ghim cố định trên màn hình,
-                // chỉ hiện thẻ như các biển khác khi vừa nhận ra
+                // Biển giới hạn tốc độ không ghim cố định trên màn hình mà hiện thẻ
+                // như các biển khác, chỉ giữ lâu hơn (xem TrafficSceneTracker)
                 SpeedPanel(
-                    speedKmh = gpsData.speedKmh.toInt(),
+                    // Chưa có vị trí thì hiện "--" thay vì 0 km/h
+                    speedKmh = gpsData.latitude?.let { gpsData.speedKmh.toInt() },
                     scale = scale,
                     modifier = Modifier.align(Alignment.TopStart)
                 )

@@ -3,6 +3,7 @@ package com.example.drivingassistant.detection
 import android.graphics.RectF
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrafficSceneTrackerTest {
@@ -18,75 +19,35 @@ class TrafficSceneTrackerTest {
     private var now = 0L
 
     // Mỗi khung hình cách nhau 100 ms
-    private fun TrafficSceneTracker.feed(
-        vararg labels: String,
-        odometerMeters: Double = 0.0
-    ): TrafficSceneState {
+    private fun TrafficSceneTracker.feed(vararg labels: String): TrafficSceneState {
         now += 100
-        return update(frame(*labels), now, odometerMeters)
+        return update(frame(*labels), now)
     }
 
     @Test
-    fun setsSpeedLimitAfterConfirmedFrames() {
+    fun confirmsSignAfterConsecutiveFrames() {
         val tracker = TrafficSceneTracker()
 
-        assertNull(tracker.feed("P.127*60").speedLimitKmh)
-        assertEquals(60, tracker.feed("P.127*60").speedLimitKmh)
+        assertTrue(tracker.feed("P.127*60").currentSigns.isEmpty())
 
-        // Khuất biển thì vẫn giữ giới hạn
-        assertEquals(60, tracker.feed().speedLimitKmh)
+        val confirmed = tracker.feed("P.127*60")
+        assertEquals(listOf("P.127*60"), confirmed.currentSigns.map { it.label })
+        assertEquals(listOf("P.127*60"), confirmed.newSigns.map { it.label })
+
+        // Khuất biển thì vẫn giữ thẻ một lúc, nhưng không báo là biển mới nữa
+        val hidden = tracker.feed()
+        assertEquals(listOf("P.127*60"), hidden.currentSigns.map { it.label })
+        assertTrue(hidden.newSigns.isEmpty())
     }
 
     @Test
-    fun endOfSpeedLimitSignClearsLimit() {
-        for (endSign in listOf("DP.127", "DP.135")) {
-            val tracker = TrafficSceneTracker()
+    fun confirmsLightColorAndClearsAfterHold() {
+        val tracker = TrafficSceneTracker(lightHoldMs = 1500L)
 
-            tracker.feed("P.127*60")
-            tracker.feed("P.127*60")
-            tracker.feed()
+        assertNull(tracker.feed("light_red").lightColor)
+        assertEquals(TrafficLightColor.RED, tracker.feed("light_red").lightColor)
 
-            tracker.feed(endSign)
-            assertNull(endSign, tracker.feed(endSign).speedLimitKmh)
-        }
-    }
-
-    @Test
-    fun newLimitSeenWithEndSignWins() {
-        val tracker = TrafficSceneTracker()
-
-        tracker.feed("P.127*50")
-        tracker.feed("P.127*50")
-
-        tracker.feed("DP.127", "P.127*80")
-        assertEquals(80, tracker.feed("DP.127", "P.127*80").speedLimitKmh)
-    }
-
-    @Test
-    fun speedLimitExpiresAfterMaxDistance() {
-        val tracker = TrafficSceneTracker(speedLimitMaxDistanceMeters = 2000.0)
-
-        tracker.feed("P.127*60", odometerMeters = 500.0)
-        tracker.feed("P.127*60", odometerMeters = 500.0)
-
-        assertEquals(60, tracker.feed(odometerMeters = 2500.0).speedLimitKmh)
-        assertNull(tracker.feed(odometerMeters = 2501.0).speedLimitKmh)
-    }
-
-    @Test
-    fun newLimitResetsDistanceCounter() {
-        val tracker = TrafficSceneTracker(speedLimitMaxDistanceMeters = 2000.0)
-
-        tracker.feed("P.127*60", odometerMeters = 0.0)
-        tracker.feed("P.127*60", odometerMeters = 0.0)
-
-        // Biển 60 khuất hẳn (hết thời gian giữ) rồi mới gặp biển 40
-        now += 10_000
-        tracker.feed(odometerMeters = 1500.0)
-
-        tracker.feed("P.127*40", odometerMeters = 1500.0)
-        tracker.feed("P.127*40", odometerMeters = 1500.0)
-
-        assertEquals(40, tracker.feed(odometerMeters = 3000.0).speedLimitKmh)
+        now += 2000
+        assertNull(tracker.feed().lightColor)
     }
 }

@@ -95,7 +95,7 @@ fun SettingsScreen(
                     Column {
                         SwitchRow(
                             title = "Đọc cảnh báo bằng giọng nói",
-                            description = "Đọc tên biển báo, cảnh báo đèn đỏ và quá tốc độ.",
+                            description = "Đọc tên biển báo khi nhận ra.",
                             checked = AppSettings.voiceAlerts,
                             onCheckedChange = AppSettings::updateVoiceAlerts
                         )
@@ -121,8 +121,8 @@ fun SettingsScreen(
 
                     Text(
                         text = "Driving Assistant hỗ trợ người lái nhận diện biển báo giao thông Việt Nam " +
-                                "và đèn tín hiệu qua camera điện thoại, cảnh báo đèn đỏ, " +
-                                "cảnh báo vượt tốc độ cho phép và lưu lại lịch sử hành trình.",
+                                "và đèn tín hiệu qua camera điện thoại, đọc tên biển báo " +
+                                "và lưu lại lịch sử hành trình.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

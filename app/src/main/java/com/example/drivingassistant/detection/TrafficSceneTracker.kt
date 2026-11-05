@@ -11,10 +11,6 @@ data class TrafficSceneState(
     // Màu đèn đang thấy (đã xác nhận qua vài khung hình liên tiếp)
     val lightColor: TrafficLightColor? = null,
 
-    // Giới hạn tốc độ của đoạn đường. Hết hiệu lực khi gặp biển giới hạn khác,
-    // biển DP.127 / DP.135, hoặc khi xe đã đi quá xa kể từ lúc thấy biển
-    val speedLimitKmh: Int? = null,
-
     // Các biển vừa được xác nhận lần đầu ở khung hình này (để đọc thông báo),
     // xếp theo mức ưu tiên
     val newSigns: List<Detection> = emptyList()
@@ -32,10 +28,7 @@ data class TrafficSceneState(
 class TrafficSceneTracker(
     private val confirmFrames: Int = 2,
     private val signHoldMs: Long = 3000L,
-    private val lightHoldMs: Long = 1500L,
-    // Model có thể bỏ sót biển hết hạn chế, nên giới hạn tốc độ tự hết
-    // sau quãng đường này (mét, đo bằng GPS). Giá trị khởi đầu, chưa hiệu chỉnh
-    private val speedLimitMaxDistanceMeters: Double = 2000.0
+    private val lightHoldMs: Long = 1500L
 ) {
 
     private class SignTrack(
@@ -54,16 +47,9 @@ class TrafficSceneTracker(
     private var lightCandidateCount = 0
     private var lightLastSeenAt = 0L
 
-    // Quãng đường (odometer) lúc đặt giới hạn tốc độ hiện tại
-    private var speedLimitSetAtMeters = 0.0
-
-    /**
-     * odometerMeters: tổng quãng đường xe đã đi trong hành trình (GPS), chỉ tăng.
-     */
     fun update(
         result: DetectionResult,
-        nowMs: Long,
-        odometerMeters: Double = 0.0
+        nowMs: Long
     ): TrafficSceneState {
 
         // Cùng một loại biển xuất hiện nhiều lần thì lấy khung tin cậy nhất
@@ -80,7 +66,6 @@ class TrafficSceneTracker(
                 .maxByOrNull { it.box.width() * it.box.height() }
 
         val newSigns = mutableListOf<Detection>()
-        var speedLimit = state.speedLimitKmh
 
         signs.forEach { (label, sign) ->
 
@@ -120,29 +105,6 @@ class TrafficSceneTracker(
             }
         }
 
-        // Đi quá xa kể từ biển giới hạn mà không thấy biển nào khác -> bỏ giới hạn
-        if (
-            speedLimit != null &&
-            odometerMeters - speedLimitSetAtMeters > speedLimitMaxDistanceMeters
-        ) {
-            speedLimit = null
-        }
-
-        // Biển hết hạn chế tốc độ / hết lệnh cấm -> bỏ giới hạn.
-        // Xét trước biển giới hạn mới, để biển giới hạn thấy cùng lúc vẫn được áp dụng
-        if (newSigns.any { TrafficSignCatalog.endsSpeedLimit(it.label) }) {
-            speedLimit = null
-        }
-
-        // Nhiều biển giới hạn cùng lúc thì lấy biển tin cậy nhất
-        newSigns
-            .filter { TrafficSignCatalog.speedLimitKmh(it.label) != null }
-            .maxByOrNull { it.confidence }
-            ?.let {
-                speedLimit = TrafficSignCatalog.speedLimitKmh(it.label)
-                speedLimitSetAtMeters = odometerMeters
-            }
-
         val currentSigns =
             signTracks.values
                 .filter { it.confirmed }
@@ -178,7 +140,6 @@ class TrafficSceneTracker(
         state = TrafficSceneState(
             currentSigns = currentSigns,
             lightColor = lightColor,
-            speedLimitKmh = speedLimit,
             newSigns = newSigns.sortedWith(signOrder)
         )
 

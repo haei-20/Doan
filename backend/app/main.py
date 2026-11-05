@@ -551,7 +551,7 @@ def get_warning_stats(
 ):
     """
     Thống kê cảnh báo theo loại trên các hành trình của người dùng
-    (RED_LIGHT, OVER_SPEED, ...), kèm số mức chú ý / nguy hiểm.
+    (COLLISION, DISTANCE, ...), kèm số mức chú ý / nguy hiểm.
     """
     total_trips = db.scalar(
         select(func.count(Trip.id))

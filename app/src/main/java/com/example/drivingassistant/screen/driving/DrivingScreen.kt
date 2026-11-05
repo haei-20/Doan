@@ -68,7 +68,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.detection.DetectionResult
 import com.example.drivingassistant.detection.SignLightAnalyzer
-import com.example.drivingassistant.detection.TrafficLightColor
 import com.example.drivingassistant.detection.TrafficSceneState
 import com.example.drivingassistant.detection.TrafficSignCatalog
 import com.example.drivingassistant.model.GpsData
@@ -78,7 +77,6 @@ import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.TripEndRequest
 import com.example.drivingassistant.network.TripSession
 import com.example.drivingassistant.network.TripSummary
-import com.example.drivingassistant.network.WarningSender
 import com.example.drivingassistant.service.LocationTracker
 import com.example.drivingassistant.service.TripStatsTracker
 import com.example.drivingassistant.service.WarningNotifier
@@ -133,7 +131,7 @@ fun DrivingScreen(
         TripStatsTracker(startTimeMs = SystemClock.elapsedRealtime())
     }
 
-    // Số cảnh báo đã phát (đèn đỏ, quá tốc độ, va chạm) trong hành trình này
+    // Số cảnh báo đã phát trong hành trình này
     var warningCount by remember {
         mutableIntStateOf(0)
     }
@@ -209,51 +207,13 @@ fun DrivingScreen(
         SignLightAnalyzer(
             context = context.applicationContext,
 
-            odometerMeters = { tripStatsTracker.distanceMeters },
-
             onResult = { result, state ->
                 detectionResult = result
                 sceneState = state
 
-                val onAlertShown = { message: String, severity: WarningSeverity ->
-                    warningCount++
-
-                    activeAlert = ActiveAlert(
-                        id = (activeAlert?.id ?: 0L) + 1,
-                        message = message,
-                        severity = severity
-                    )
-                }
-
-                val onSendWarning = {
-                        warningType: String,
-                        severity: WarningSeverity,
-                        message: String,
-                        confidence: Float?,
-                        details: Map<String, Any> ->
-
-                    coroutineScope.launch {
-                        WarningSender.sendWarning(
-                            context = context.applicationContext,
-                            warningType = warningType,
-                            severity = severity.name,
-                            message = message,
-                            speedKmh = gpsData.speedKmh.toDouble(),
-                            latitude = gpsData.latitude,
-                            longitude = gpsData.longitude,
-                            confidence = confidence?.toDouble(),
-                            details = details
-                        )
-                    }
-                    Unit
-                }
-
-                handleTrafficWarnings(
+                announceNewSigns(
                     state = state,
-                    gpsData = gpsData,
-                    warningNotifier = warningNotifier,
-                    onAlertShown = onAlertShown,
-                    onSendWarning = onSendWarning
+                    warningNotifier = warningNotifier
                 )
             },
 
@@ -339,12 +299,6 @@ fun DrivingScreen(
         }
     }
 
-    val speedLimit = sceneState.speedLimitKmh
-
-    val isOverSpeed =
-        speedLimit != null &&
-                gpsData.speedKmh > speedLimit + OVER_SPEED_TOLERANCE_KMH
-
     // HUD có kích thước cố định, không phóng theo cỡ chữ hệ thống,
     // để chữ không tràn / đè lên nhau khi người dùng đặt cỡ chữ lớn
     val density = LocalDensity.current
@@ -423,7 +377,6 @@ fun DrivingScreen(
                 // chỉ hiện thẻ như các biển khác khi vừa nhận ra
                 SpeedPanel(
                     speedKmh = gpsData.speedKmh.toInt(),
-                    isOverSpeed = isOverSpeed,
                     scale = scale,
                     modifier = Modifier.align(Alignment.TopStart)
                 )
@@ -628,34 +581,15 @@ private const val MAX_VISIBLE_SIGNS = 3
 // Thời gian banner cảnh báo hiện trên màn hình
 private const val ALERT_VISIBLE_MS = 4000L
 
-// Đang thấy đèn đỏ mà xe vẫn chạy nhanh hơn mức này -> cảnh báo nguy hiểm
-private const val RED_LIGHT_SPEED_KMH = 15f
-
-// Cho phép vượt giới hạn một chút vì GPS có sai số
-private const val OVER_SPEED_TOLERANCE_KMH = 5
-
 /**
- * Đọc thông báo biển báo mới, cảnh báo đèn đỏ và quá tốc độ.
- * WarningNotifier tự chống lặp theo warningKey + cooldown,
- * chỉ hiện banner / gửi backend khi cảnh báo thực sự được phát.
+ * Đọc tên các biển báo vừa xuất hiện, nhiều biển thì đọc lần lượt.
+ * Biển chưa có tên trong danh mục thì chỉ hiện thẻ, không đọc.
+ * WarningNotifier tự chống lặp theo warningKey + cooldown.
  */
-private fun handleTrafficWarnings(
+private fun announceNewSigns(
     state: TrafficSceneState,
-    gpsData: GpsData,
-    warningNotifier: WarningNotifier,
-    onAlertShown: (message: String, severity: WarningSeverity) -> Unit,
-    onSendWarning: (
-        warningType: String,
-        severity: WarningSeverity,
-        message: String,
-        confidence: Float?,
-        details: Map<String, Any>
-    ) -> Unit
+    warningNotifier: WarningNotifier
 ) {
-    val speedKmh = gpsData.speedKmh
-
-    // 1. Biển báo mới xuất hiện -> đọc tên biển, nhiều biển thì đọc lần lượt.
-    // Biển chưa có tên trong danh mục thì chỉ hiện thẻ, không đọc
     state.newSigns.filter { TrafficSignCatalog.hasName(it.label) }.forEach { sign ->
         warningNotifier.notifyWarning(
             warningKey = "sign_${sign.label}",
@@ -663,71 +597,6 @@ private fun handleTrafficWarnings(
             severity = WarningSeverity.ATTENTION,
             cooldownMs = 15_000L
         )
-    }
-
-    // 2. Đèn đỏ phía trước mà xe chưa giảm tốc
-    if (
-        state.lightColor == TrafficLightColor.RED &&
-        speedKmh >= RED_LIGHT_SPEED_KMH
-    ) {
-        val message = "Đèn đỏ phía trước, hãy giảm tốc độ"
-
-        val played =
-            warningNotifier.notifyWarning(
-                warningKey = "red_light",
-                message = message,
-                severity = WarningSeverity.DANGER,
-                cooldownMs = 8_000L
-            )
-
-        if (played) {
-            onAlertShown(message, WarningSeverity.DANGER)
-
-            onSendWarning(
-                "RED_LIGHT",
-                WarningSeverity.DANGER,
-                message,
-                null,
-                mapOf("light_color" to "red")
-            )
-        }
-    }
-
-    // 3. Chạy quá tốc độ theo biển giới hạn gần nhất
-    val speedLimit = state.speedLimitKmh
-
-    if (
-        speedLimit != null &&
-        speedKmh > speedLimit + OVER_SPEED_TOLERANCE_KMH
-    ) {
-        val message = "Bạn đang chạy quá tốc độ cho phép $speedLimit km/h"
-
-        // Khóa theo mức giới hạn: đổi sang biển giới hạn khác thì cảnh báo ngay,
-        // không phải chờ hết thời gian chờ của mức cũ
-        val played =
-            warningNotifier.notifyWarning(
-                warningKey = "over_speed_$speedLimit",
-                message = message,
-                severity = WarningSeverity.ATTENTION,
-                cooldownMs = 15_000L
-            )
-
-        if (played) {
-            onAlertShown(message, WarningSeverity.ATTENTION)
-
-            onSendWarning(
-                "OVER_SPEED",
-                WarningSeverity.ATTENTION,
-                message,
-                state.currentSigns
-                    .firstOrNull { TrafficSignCatalog.speedLimitKmh(it.label) == speedLimit }
-                    ?.confidence,
-                mapOf(
-                    "speed_limit_kmh" to speedLimit,
-                    "speed_kmh" to speedKmh
-                )
-            )
-        }
     }
 }
 

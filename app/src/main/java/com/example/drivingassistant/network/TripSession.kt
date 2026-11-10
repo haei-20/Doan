@@ -8,7 +8,9 @@ import com.example.drivingassistant.service.TripStats
 data class TripSummary(
     val tripId: Long,
     val stats: TripStats,
-    val warningCount: Int
+    val warningCount: Int,
+    // null: model xe không chạy trong hành trình này
+    val vehicleCounts: VehicleCountsDto? = null
 )
 
 object TripSession {

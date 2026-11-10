@@ -1,6 +1,6 @@
 # Chuẩn giao tiếp đầu ra AI (timeline #30)
 
-Tài liệu thống nhất dữ liệu mà các model AI trả cho app mỗi khung hình, và dữ liệu cảnh báo app gửi lên backend. Mục **Đã triển khai** mô tả đúng mã hiện có; mục **Dự kiến** là thiết kế cho nhánh va chạm, chưa có trong mã.
+Tài liệu thống nhất dữ liệu mà các model AI trả cho app mỗi khung hình, và dữ liệu cảnh báo app gửi lên backend. Mục 1 mô tả nhánh biển báo (đã triển khai và dùng trên thiết bị); mục 3 mô tả nhánh va chạm **đã cài trong mã** (`collision/`), nhưng **chưa chạy trên điện thoại, chưa đo sai số khoảng cách thật, migration 003 chưa chạy** (file model `vehicle_yolo11n.tflite` đã có trong repo). Mọi ngưỡng ở mục 2 và 3 là giá trị khởi đầu, chưa hiệu chỉnh. <!-- updated 261110 -->
 
 ## 1. Nhánh biển báo / đèn giao thông — Đã triển khai
 
@@ -69,27 +69,76 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 | --- | --- | --- | --- | --- |
 | `RED_LIGHT` | Đã có | `lightColor == RED` và tốc độ GPS `>= 15` km/h; cooldown 8 s | `DANGER` | `{"light_color": "red"}` |
 | `OVER_SPEED` | Đã có | Tốc độ GPS `> speedLimitKmh + 5`; cooldown 15 s, tính riêng cho từng mức giới hạn | `ATTENTION` | `{"speed_limit_kmh", "speed_kmh"}` |
-| `COLLISION` | Dự kiến | Theo TTC và vùng nguy cơ (mục 3) | theo mức | `{"track_id", "class", "depth_m", "ttc_s"}` |
-| `DISTANCE` | Dự kiến | Khoảng cách nhỏ hơn khoảng cách an toàn | theo mức | `{"track_id", "depth_m"}` |
+| `COLLISION` | Đã cài, chưa test trên thiết bị | Đối tượng trong vùng làn trước mặt (kể cả người), TTC nhỏ nhất `< 3 s` ATTENTION (cooldown 6 s), `< 1.5 s` DANGER (cooldown 4 s); không phụ thuộc tốc độ GPS | `ATTENTION` hoặc `DANGER` | `{"track_id", "class", "distance_m", "ttc_s", "closing_speed_mps", "focal_calibrated"}` |
+| `DISTANCE` | Đã cài, chưa test trên thiết bị | Tốc độ GPS `>= 10` km/h và xe phía trước gần hơn `v × 2 s`; cooldown 10 s; chỉ khi không có `COLLISION` cùng lúc | `ATTENTION` | `{"track_id", "class", "distance_m", "safe_distance_m", "speed_kmh", "focal_calibrated"}` |
 
-Các ngưỡng 15 km/h, 5 km/h, 2 km và cooldown là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
+Với `COLLISION`/`DISTANCE`, `confidence` là confidence của đối tượng liên quan; `class` là khóa lớp (`person`, `bicycle`, `car`, `motorcycle`, `bus`, `truck` theo `VehicleClass`); `focal_calibrated = false` nghĩa là khoảng cách tính bằng tiêu cự mặc định chưa hiệu chỉnh.
+
+Các ngưỡng 15 km/h, 5 km/h, 2 km, 10 km/h, 2 s, 1.5 s, 3 s và các cooldown là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
 
 Thống kê: `GET /trips/{trip_id}` trả thêm `warnings_by_type`; `GET /stats/warnings` trả số cảnh báo theo loại trên toàn bộ hành trình.
 
-## 3. Nhánh va chạm — Dự kiến (chưa có trong mã)
+### Số xe theo hành trình (`vehicle_counts`)
 
-Theo README và `.claude/workflow.md`. Mỗi detection/track nên có:
+- `PATCH /trips/{trip_id}/end` nhận `vehicle_counts: {motorcycle, car, truck, bus, bicycle}` (mỗi giá trị `>= 0`). Bỏ trống = `NULL` (không đếm, khác 0 xe); app không gửi khi thiếu model xe.
+- Bảng `trips` có 5 cột INTEGER NULL `motorcycle_count`, `car_count`, `truck_count`, `bus_count`, `bicycle_count` (migration `backend/sql/003_trip_vehicle_counts.sql`, `python -m app.migrate`, **chưa chạy**).
+- `GET /trips` và `GET /trips/{trip_id}` trả `vehicle_counts` (`null` nếu không đếm).
+- `GET /stats/vehicles` → `{"counted_trips": <số hành trình có đếm>, "totals": {motorcycle, car, truck, bus, bicycle}}`.
+- Không đếm người đi bộ. Mỗi track ID đếm một lần khi được xác nhận; xe mất dấu > 1 s rồi xuất hiện lại bị đếm thêm.
+
+## 3. Nhánh va chạm — Đã cài trong mã, chưa kiểm chứng trên thiết bị
+
+Mã: `collision/` (logic thuần Kotlin, chạy được trong unit test JVM), `detection/VehicleDetector.kt`, `detection/VehicleAnalyzer.kt`. Model `app/src/main/assets/vehicle_yolo11n.tflite` (YOLO11n COCO, Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32) đã có trong repo; thiếu model thì nhánh này tắt và nhánh biển báo vẫn chạy. Tất cả ngưỡng là giá trị khởi đầu, chưa hiệu chỉnh. Quy ước số liệu và công thức: `.claude/project-context.md`, `README.md`.
+
+### 3.1. Đầu vào mỗi khung hình — `VehicleFrame`
 
 | Trường | Kiểu | Ghi chú |
 | --- | --- | --- |
-| `frame_id`, `timestamp_ms` | số | Dùng timestamp thật của khung hình, không dùng FPS danh nghĩa |
-| `class_id` | `0 Car`, `1 Rider`, `2 Pedestrian` | Theo bảng ID mục tiêu |
-| `confidence` | 0..1 | |
-| `box` | xyxy chuẩn hoá theo khung hình | Cùng quy ước mục 1.2 |
-| `depth_m` | mét | `Z_camera` từ YOLO11-dist; kiểm tra đầu ra TFLite đã nhân `max_dist` hay chưa, tránh nhân hai lần |
-| `track_id` | số nguyên | Từ ByteTrack/DeepSORT |
-| `ttc_s` | số hoặc `null` | `null` khi không tiếp cận hoặc chưa đủ lịch sử; không dùng 0 hay Infinity |
-| `ttc_status` | `VALID` / `NOT_APPROACHING` / `INSUFFICIENT_HISTORY` / `LOST` | |
-| `risk_level` | `SAFE` / `ATTENTION` / `WARNING` / `DANGER` | Bốn mức thiết kế; app hiện chỉ có `ATTENTION`, `DANGER` |
+| `detections` | `List<VehicleDetection>` | Mỗi phần tử: `vehicleClass`, `confidence`, `box` |
+| `frameWidth`, `frameHeight` | `Int` | Kích thước khung hình đưa vào model (pixel) |
+| `sourceLongSidePx` | `Int` | Cạnh dài ảnh camera trước khi cắt theo vùng preview; dùng cho tiêu cự mặc định |
+| `timestampMs` | `Long` | Timestamp cảm biến camera, không dùng FPS danh nghĩa |
+| `inferenceTimeMs` | `Long` | |
 
-Khi có model, nên thêm một lớp riêng (ví dụ `detection/CollisionDetector.kt`) trả về cấu trúc trên, để HUD và logic cảnh báo không phụ thuộc chi tiết model.
+`box` là `NormBox(left, top, right, bottom)` chuẩn hóa 0..1 theo khung hình, cùng quy ước `Detection.box` ở mục 1.2. `vehicleClass` là `VehicleClass`: `PERSON` (COCO 0), `BICYCLE` (1), `CAR` (2), `MOTORCYCLE` (3), `BUS` (5), `TRUCK` (7).
+
+### 3.2. Trạng thái sau xử lý — `CollisionSceneState`
+
+| Trường | Kiểu | Ý nghĩa |
+| --- | --- | --- |
+| `objects` | `List<TrackedObject>` | Các track đã xác nhận đang thấy ở khung hình này |
+| `leadVehicle` | `TrackedObject?` | Phương tiện (không tính người) gần nhất trong vùng làn trước mặt có khoảng cách |
+| `collisionRisk` | `CollisionRisk?` | `null` khi không có nguy cơ TTC |
+| `distanceRisk` | `DistanceRisk?` | `null` khi không vi phạm quy tắc 2 giây |
+| `focal` | `FocalLength?` | `pixels` và `calibrated` (false = tiêu cự mặc định, chưa hiệu chỉnh) |
+| `frameTimestampMs` | `Long` | |
+| `vehicleCounts` | `Map<VehicleClass, Int>` | Số xe đã đếm trong hành trình, đủ 5 lớp (kể cả 0) |
+
+`TrackedObject`:
+
+| Trường | Kiểu | Ghi chú |
+| --- | --- | --- |
+| `trackId` | `Int` | Tăng dần, không dùng lại |
+| `vehicleClass` | `VehicleClass` | Lớp có tổng confidence cao nhất qua các lần thấy |
+| `confidence` | `Float` | 0..1 |
+| `box` | `NormBox` | |
+| `inFrontZone` | `Boolean` | Trong vùng làn trước mặt cố định (`FrontZone`) |
+| `motion` | `MotionState` | Xem dưới |
+
+`MotionState`:
+
+| Trường | Kiểu | Ghi chú |
+| --- | --- | --- |
+| `distanceMeters` | `Double?` | Khoảng cách đã làm mượt (EMA); `null` khi chưa đo được |
+| `closingSpeedMps` | `Double?` | Tốc độ tiếp cận (m/s), dương khi đang lại gần |
+| `ttcSeconds` | `Double?` | Chỉ có khi `ttcStatus == VALID`; không dùng 0 hay Infinity |
+| `ttcStatus` | `TtcStatus` | `VALID` / `NOT_APPROACHING` / `INSUFFICIENT_HISTORY` / `NO_DISTANCE` |
+
+`CollisionRisk(target, ttcSeconds, severity)` và `DistanceRisk(target, distanceMeters, safeDistanceMeters)` mang theo `TrackedObject` gây ra cảnh báo. Mỗi khung hình tối đa một cảnh báo nhánh va chạm, `COLLISION` ưu tiên trước `DISTANCE`.
+
+### 3.3. Không có trong hợp đồng
+
+- Không có `risk_level` bốn mức: chỉ `ATTENTION`/`DANGER` qua `WarningSeverity`; kế hoạch bốn mức không được chọn.
+- Không có `LOST` trong `TtcStatus` (track mất thì bị xoá sau 1000 ms).
+- Không có depth từ model: khoảng cách tính từ chiều cao hộp (`d = f × H / h`), không phải đầu ra của detector.
+- Lưu ý: khoảng cách chỉ đo được khi hộp không chạm mép trên/dưới, cao `>= 8` px và `d <= 150` m.

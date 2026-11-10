@@ -1,5 +1,6 @@
 package com.example.drivingassistant.screen.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -28,10 +32,12 @@ import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.data.local.ThemeMode
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
+    onOpenCalibration: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -110,6 +116,24 @@ fun SettingsScreen(
                             description = "Vẽ khung quanh biển báo và đèn tín hiệu trên camera.",
                             checked = AppSettings.showDetections,
                             onCheckedChange = AppSettings::updateShowDetections
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+
+                        val focal = AppSettings.calibratedFocalPx
+
+                        NavigationRow(
+                            title = "Hiệu chỉnh khoảng cách",
+                            description =
+                                if (focal != null) {
+                                    "Đã hiệu chỉnh (f = ${focal.roundToInt()} px)"
+                                } else {
+                                    "Chưa hiệu chỉnh, đang dùng ước lượng mặc định"
+                                },
+                            onClick = onOpenCalibration
                         )
                     }
                 }
@@ -204,6 +228,46 @@ private fun SwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = null
+        )
+    }
+}
+
+
+@Composable
+private fun NavigationRow(
+    title: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge
+            )
+
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

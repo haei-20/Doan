@@ -180,6 +180,7 @@ private fun TripDetailContent(
                 ) {
                     TripOverview(trip = trip)
                     WarningSummary(trip = trip)
+                    VehicleCountsCard(counts = trip.vehicleCounts)
                 }
 
                 LazyColumn(
@@ -204,6 +205,7 @@ private fun TripDetailContent(
             ) {
                 item { TripOverview(trip = trip) }
                 item { WarningSummary(trip = trip) }
+                item { VehicleCountsCard(counts = trip.vehicleCounts) }
                 warningItems(warnings)
             }
         }
@@ -310,53 +312,6 @@ private fun WarningSummary(
                     fraction = count.toFloat() / maxCount
                 )
             }
-        }
-    }
-}
-
-
-/**
- * 1 dòng thống kê: tên loại cảnh báo + thanh tỉ lệ + số lượng.
- */
-@Composable
-private fun WarningTypeRow(
-    name: String,
-    count: Int,
-    fraction: Float
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
-            )
-
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(RoundedCornerShape(50))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.primary)
-            )
         }
     }
 }

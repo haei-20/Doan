@@ -1,63 +1,63 @@
 # Quy trình triển khai và tiêu chí kiểm chứng
 
-Tài liệu này hướng dẫn các công việc tương lai khi được giao; không tự động cho phép sửa app hoặc triển khai toàn bộ pipeline trong một yêu cầu viết tài liệu.
+Tài liệu này hướng dẫn các công việc tương lai khi được giao; không tự động cho phép sửa app hoặc triển khai toàn bộ pipeline trong một yêu cầu viết tài liệu. Phương án YOLO11-dist/PHENIKAA cũ (chuyển đổi dữ liệu, fine-tune, baseline KITTI) đã bị bỏ; tài liệu của nó nằm ở `kaggle/` chỉ để tham khảo lịch sử.
 
-## A. Chuẩn bị dữ liệu
+Trạng thái (2026-11-10): mã `collision/` đã có và qua unit test JVM; file model đã có trong repo; **chưa chạy trên điện thoại, chưa đo sai số khoảng cách thật**. Mọi ngưỡng là giá trị khởi đầu, chưa hiệu chỉnh.
 
-Nguồn: https://github.com/phenikaa-dataset/phenikaa-devkit/tree/main/ và các script trong `tutorials/`, đặc biệt `07_project_on_single_image.py`.
+## A. Xuất và đặt model
 
-1. Kiểm tra dữ liệu thực tế: sequence ID, timestamp, camera `CAM_P_F`, annotation 3D, intrinsic, extrinsic, distortion và trạng thái rectified của ảnh.
-2. Lưu split theo sequence trước khi chuyển đổi. Cố định manifest và seed; kiểm tra giao sequence giữa train/val/test rỗng, tránh mẫu dẫn xuất bị rò rỉ.
-3. Lập bảng ánh xạ từ taxonomy PHENIKAA thật sang `Car=0`, `Rider=1`, `Pedestrian=2`; lưu danh sách lớp bị loại và lý do.
-4. Xác định vị trí tham chiếu hộp, thứ tự kích thước và rotation. Dựng đủ tám đỉnh và chuyển cả đỉnh lẫn điểm tham chiếu sang camera. Với vector cột, dùng `T_camera_from_source`; nếu đi qua ego/world, ghép chuỗi và pose theo đúng timestamp.
-5. Kiểm tra phép biến đổi bằng overlay nhiều frame/sequence. Không chọn trục forward chỉ theo tên biến và không dùng intrinsic của camera khác.
-6. Chiếu bằng mô hình camera đúng; cắt cạnh hộp với mặt phẳng gần có Z dương, rồi lấy bao hình chiếu và clip theo ảnh. Không chỉ bỏ đỉnh Z âm rồi coi hộp còn lại là bbox chính xác.
-7. Giữ mẫu có điểm tham chiếu `0 < Z_camera <= 100 m`, bbox hữu hạn, diện tích dương và đủ điều kiện visibility đã công bố. Hộp chiếu là nhãn dẫn xuất từ 3D, không mặc nhiên là hộp 2D amodal/visible do người gán nhãn.
-8. Xuất ảnh và label tương ứng: mỗi dòng đủ 8 số, class hợp lệ, bbox chuẩn hóa hợp lệ, XYZ theo mét. Không dùng khoảng cách dự đoán để tạo nhãn test.
+1. Trên Kaggle (hoặc máy có Python): `pip install ultralytics`, rồi `YOLO("yolo11n.pt").export(format="tflite", imgsz=640)`.
+2. Ultralytics từ 8.4.83 xuất qua LiteRT và lưu thẳng `yolo11n.tflite` (đã thử với 8.4.208 trên Kaggle: input `(1, 3, 640, 640)`, output `(1, 84, 8400)`, 10.3 MB); bản cũ hơn lưu `yolo11n_saved_model/yolo11n_float32.tflite`. Đổi tên file đó thành `vehicle_yolo11n.tflite`, chép vào `app/src/main/assets/`. Phải là float32; detector tự nhận input NCHW `[1,3,S,S]` hoặc NHWC `[1,S,S,3]`, output `[1,84,N]` hoặc `[1,N,84]`.
+3. File model `.tflite` của app được commit vào Git giống model biển báo (người dùng chọn 2026-11-10). Bản hiện tại: Ultralytics 8.4.208, sha256 `5d5e7f57104133773e59d5e5197600d3847426f3260d349fd6c63e83bca066e8`. Xuất lại thì cập nhật hai thông tin này.
+4. Build lại app. Kiểm tra: không còn thông báo "Chưa có model phát hiện xe (vehicle_yolo11n.tflite), cảnh báo va chạm đang tắt", và hộp xe xuất hiện trên overlay. Thiếu model thì nhánh biển báo vẫn chạy và app không gửi số đếm.
+5. Chạy migration backend: `python -m app.migrate` trong `backend/` (áp dụng `003_trip_vehicle_counts.sql`). Trạng thái hiện tại: **chưa chạy**.
 
-Đầu ra cần có: manifest split, bảng lớp, thống kê mẫu giữ/loại, cấu hình chuyển đổi và ảnh overlay đại diện. Quy tắc lọc phải nhất quán giữa các tập; lựa chọn tham số dùng train/validation, không dùng kết quả test để chỉnh.
+## B. Hiệu chỉnh tiêu cự
 
-## B. Fine-tune và khả năng tái lập
+Mục đích: tìm `f` (pixel) cho `d = f × H / h`. Chưa hiệu chỉnh thì `f = 0.75 × cạnh dài ảnh camera`, sai số theo từng máy; HUD ghi "chưa hiệu chỉnh" và cảnh báo gửi backend mang `focal_calibrated = false`.
 
-1. Xác minh import `ultralytics` trỏ vào fork hỗ trợ `dist`; không ghi đè môi trường app hoặc tự nâng lên Ultralytics tiêu chuẩn.
-2. Lưu hash checkpoint gốc, commit và thay đổi local của fork, phiên bản môi trường và cấu hình thí nghiệm.
-3. Khởi tạo từ `yolo11n-dist_ep200 (1).pt`, đặt dataset ba lớp. Kiểm tra `model.names`, số lớp và log tensor được nạp; nhánh classification có thể cần khởi tạo lại do đổi số lớp, nhưng vẫn giữ thiết kế head/loss gốc.
-4. Cố định `use_euclidean=False`, `max_dist=100.0`; ghi lại mọi tham số khác. Không tự chọn tỷ lệ split, epoch hoặc learning rate rồi mô tả thành quyết định đã chốt của nhóm.
-5. Kiểm tra resize/letterbox, augmentation và cơ chế `close_dist_sensitive`. Thu nhỏ/phóng to hoặc ghép ảnh có thể làm sai quan hệ hình học–độ sâu; không bật thêm mà thiếu lý do thí nghiệm.
-6. Khi triển khai được giao, kiểm tra loader và forward/loss trên batch nhỏ, sau đó smoke train ngắn. Chỉ chạy đầy đủ khi dữ liệu và đơn vị đã đúng.
-7. Chọn best checkpoint theo validation với tiêu chí ghi rõ. Khóa checkpoint và cấu hình trước khi đánh giá test.
+1. Gắn điện thoại đúng vị trí sẽ dùng khi lái (giữa kính, nhìn thẳng). Không đổi zoom/camera sau khi hiệu chỉnh; đổi máy hoặc camera thì hiệu chỉnh lại.
+2. Đặt một xe đứng yên phía trước ở khoảng cách đã biết `d` trong 2–50 m, đo bằng thước dây hoặc thước laser từ điểm mà bạn định coi là camera tới xe. Ghi lại cách đo. Nên dùng khoảng cách trung bình (10–20 m) để sai số đo chiếm tỷ lệ nhỏ.
+3. Mở **Cài đặt → Hiệu chỉnh khoảng cách**, nhập `d` rồi bấm **Hiệu chỉnh**. App tự chọn xe: xe phía trước trong vùng làn, không có thì phương tiện (không tính người) có hộp cao nhất (`collision/CalibrationMeasurement.kt`). App lấy trung bình `h` của track đó trong tối đa 10 khung gần nhất (cần ít nhất 3 khung), từ chối nếu khung nào trong số đó có hộp chạm mép trên/dưới, rồi tính `f = d × h / H` và lưu `AppSettings.calibratedFocalPx`. Đảm bảo chỉ có đúng xe cần đo trong vùng làn.
+4. Hiệu chỉnh bằng loại xe có `H` đáng tin nhất (ô tô, `H = 1.5 m`). `H` thật của từng xe khác nhau; sai số `H` truyền thẳng vào `f` và vào mọi khoảng cách sau đó (ví dụ `H` lệch 10% → khoảng cách lệch ~10%).
+5. Kiểm tra lại bằng mục C trước khi dùng `f` cho kết luận nào.
 
-Không chạy nguyên `test.py` mà chưa đọc: file có đường dẫn trên máy tác giả và tiện ích telemetry. Không gửi dữ liệu/log ra dịch vụ ngoài chỉ vì có callback trong ví dụ.
+## C. Đánh giá độ chính xác khoảng cách
 
-## C. Baseline và đánh giá công bằng
+Chỉ báo số sau khi có phép đo thật. Không điền số của YOLO11-dist/KITTI vào bảng kết quả.
 
-- Baseline là checkpoint KITTI nguyên bản, không thay head rồi đánh giá với trọng số ngẫu nhiên; fine-tuned là checkpoint sau huấn luyện PHENIKAA.
-- Dùng cùng test sequence, kích thước ảnh, confidence/NMS, đơn vị mét, phạm vi Z và quy tắc ghép. Ngưỡng được quyết định trước test, ghi rõ nếu có thiết lập riêng.
-- Không đưa thẳng checkpoint 7 lớp vào evaluator 3 lớp rồi tính metric theo ID số. Đọc `model.names`; cấu hình KITTI local hiện có `Pedestrian=0`, `Car=1`, `Van=2`, `Truck=3`, `Person_sitting=4`, `Cyclist=5`, `Tram=6`.
-- Bảng quy đổi baseline dự kiến: KITTI Car → mục tiêu 0; KITTI Cyclist → mục tiêu 1 với giới hạn taxonomy; KITTI Pedestrian → mục tiêu 2. Ghi chính sách cho lớp ngoài phạm vi và báo cáo Rider riêng vì Cyclist không tương đương đầy đủ Rider. Không âm thầm gộp Van/Truck vào Car.
-- Metric detection: Precision, Recall, mAP50, mAP50-95, tổng và theo lớp.
-- Metric depth trên cặp ghép một-một đúng lớp: `MAE = mean(abs(Z_pred - Z_gt))`, `RMSE = sqrt(mean((Z_pred - Z_gt)^2))`, `MRE(%) = 100 * mean(abs(Z_pred - Z_gt) / Z_gt)` với `Z_gt > 0`.
-- Công bố IoU dùng ghép, ví dụ 0.5, số GT, số cặp hợp lệ và tỷ lệ ghép; không tính prediction không ghép như đã có depth GT.
-- Kiểm tra cách validator fork chọn lại GT theo argmax IoU cho metric distance có giữ đúng cặp ghép một-một không; nếu cần evaluator riêng, áp dụng như nhau cho hai mô hình và ghi rõ, không sửa head/loss.
-- Báo cáo theo lớp và dải Z, kết hợp Recall để thấy các vật thể bị bỏ sót. Dùng mẫu đủ điều kiện và báo cáo `N/A` nếu không có cặp; không thay bằng lỗi bằng 0.
-- Số tác giả công bố trên KITTI: MAE 0.981 m, MRE 4.48%. Không điền vào bảng kết quả PHENIKAA của nhóm.
+1. Chọn tập khoảng cách đã biết (ví dụ 5, 10, 15, 20, 30, 40 m) bằng thước đo; ghi cách đo và sai số đo ước tính. Dùng xe đứng yên, nhiều loại (ô tô, xe máy, xe tải/buýt nếu có), nhiều xe cùng loại.
+2. Với mỗi cặp (xe, khoảng cách), ghi `d_thật` và `d_đo` (giá trị làm mượt hiển thị ổn định, hoặc trung bình N khung; nêu rõ chọn cách nào và áp dụng nhất quán). Tách tập dùng hiệu chỉnh `f` khỏi tập đánh giá.
+3. Chỉ tính các cặp ghép được một-một, đúng lớp, đo được (hộp không chạm mép, `h ≥ 8` px, `d ≤ 150` m). Báo số cặp hợp lệ và số mẫu bị bỏ (không đo được / không phát hiện); không dùng sai số thấp để che Recall thấp.
+4. Chỉ số: `MAE = mean(|d_đo - d_thật|)`, `RMSE = sqrt(mean((d_đo - d_thật)²))`, `MRE(%) = 100 × mean(|d_đo - d_thật| / d_thật)`.
+5. Báo cáo theo lớp và theo dải khoảng cách `(0, 10]`, `(10, 20]`, `(20, 30]`, `(30, 50]` m. Ô không có cặp nào ghi `N/A`, không thay bằng 0.
+6. Ghi môi trường: máy, camera, `f` đã dùng (đã hiệu chỉnh hay mặc định), độ phân giải khung hình, ánh sáng.
 
-## D. Tracking và hợp đồng đầu ra dự kiến
+## D. Tracking và hợp đồng đầu ra
 
-Khi được giao tích hợp, định nghĩa bản ghi detection/track có frame ID, timestamp, class ID, confidence, bbox theo hệ tọa độ ảnh công bố, depth mét, track ID và trạng thái hợp lệ. Không giả định mô hình có đầu ra X/Y khi chỉ dự đoán Z.
+Đã cài (`collision/VehicleTracker.kt`, `VehicleFrame.kt`, `CollisionSceneState.kt`); hợp đồng dữ liệu ở `docs/ai-output-interface.md` mục 3.
 
-Giữ đúng liên kết bbox–depth qua NMS và tracker. Dùng timestamp thực; không chia chênh lệch Z cho FPS danh nghĩa nếu frame bị rớt hoặc video có tốc độ thay đổi. Làm mượt và ước lượng độ dốc trên cửa sổ thời gian đủ ổn định; không dùng frame tương lai trong pipeline thời gian thực.
-
-Reset hoặc đánh dấu không hợp lệ khi nhảy ID, mất detection lâu, bbox nhảy hoặc depth bất thường. Không kéo dài một giá trị cũ vô hạn để tiếp tục tính TTC. MOTA/IDF1 cần GT ID; khi chưa có GT, không bịa metric từ ID tracker tự sinh.
+- Ghép tham lam theo IoU giảm dần, IoU ≥ 0.25, chỉ trong cùng nhóm lớp. Track ID tăng dần, không dùng lại; xác nhận sau 3 lần thấy; xoá khi mất > 1000 ms theo timestamp khung hình. Lớp của track là lớp có tổng confidence cao nhất.
+- Không có đầu ra X/Y: khoảng cách là một scalar `d` từ chiều cao hộp. Giữ đúng liên kết hộp–khoảng cách qua NMS và tracker.
+- Dùng timestamp thực của khung hình; không chia chênh lệch khoảng cách cho FPS danh nghĩa. Không dùng khung hình tương lai.
+- Mẫu khoảng cách lệch > 50% so với giá trị mượt bị bỏ; lệch 3 lần liên tiếp thì bắt đầu lại chuỗi. Mất mẫu > 0.7 s thì xoá lịch sử, không kéo dài giá trị cũ để tính TTC.
+- Giới hạn đã biết: xe mất dấu > 1 s rồi xuất hiện lại nhận ID mới, bị đếm thêm; model có thể nhảy nhãn ô tô/xe tải/xe buýt của cùng một xe.
+- Chưa có GT ID nên không báo MOTA/IDF1; không bịa metric tracking từ ID tự sinh.
 
 ## E. TTC, nguy cơ và cảnh báo
 
-- `v_closing = -dZ/dt`, đơn vị m/s; `TTC_proxy = Z / v_closing`, đơn vị giây, chỉ khi `v_closing > epsilon` và track đủ tin cậy.
-- Không tiếp cận: TTC vô hạn hoặc trạng thái tương đương; không đủ dữ liệu: unknown. Nếu ghi JSON, dùng `null` và trường trạng thái thay cho số Infinity không hợp lệ.
-- Đây là TTC xấp xỉ theo độ sâu tới điểm tham chiếu. Muốn chuyển sang khoảng hở vật lý cần thông tin vị trí camera, kích thước vật thể và quy ước hình học được kiểm chứng.
-- Kết hợp vùng nguy cơ phía trước, diễn biến track, class, confidence và khoảng cách. Lane detection không phải điều kiện bắt buộc trong phạm vi đã chốt; nếu dùng ROI, phải công bố giới hạn của ROI.
-- Bốn mức cảnh báo: an toàn, chú ý, cảnh báo, nguy hiểm cao. Ngưỡng cấu hình theo validation, có hysteresis/cooldown và xử lý mất track. Không tự đưa ngưỡng tùy ý vào báo cáo như đã được kiểm chứng.
-- Kiểm tra có ý nghĩa: vật thể đứng yên so với camera, tiến gần đều, đi xa, đổi ID, mất frame, nhiễu Z, vật thể nằm ngoài vùng nguy cơ; ghi độ trễ và cảnh báo sai/bỏ sót trên dữ liệu có nhãn tham chiếu.
+Đã cài (`collision/DistanceHistory.kt`, `CollisionRiskEvaluator.kt`, `FrontZone.kt`).
+
+- Tốc độ tiếp cận `v_closing` = −độ dốc bình phương tối thiểu của khoảng cách theo timestamp trong cửa sổ 1.5 s (cần ≥ 4 mẫu và ≥ 0.5 s). `TTC = d_mượt / v_closing` (giây), chỉ khi `v_closing > 0.5` m/s.
+- Trạng thái `TtcStatus`: `VALID`, `NOT_APPROACHING`, `INSUFFICIENT_HISTORY`, `NO_DISTANCE`. Không dùng 0 hay Infinity; `ttcSeconds` là `null` khi không `VALID`.
+- Đây là TTC xấp xỉ theo khoảng cách lỗ kim tới hộp của đối tượng, giả thiết tốc độ tiếp cận ổn định; chưa trừ vị trí camera/cản xe. Không coi mọi TTC nhỏ là chắc chắn va chạm.
+- Vùng làn trước mặt cố định (`FrontZone`), giả định điện thoại gắn giữa kính; chưa có lane detection. Ghi rõ giới hạn này khi trình bày.
+- **Cảnh báo va chạm (TTC):** xét mọi lớp trong vùng (kể cả người), lấy TTC nhỏ nhất: < 1.5 s → `COLLISION` `DANGER` (cooldown 4 s); < 3 s → `COLLISION` `ATTENTION` (cooldown 6 s). Không phụ thuộc tốc độ GPS.
+- **Cảnh báo khoảng cách:** xe phía trước = phương tiện (không tính người) gần nhất trong vùng có khoảng cách. `d_an_toàn = v × 2 s` (v từ GPS). Chỉ xét khi `v ≥ 10 km/h`; `d < d_an_toàn` → `DISTANCE` `ATTENTION`, cooldown 10 s, chỉ khi không có cảnh báo va chạm cùng lúc.
+- Tối đa 1 cảnh báo nhánh va chạm mỗi khung hình; va chạm ưu tiên trước khoảng cách.
+- **Hai mức** `ATTENTION`/`DANGER` là mức đang dùng. Kế hoạch bốn mức (an toàn, chú ý, cảnh báo, nguy hiểm cao) **không được chọn**; không đưa vào báo cáo như thiết kế đã cài.
+- Các ngưỡng (1.5 s, 3 s, 2 s, 10 km/h, 0.5 m/s, cooldown, vùng làn) là giá trị khởi đầu, chưa hiệu chỉnh; không trình bày như đã kiểm chứng.
+- Kiểm tra có ý nghĩa: vật đứng yên so với camera, tiến gần đều, đi xa, đổi ID, mất khung hình, nhiễu `h`, vật ngoài vùng làn; ghi độ trễ và cảnh báo sai/bỏ sót khi có dữ liệu tham chiếu. Trong nhà GPS đứng yên (0 km/h) nên cảnh báo khoảng cách không kích hoạt; TTC vẫn chạy.
 - Biển báo/đèn là nhánh riêng. Phân biệt trạng thái đèn đỏ với sự kiện vượt đèn đỏ; sự kiện cần ngữ cảnh hướng đi, vạch dừng/giao lộ và thời gian.
 
 ## F. Hoàn tất công việc

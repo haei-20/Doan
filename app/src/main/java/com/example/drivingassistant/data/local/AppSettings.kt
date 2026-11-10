@@ -22,8 +22,14 @@ object AppSettings {
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_VOICE_ALERTS = "voice_alerts"
     private const val KEY_SHOW_DETECTIONS = "show_detections"
+    private const val KEY_FOCAL_LENGTH_PX = "focal_length_px"
 
     private var prefs: SharedPreferences? = null
+
+    // Tiêu cự camera (pixel) đã hiệu chỉnh để ước lượng khoảng cách d = f × H / h.
+    // null: chưa hiệu chỉnh, app dùng giá trị mặc định và ghi rõ "chưa hiệu chỉnh"
+    var calibratedFocalPx by mutableStateOf<Double?>(null)
+        private set
 
     var themeMode by mutableStateOf(ThemeMode.SYSTEM)
         private set
@@ -56,6 +62,28 @@ object AppSettings {
 
         voiceAlerts = preferences.getBoolean(KEY_VOICE_ALERTS, true)
         showDetections = preferences.getBoolean(KEY_SHOW_DETECTIONS, true)
+
+        calibratedFocalPx =
+            if (preferences.contains(KEY_FOCAL_LENGTH_PX)) {
+                preferences.getFloat(KEY_FOCAL_LENGTH_PX, 0f).toDouble()
+            } else {
+                null
+            }
+    }
+
+    /** value = null: xoá hiệu chỉnh, quay về tiêu cự mặc định. */
+    fun updateCalibratedFocalPx(value: Double?) {
+        require(value == null || value > 0.0) { "Tiêu cự phải lớn hơn 0" }
+
+        calibratedFocalPx = value
+
+        prefs?.edit()?.apply {
+            if (value == null) {
+                remove(KEY_FOCAL_LENGTH_PX)
+            } else {
+                putFloat(KEY_FOCAL_LENGTH_PX, value.toFloat())
+            }
+        }?.apply()
     }
 
     fun updateThemeMode(value: ThemeMode) {

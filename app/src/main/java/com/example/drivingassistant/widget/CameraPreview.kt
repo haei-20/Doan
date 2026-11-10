@@ -19,6 +19,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.Executor
+import kotlin.math.max
+
+/**
+ * 1 khung hình camera đã xoay đúng chiều và cắt theo vùng đang hiển thị.
+ *
+ * bitmap: dùng chung cho nhiều bộ phân tích, chỉ đọc, không sửa, không recycle.
+ * timestampMs: thời gian cảm biến của khung hình (ms), chỉ dùng hiệu giữa các khung.
+ * sourceLongSidePx: cạnh dài của ảnh camera trước khi cắt.
+ */
+data class CameraFrame(
+    val bitmap: Bitmap,
+    val timestampMs: Long,
+    val sourceLongSidePx: Int
+)
 
 /**
  * analysisExecutor + onFrame: nếu truyền vào thì mỗi khung hình camera
@@ -29,7 +43,7 @@ import java.util.concurrent.Executor
 fun CameraPreview(
     modifier: Modifier = Modifier,
     analysisExecutor: Executor? = null,
-    onFrame: ((Bitmap) -> Unit)? = null
+    onFrame: ((CameraFrame) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -57,7 +71,11 @@ fun CameraPreview(
                 setImageAnalysisAnalyzer(analysisExecutor) { image ->
                     try {
                         currentOnFrame?.invoke(
-                            image.toUprightBitmap()
+                            CameraFrame(
+                                bitmap = image.toUprightBitmap(),
+                                timestampMs = image.imageInfo.timestamp / 1_000_000L,
+                                sourceLongSidePx = max(image.width, image.height)
+                            )
                         )
                     } finally {
                         image.close()

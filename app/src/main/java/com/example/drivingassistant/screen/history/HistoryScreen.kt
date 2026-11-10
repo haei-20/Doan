@@ -26,11 +26,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.ui.unit.dp
+import com.example.drivingassistant.network.HistoryStats
 import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.TripResponse
 import com.example.drivingassistant.ui.components.CenterMessage
 import com.example.drivingassistant.ui.components.ScreenHeader
+import com.example.drivingassistant.ui.components.SectionCard
+import com.example.drivingassistant.ui.components.StatTile
+import com.example.drivingassistant.ui.warningTypeName
+import androidx.compose.foundation.layout.Row
 import com.example.drivingassistant.ui.components.TripRow
 import com.example.drivingassistant.ui.formatDayLabel
 import com.example.drivingassistant.ui.parseDateTime
@@ -43,6 +51,10 @@ fun HistoryScreen(
 ) {
     var trips by remember {
         mutableStateOf<List<TripResponse>>(emptyList())
+    }
+
+    var stats by remember {
+        mutableStateOf<HistoryStats?>(null)
     }
 
     var isLoading by remember {
@@ -63,9 +75,22 @@ fun HistoryScreen(
         errorMessage = null
 
         try {
-            trips = RetrofitClient.api
-                .getTrips()
-                .sortedByDescending { it.startedAt }
+            // Danh sách và 2 lệnh thống kê chạy song song;
+            // thống kê lỗi chỉ làm trống phần của nó, không làm hỏng danh sách
+            coroutineScope {
+                val tripsCall = async { RetrofitClient.api.getTrips() }
+                val warningsCall = async { loadOrNull { RetrofitClient.api.getWarningStats() } }
+                val vehiclesCall = async { loadOrNull { RetrofitClient.api.getVehicleStats() } }
+
+                trips = tripsCall.await().sortedByDescending { it.startedAt }
+                stats = HistoryStats(
+                    warnings = warningsCall.await(),
+                    vehicles = vehiclesCall.await()
+                )
+            }
+
+        } catch (e: CancellationException) {
+            throw e
 
         } catch (e: Exception) {
             errorMessage = "Không tải được lịch sử.\nVui lòng kiểm tra kết nối mạng."
@@ -145,6 +170,13 @@ fun HistoryScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
 
+                    item(
+                        key = "stats",
+                        span = { GridItemSpan(maxLineSpan) }
+                    ) {
+                        StatsCard(stats = stats)
+                    }
+
                     tripsByDay.forEach { (day, dayTrips) ->
 
                         item(
@@ -178,4 +210,93 @@ fun HistoryScreen(
             }
         }
     }
+}
+
+
+/** Chạy 1 lệnh thống kê; lỗi mạng/HTTP trả null, huỷ coroutine vẫn được ném lại. */
+private suspend fun <T> loadOrNull(call: suspend () -> T): T? =
+    try {
+        call()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+
+/**
+ * Thẻ "Thống kê" đầu danh sách: tổng hành trình, cảnh báo theo loại, số xe theo lớp.
+ * Phần nào tải lỗi thì hiện 1 dòng báo lỗi thay cho phần đó.
+ */
+@Composable
+private fun StatsCard(
+    stats: HistoryStats?
+) {
+    SectionCard(
+        title = "Thống kê"
+    ) {
+        val warnings = stats?.warnings
+        val vehicles = stats?.vehicles
+
+        if (warnings != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StatTile(
+                    label = "Hành trình",
+                    value = warnings.totalTrips.toString(),
+                    modifier = Modifier.weight(1f)
+                )
+
+                StatTile(
+                    label = "Cảnh báo",
+                    value = warnings.totalWarnings.toString(),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            val byType = warnings.byType.orEmpty().sortedByDescending { it.total }
+
+            if (byType.isNotEmpty()) {
+                val maxCount = byType.first().total.coerceAtLeast(1)
+
+                byType.forEach { item ->
+                    WarningTypeRow(
+                        name = warningTypeName(item.warningType),
+                        count = item.total,
+                        fraction = item.total.toFloat() / maxCount
+                    )
+                }
+            }
+        } else {
+            StatsErrorLine("Không tải được thống kê cảnh báo.")
+        }
+
+        if (vehicles != null) {
+            Text(
+                text = "Phương tiện",
+                style = MaterialTheme.typography.titleSmall
+            )
+
+            VehicleCountTiles(vehicles.totals)
+
+            Text(
+                text = "trên ${vehicles.countedTrips} hành trình có đếm",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            StatsErrorLine("Không tải được thống kê phương tiện.")
+        }
+    }
+}
+
+
+@Composable
+private fun StatsErrorLine(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error
+    )
 }

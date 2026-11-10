@@ -41,15 +41,14 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 | --- | --- | --- |
 | `currentSigns` | Danh sách biển báo đã xác nhận (không tính đèn), xếp theo ưu tiên `TrafficSignCatalog.priority`: giới hạn tốc độ, cấm (P), nguy hiểm (W), hiệu lệnh (R), chỉ dẫn/phụ (I, S); HUD hiện tối đa 3 thẻ | Mỗi biển 3 giây sau lần thấy cuối |
 | `lightColor` | `RED` / `YELLOW` / `GREEN`, lấy đèn có box lớn nhất | 1,5 giây |
-| `speedLimitKmh` | Giới hạn từ biển `P.127*xx` gần nhất; chỉ dùng cho cảnh báo `OVER_SPEED` và tô đỏ ô tốc độ, không ghim biển cố định trên HUD (biển tốc độ hiện thẻ như biển khác) | Tới khi gặp biển giới hạn khác, gặp `DP.127`/`DP.135`, xe đi thêm quá 2 km (GPS) kể từ lúc thấy biển, hoặc kết thúc hành trình |
 | `newSigns` | Các biển vừa được xác nhận ở khung hình này, cùng thứ tự ưu tiên; giọng nói đọc nối tiếp (`QUEUE_ADD`), cảnh báo `DANGER` ngắt ngang (`QUEUE_FLUSH`) | 1 khung hình |
 
 ### 1.4. Quy ước nhãn
 
-- `P.127*NN` → giới hạn tốc độ `NN` km/h.
-- `DP.127` (hết hạn chế tốc độ tối đa), `DP.135` (hết tất cả các lệnh cấm) → bỏ giới hạn tốc độ đang áp dụng; nếu cùng lúc thấy biển giới hạn mới thì áp dụng biển mới.
+- `P.127*NN` → biển giới hạn tốc độ `NN` km/h; chỉ hiển thị thẻ và đọc tên, app không theo dõi giới hạn hay cảnh báo quá tốc độ.
+- `DP.127` (hết hạn chế tốc độ tối đa), `DP.135` (hết tất cả các lệnh cấm) → chỉ hiển thị/đọc tên như biển khác.
 - Phần sau `*` là chú thích phụ của bộ dữ liệu (ví dụ `P.106a*Xe tải`); mã biển là phần trước `*`.
-- `light_*` là đèn giao thông. Đây là **trạng thái đèn**, không phải sự kiện vượt đèn đỏ.
+- `light_*` là đèn giao thông. Đây là **trạng thái đèn**, chỉ hiển thị trên HUD; app không phát hiện vượt đèn đỏ (ngoài phạm vi đồ án).
 
 ## 2. Sự kiện cảnh báo gửi backend — Đã triển khai
 
@@ -67,14 +66,14 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 
 | `warning_type` | Trạng thái | Điều kiện hiện tại trong app | `severity` | `details` |
 | --- | --- | --- | --- | --- |
-| `RED_LIGHT` | Đã có | `lightColor == RED` và tốc độ GPS `>= 15` km/h; cooldown 8 s | `DANGER` | `{"light_color": "red"}` |
-| `OVER_SPEED` | Đã có | Tốc độ GPS `> speedLimitKmh + 5`; cooldown 15 s, tính riêng cho từng mức giới hạn | `ATTENTION` | `{"speed_limit_kmh", "speed_kmh"}` |
 | `COLLISION` | Đã cài, chưa test trên thiết bị | Đối tượng trong vùng làn trước mặt (kể cả người), TTC nhỏ nhất `< 3 s` ATTENTION (cooldown 6 s), `< 1.5 s` DANGER (cooldown 4 s); không phụ thuộc tốc độ GPS | `ATTENTION` hoặc `DANGER` | `{"track_id", "class", "distance_m", "ttc_s", "closing_speed_mps", "focal_calibrated"}` |
 | `DISTANCE` | Đã cài, chưa test trên thiết bị | Tốc độ GPS `>= 10` km/h và xe phía trước gần hơn `v × 2 s`; cooldown 10 s; chỉ khi không có `COLLISION` cùng lúc | `ATTENTION` | `{"track_id", "class", "distance_m", "safe_distance_m", "speed_kmh", "focal_calibrated"}` |
 
 Với `COLLISION`/`DISTANCE`, `confidence` là confidence của đối tượng liên quan; `class` là khóa lớp (`person`, `bicycle`, `car`, `motorcycle`, `bus`, `truck` theo `VehicleClass`); `focal_calibrated = false` nghĩa là khoảng cách tính bằng tiêu cự mặc định chưa hiệu chỉnh.
 
-Các ngưỡng 15 km/h, 5 km/h, 2 km, 10 km/h, 2 s, 1.5 s, 3 s và các cooldown là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
+Các ngưỡng 10 km/h, 2 s, 1.5 s, 3 s và các cooldown là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
+
+`RED_LIGHT` và `OVER_SPEED` đã bị gỡ vì nằm ngoài phạm vi đồ án. Lịch sử cũ trong cơ sở dữ liệu vẫn có thể chứa hai loại này; app hiển thị chúng kèm nhãn "(bản cũ)".
 
 Thống kê: `GET /trips/{trip_id}` trả thêm `warnings_by_type`; `GET /stats/warnings` trả số cảnh báo theo loại trên toàn bộ hành trình.
 

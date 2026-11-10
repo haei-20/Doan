@@ -58,7 +58,7 @@ Chỉ báo số sau khi có phép đo thật. Không điền số của YOLO11-d
 - **Hai mức** `ATTENTION`/`DANGER` là mức đang dùng. Kế hoạch bốn mức (an toàn, chú ý, cảnh báo, nguy hiểm cao) **không được chọn**; không đưa vào báo cáo như thiết kế đã cài.
 - Các ngưỡng (1.5 s, 3 s, 2 s, 10 km/h, 0.5 m/s, cooldown, vùng làn) là giá trị khởi đầu, chưa hiệu chỉnh; không trình bày như đã kiểm chứng.
 - Kiểm tra có ý nghĩa: vật đứng yên so với camera, tiến gần đều, đi xa, đổi ID, mất khung hình, nhiễu `h`, vật ngoài vùng làn; ghi độ trễ và cảnh báo sai/bỏ sót khi có dữ liệu tham chiếu. Trong nhà GPS đứng yên (0 km/h) nên cảnh báo khoảng cách không kích hoạt; TTC vẫn chạy.
-- Biển báo/đèn là nhánh riêng. Phân biệt trạng thái đèn đỏ với sự kiện vượt đèn đỏ; sự kiện cần ngữ cảnh hướng đi, vạch dừng/giao lộ và thời gian.
+- Biển báo/đèn là nhánh riêng, chỉ nhận diện và hiển thị/đọc tên biển. Phát hiện vượt đèn đỏ và cảnh báo quá tốc độ nằm ngoài phạm vi đồ án (`RED_LIGHT`/`OVER_SPEED` đã gỡ khỏi app). Phân biệt trạng thái đèn đỏ với sự kiện vượt đèn đỏ; sự kiện cần ngữ cảnh hướng đi, vạch dừng/giao lộ và thời gian.
 
 ## F. Hoàn tất công việc
 

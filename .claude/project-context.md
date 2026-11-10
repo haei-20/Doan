@@ -8,7 +8,7 @@ Luồng nhánh va chạm đã cài trong mã (2026-11-10): camera RGB phía trư
 
 Repository `D:\my_git\Doan` gồm app Android Kotlin/Compose/CameraX, backend `backend/` (FastAPI, SQLAlchemy, PostgreSQL; bảng `trips`, `warning_events`) và notebook biển báo. App đã có GPS và tốc độ, cảnh báo giọng nói tiếng Việt và rung hai mức `ATTENTION`/`DANGER`, đồng bộ hành trình với backend và hàng đợi cảnh báo offline (Room + WorkManager).
 
-Nhánh biển báo/đèn: model `sign_light_v3.tflite` (64 lớp, có `DP.127`/`DP.135`; lớp `sign_other` bị bỏ qua) chạy bằng LiteRT (`detection/SignLightDetector.kt`), hiển thị trên HUD và phát cảnh báo `RED_LIGHT`/`OVER_SPEED`.
+Nhánh biển báo/đèn: model `sign_light_v3.tflite` (64 lớp, có `DP.127`/`DP.135`; lớp `sign_other` bị bỏ qua) chạy bằng LiteRT (`detection/SignLightDetector.kt`), hiển thị trên HUD và đọc tên biển mới bằng giọng nói. Cảnh báo vượt đèn đỏ (`RED_LIGHT`) và quá tốc độ (`OVER_SPEED`) đã bị gỡ khỏi app vì nằm ngoài phạm vi đồ án; không thêm lại khi chưa được yêu cầu.
 
 Nhánh va chạm: mã nằm trong `app/src/main/java/com/example/drivingassistant/collision/` (logic thuần Kotlin) và `detection/VehicleDetector.kt`, `detection/VehicleAnalyzer.kt`. Hai mức cảnh báo thực dùng là `ATTENTION`/`DANGER`; kế hoạch bốn mức cũ **không được chọn**. Tình trạng kiểm chứng:
 

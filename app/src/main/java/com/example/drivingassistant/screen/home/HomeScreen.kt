@@ -1,6 +1,7 @@
 package com.example.drivingassistant.screen.home
 
 import android.Manifest
+import android.os.Build
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,15 +64,28 @@ import com.example.drivingassistant.ui.components.TripRow
 import com.example.drivingassistant.ui.components.isWideLayout
 import com.example.drivingassistant.ui.theme.BrandBlue
 import com.example.drivingassistant.ui.theme.StatusDanger
+import com.example.drivingassistant.service.TripTracking
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
+import com.example.drivingassistant.network.toUserMessage
 import java.time.LocalTime
 import java.time.OffsetDateTime
 
-private val requiredPermissions = arrayOf(
-    Manifest.permission.CAMERA,
-    Manifest.permission.ACCESS_FINE_LOCATION,
-    Manifest.permission.ACCESS_COARSE_LOCATION
-)
+// Thông báo (Android 13+) chỉ để hiện "Đang ghi hành trình" khi chạy nền,
+// từ chối vẫn lái được nên không bắt buộc
+private val requiredPermissions =
+    listOfNotNull(
+        Manifest.permission.CAMERA,
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.POST_NOTIFICATIONS
+        } else {
+            null
+        }
+    ).toTypedArray()
 
 @Composable
 fun HomeScreen(
@@ -129,6 +143,13 @@ fun HomeScreen(
         }
     }
 
+    // Hành trình vẫn đang chạy (vd. mở lại app từ thông báo) -> quay lại màn lái xe
+    LaunchedEffect(Unit) {
+        if (TripTracking.isRunning) {
+            onStartTrip()
+        }
+    }
+
     var isStartingTrip by remember {
         mutableStateOf(false)
     }
@@ -143,30 +164,48 @@ fun HomeScreen(
             isStartingTrip = true
             errorMessage = null
 
+            val startedAt = OffsetDateTime.now().toString()
+
             try {
                 val trip =
                     RetrofitClient.api.createTrip(
                         TripCreateRequest(
-                            startedAt =
-                                OffsetDateTime.now().toString(),
-
-                            startLatitude =
-                                gpsData.latitude,
-
-                            startLongitude =
-                                gpsData.longitude
+                            startedAt = startedAt,
+                            startLatitude = gpsData.latitude,
+                            startLongitude = gpsData.longitude
                         )
                     )
 
                 TripSession.startTrip(
-                    trip.id
+                    serverId = trip.id,
+                    startedAt = startedAt,
+                    startLatitude = gpsData.latitude,
+                    startLongitude = gpsData.longitude
                 )
 
                 onStartTrip()
 
+            } catch (e: HttpException) {
+                // Máy chủ trả lỗi (401 thì app tự về màn Đăng nhập)
+                errorMessage = e.toUserMessage()
+
+            } catch (e: IOException) {
+                // Mất mạng: vẫn cho lái, hành trình lưu trong máy
+                // và tự gửi lên máy chủ khi có mạng
+                TripSession.startTrip(
+                    serverId = null,
+                    startedAt = startedAt,
+                    startLatitude = gpsData.latitude,
+                    startLongitude = gpsData.longitude
+                )
+
+                onStartTrip()
+
+            } catch (e: CancellationException) {
+                throw e
+
             } catch (e: Exception) {
-                errorMessage =
-                    "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại."
+                errorMessage = e.toUserMessage()
 
             } finally {
                 isStartingTrip = false

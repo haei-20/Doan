@@ -1,33 +1,67 @@
 package com.example.drivingassistant.network
 
+import com.example.drivingassistant.data.local.AuthSession
+import com.example.drivingassistant.data.local.StoredTrip
+import com.example.drivingassistant.data.local.TripStore
 import com.example.drivingassistant.service.TripStats
+import java.util.UUID
 
 /**
  * Tóm tắt hành trình vừa kết thúc, để màn Tổng kết hiển thị.
  */
 data class TripSummary(
-    val tripId: Long,
     val stats: TripStats,
     val warningCount: Int,
     // null: model xe không chạy trong hành trình này
     val vehicleCounts: VehicleCountsDto? = null
 )
 
+/**
+ * Hành trình đang chạy, lưu qua [TripStore] để không mất khi app bị tắt.
+ */
 object TripSession {
 
-    var currentTripId: Long? = null
-        private set
+    /**
+     * Mã hành trình trên máy chủ. null khi không có hành trình
+     * hoặc hành trình bắt đầu lúc mất mạng (chưa tạo được trên máy chủ).
+     */
+    val currentTripId: Long?
+        get() = TripStore.active()?.serverId
+
+    val hasActiveTrip: Boolean
+        get() = TripStore.active() != null
 
     var lastSummary: TripSummary? = null
         private set
 
-    fun startTrip(tripId: Long) {
-        currentTripId = tripId
+    fun startTrip(
+        serverId: Long?,
+        startedAt: String,
+        startLatitude: Double?,
+        startLongitude: Double?
+    ) {
+        TripStore.saveActive(
+            StoredTrip(
+                localId = UUID.randomUUID().toString(),
+                userId = AuthSession.user?.id,
+                serverId = serverId,
+                startedAt = startedAt,
+                startLatitude = startLatitude,
+                startLongitude = startLongitude
+            )
+        )
+
         lastSummary = null
     }
 
-    fun finishTrip(summary: TripSummary) {
+    /**
+     * Kết thúc trên điện thoại; việc gửi lên máy chủ do [com.example.drivingassistant.worker.TripSync] lo.
+     */
+    fun finishTrip(
+        endRequest: TripEndRequest,
+        summary: TripSummary
+    ) {
+        TripStore.finishActive(endRequest)
         lastSummary = summary
-        currentTripId = null
     }
 }

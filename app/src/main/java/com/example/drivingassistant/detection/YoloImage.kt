@@ -46,8 +46,15 @@ class YoloLetterboxer(
 
     /**
      * Ghi khung hình vào [floats] (đủ 3 * inputSize * inputSize phần tử).
+     *
+     * channelsLast = false: NCHW [1, 3, H, W] (model biển báo);
+     * channelsLast = true: NHWC [1, H, W, 3] (bản xuất TFLite mặc định của Ultralytics).
      */
-    fun fill(bitmap: Bitmap, floats: FloatBuffer): Letterbox {
+    fun fill(
+        bitmap: Bitmap,
+        floats: FloatBuffer,
+        channelsLast: Boolean = false
+    ): Letterbox {
 
         val scale =
             min(
@@ -87,15 +94,26 @@ class YoloLetterboxer(
             inputSize
         )
 
-        // NCHW: toàn bộ kênh R, rồi G, rồi B
         val planeSize = inputSize * inputSize
 
-        for (i in 0 until planeSize) {
-            val pixel = pixels[i]
+        if (channelsLast) {
+            // NHWC: R, G, B của từng điểm ảnh nằm liền nhau
+            for (i in 0 until planeSize) {
+                val pixel = pixels[i]
 
-            floats.put(i, ((pixel shr 16) and 0xFF) / 255f)
-            floats.put(planeSize + i, ((pixel shr 8) and 0xFF) / 255f)
-            floats.put(2 * planeSize + i, (pixel and 0xFF) / 255f)
+                floats.put(3 * i, ((pixel shr 16) and 0xFF) / 255f)
+                floats.put(3 * i + 1, ((pixel shr 8) and 0xFF) / 255f)
+                floats.put(3 * i + 2, (pixel and 0xFF) / 255f)
+            }
+        } else {
+            // NCHW: toàn bộ kênh R, rồi G, rồi B
+            for (i in 0 until planeSize) {
+                val pixel = pixels[i]
+
+                floats.put(i, ((pixel shr 16) and 0xFF) / 255f)
+                floats.put(planeSize + i, ((pixel shr 8) and 0xFF) / 255f)
+                floats.put(2 * planeSize + i, (pixel and 0xFF) / 255f)
+            }
         }
 
         return Letterbox(scale, padX, padY)
@@ -172,20 +190,33 @@ fun nonMaxSuppression(
         .take(maxDetections)
 }
 
-fun iou(a: RectF, b: RectF): Float {
+fun iou(a: RectF, b: RectF): Float =
+    boxIou(
+        a.left, a.top, a.right, a.bottom,
+        b.left, b.top, b.right, b.bottom
+    )
 
-    val interLeft = max(a.left, b.left)
-    val interTop = max(a.top, b.top)
-    val interRight = min(a.right, b.right)
-    val interBottom = min(a.bottom, b.bottom)
+/**
+ * IoU của 2 hộp left, top, right, bottom.
+ * Tách khỏi RectF để dùng được trong unit test JVM (RectF của Android chỉ là stub).
+ */
+fun boxIou(
+    aLeft: Float, aTop: Float, aRight: Float, aBottom: Float,
+    bLeft: Float, bTop: Float, bRight: Float, bBottom: Float
+): Float {
+
+    val interLeft = max(aLeft, bLeft)
+    val interTop = max(aTop, bTop)
+    val interRight = min(aRight, bRight)
+    val interBottom = min(aBottom, bBottom)
 
     val interArea =
         max(0f, interRight - interLeft) *
                 max(0f, interBottom - interTop)
 
     val unionArea =
-        a.width() * a.height() +
-                b.width() * b.height() -
+        (aRight - aLeft) * (aBottom - aTop) +
+                (bRight - bLeft) * (bBottom - bTop) -
                 interArea
 
     return if (unionArea <= 0f) 0f else interArea / unionArea

@@ -1,5 +1,6 @@
 package com.example.drivingassistant.network
 
+import com.example.drivingassistant.collision.VehicleClass
 import com.google.gson.annotations.SerializedName
 
 data class TripCreateRequest(
@@ -44,8 +45,47 @@ data class TripResponse(
     val maxSpeedKmh: Double?,
 
     @SerializedName("created_at")
-    val createdAt: String
+    val createdAt: String,
+
+    // null: hành trình chưa đếm xe (bản app cũ hoặc model xe không chạy)
+    @SerializedName("vehicle_counts")
+    val vehicleCounts: VehicleCountsDto? = null
 )
+
+/**
+ * Số phương tiện đếm được trong 1 hành trình, khớp `VehicleCounts` của backend.
+ * Khoá trùng [com.example.drivingassistant.collision.VehicleClass.apiKey].
+ */
+data class VehicleCountsDto(
+    val motorcycle: Int = 0,
+    val car: Int = 0,
+    val truck: Int = 0,
+    val bus: Int = 0,
+    val bicycle: Int = 0
+) {
+    /** Đủ 5 lớp theo thứ tự hiển thị [VehicleClass.counted]. */
+    fun toMap(): Map<VehicleClass, Int> =
+        mapOf(
+            VehicleClass.MOTORCYCLE to motorcycle,
+            VehicleClass.CAR to car,
+            VehicleClass.TRUCK to truck,
+            VehicleClass.BUS to bus,
+            VehicleClass.BICYCLE to bicycle
+        )
+
+    val total: Int get() = motorcycle + car + truck + bus + bicycle
+
+    companion object {
+        fun from(counts: Map<VehicleClass, Int>) =
+            VehicleCountsDto(
+                motorcycle = counts[VehicleClass.MOTORCYCLE] ?: 0,
+                car = counts[VehicleClass.CAR] ?: 0,
+                truck = counts[VehicleClass.TRUCK] ?: 0,
+                bus = counts[VehicleClass.BUS] ?: 0,
+                bicycle = counts[VehicleClass.BICYCLE] ?: 0
+            )
+    }
+}
 
 data class TripEndRequest(
     @SerializedName("ended_at")
@@ -64,7 +104,11 @@ data class TripEndRequest(
     val averageSpeedKmh: Double? = null,
 
     @SerializedName("max_speed_kmh")
-    val maxSpeedKmh: Double? = null
+    val maxSpeedKmh: Double? = null,
+
+    // null: model xe không chạy trong hành trình này, backend để trống (không phải 0 xe)
+    @SerializedName("vehicle_counts")
+    val vehicleCounts: VehicleCountsDto? = null
 )
 
 data class TripDetailResponse(
@@ -112,5 +156,8 @@ data class TripDetailResponse(
     // Số cảnh báo theo loại, ví dụ {"RED_LIGHT": 2, "OVER_SPEED": 1}.
     // Backend cũ không có trường này -> null
     @SerializedName("warnings_by_type")
-    val warningsByType: Map<String, Int>? = null
+    val warningsByType: Map<String, Int>? = null,
+
+    @SerializedName("vehicle_counts")
+    val vehicleCounts: VehicleCountsDto? = null
 )

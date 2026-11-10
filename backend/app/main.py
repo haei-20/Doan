@@ -18,6 +18,7 @@ from app.auth import (
     verify_password,
 )
 from app.config import APP_ENV
+from app.login_limiter import LoginLimiter
 from app.database import get_db, test_database_connection
 from app.mailer import send_email
 from app.models import Trip, User, WarningEvent
@@ -52,6 +53,10 @@ logging.basicConfig(
 logger = logging.getLogger(
     "driving-assistant-api"
 )
+
+
+# Chặn dò mật khẩu: sai 5 lần trong 15 phút thì khoá đăng nhập email đó 15 phút
+login_limiter = LoginLimiter()
 
 
 app = FastAPI(
@@ -142,15 +147,27 @@ def login(
     data: UserLogin,
     db: Session = Depends(get_db)
 ):
+    wait_seconds = login_limiter.seconds_blocked(data.email)
+
+    if wait_seconds > 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Đăng nhập sai quá nhiều lần, vui lòng thử lại sau "
+                   f"{(wait_seconds + 59) // 60} phút"
+        )
+
     user = db.scalar(
         select(User).where(User.email == data.email)
     )
 
     if user is None or not verify_password(data.password, user.password_hash):
+        login_limiter.record_failure(data.email)
         raise HTTPException(
             status_code=401,
             detail="Sai email hoặc mật khẩu"
         )
+
+    login_limiter.reset(data.email)
 
     if not user.is_active:
         raise HTTPException(
@@ -406,6 +423,22 @@ def end_trip(
             detail="Trip already ended"
         )
 
+    ended_at = trip_data.ended_at
+    started_at = trip.started_at
+
+    # Thời gian không kèm múi giờ thì coi là UTC, tránh lỗi so sánh
+    if ended_at.tzinfo is None:
+        ended_at = ended_at.replace(tzinfo=timezone.utc)
+
+    if started_at.tzinfo is None:
+        started_at = started_at.replace(tzinfo=timezone.utc)
+
+    if ended_at < started_at:
+        raise HTTPException(
+            status_code=400,
+            detail="ended_at must not be before started_at"
+        )
+
     trip.ended_at = trip_data.ended_at
     trip.end_latitude = trip_data.end_latitude
     trip.end_longitude = trip_data.end_longitude
@@ -562,7 +595,7 @@ def get_warning_stats(
 ):
     """
     Thống kê cảnh báo theo loại trên các hành trình của người dùng
-    (RED_LIGHT, OVER_SPEED, ...), kèm số mức chú ý / nguy hiểm.
+    (COLLISION, DISTANCE, ...), kèm số mức chú ý / nguy hiểm.
     """
     total_trips = db.scalar(
         select(func.count(Trip.id))

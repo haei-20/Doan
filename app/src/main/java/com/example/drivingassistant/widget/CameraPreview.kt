@@ -57,9 +57,9 @@ fun CameraPreview(
 
             if (analysisExecutor != null) {
 
+                // Chỉ xem trước + phân tích ảnh, không bật chụp ảnh (app không chụp)
                 setEnabledUseCases(
-                    CameraController.IMAGE_CAPTURE or
-                            CameraController.IMAGE_ANALYSIS
+                    CameraController.IMAGE_ANALYSIS
                 )
 
                 imageAnalysisBackpressureStrategy =

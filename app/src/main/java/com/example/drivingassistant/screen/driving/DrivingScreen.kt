@@ -3,7 +3,8 @@ package com.example.drivingassistant.screen.driving
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.SystemClock
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -43,6 +43,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,7 +53,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -69,30 +69,25 @@ import com.example.drivingassistant.collision.CollisionSceneState
 import com.example.drivingassistant.collision.CollisionWarnings
 import com.example.drivingassistant.collision.VehicleFrame
 import com.example.drivingassistant.data.local.AppSettings
+import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.detection.DetectionResult
 import com.example.drivingassistant.detection.SignLightAnalyzer
-import com.example.drivingassistant.detection.TrafficLightColor
 import com.example.drivingassistant.detection.TrafficSceneState
 import com.example.drivingassistant.detection.TrafficSignCatalog
 import com.example.drivingassistant.detection.VehicleAnalyzer
-import com.example.drivingassistant.model.GpsData
 import com.example.drivingassistant.model.GpsStatus
 import com.example.drivingassistant.model.WarningSeverity
-import com.example.drivingassistant.network.RetrofitClient
-import com.example.drivingassistant.network.TripEndRequest
-import com.example.drivingassistant.network.TripSession
-import com.example.drivingassistant.network.TripSummary
 import com.example.drivingassistant.network.VehicleCountsDto
 import com.example.drivingassistant.network.WarningSender
-import com.example.drivingassistant.service.LocationTracker
-import com.example.drivingassistant.service.TripStatsTracker
+import com.example.drivingassistant.service.TripTracking
 import com.example.drivingassistant.service.WarningNotifier
+import com.example.drivingassistant.worker.TripSync
+import kotlinx.coroutines.CancellationException
 import com.example.drivingassistant.ui.theme.StatusDanger
 import com.example.drivingassistant.widget.CameraPreview
 import com.example.drivingassistant.widget.DetectionOverlay
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.OffsetDateTime
 
 /**
  * Cảnh báo đang hiện trên banner.
@@ -111,13 +106,9 @@ fun DrivingScreen(
 ) {
     val context = LocalContext.current
 
-    val locationTracker = remember {
-        LocationTracker(context.applicationContext)
-    }
-
-    var gpsData by remember {
-        mutableStateOf(GpsData())
-    }
+    // GPS + quãng đường nằm ở TripTracking (chạy kèm dịch vụ nền),
+    // không mất khi giao diện dựng lại hay khi chuyển sang app khác
+    val gpsData by TripTracking.gpsData.collectAsState()
 
     val coroutineScope = rememberCoroutineScope()
 
@@ -133,32 +124,38 @@ fun DrivingScreen(
         mutableStateOf(false)
     }
 
-    // Quãng đường / tốc độ của hành trình, gửi backend khi kết thúc
-    val tripStatsTracker = remember {
-        TripStatsTracker(startTimeMs = SystemClock.elapsedRealtime())
-    }
-
-    // Số cảnh báo đã phát (đèn đỏ, quá tốc độ, va chạm) trong hành trình này
+    // Số cảnh báo đã phát trong hành trình này
     var warningCount by remember {
         mutableIntStateOf(0)
     }
 
-    DisposableEffect(locationTracker) {
-        locationTracker.start { newGpsData ->
-            gpsData = newGpsData
+    // Kết thúc hành trình khi bị đăng xuất: xem DisposableEffect sau phần nhánh va chạm
+    DisposableEffect(Unit) {
+        TripTracking.start(context)
 
-            tripStatsTracker.onLocation(
-                latitude = newGpsData.latitude,
-                longitude = newGpsData.longitude,
-                speedKmh = newGpsData.speedKmh,
-                accuracyMeters = newGpsData.accuracyMeters,
-                timestampMs = SystemClock.elapsedRealtime()
-            )
-        }
+        onDispose { }
+    }
+
+    // Lái xe dùng màn hình ngang: camera nhìn được rộng hơn, khung hình
+    // đưa vào model ít bị cắt; rời màn lái xe thì trả lại như cũ
+    val activity = remember(context) { context.findActivity() }
+
+    DisposableEffect(activity) {
+        val previousOrientation = activity?.requestedOrientation
+
+        activity?.requestedOrientation =
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
         onDispose {
-            locationTracker.stop()
+            if (previousOrientation != null) {
+                activity.requestedOrientation = previousOrientation
+            }
         }
+    }
+
+    // Nút Back của hệ thống: hỏi kết thúc hành trình thay vì thoát ngang
+    BackHandler(enabled = !isEndingTrip) {
+        showEndTripDialog = true
     }
 
     // Giữ màn hình luôn sáng và ẩn thanh trạng thái / điều hướng khi lái xe
@@ -228,6 +225,25 @@ fun DrivingScreen(
         mutableStateOf<String?>(null)
     }
 
+    // null: model xe không chạy trong hành trình này (khác với 0 xe)
+    fun vehicleCountsOrNull(): VehicleCountsDto? =
+        if (vehicleProcessed) {
+            VehicleCountsDto.from(collisionState.vehicleCounts)
+        } else {
+            null
+        }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            // Rời màn lái xe vì bị đăng xuất (phiên hết hạn): kết thúc hành trình,
+            // gửi lên máy chủ khi đăng nhập lại
+            if (TripTracking.isRunning && !AuthSession.isLoggedIn) {
+                TripTracking.finish(context, warningCount, vehicleCountsOrNull())
+                TripSync.schedule(context)
+            }
+        }
+    }
+
     // Hiện banner + gửi backend, dùng chung cho nhánh biển báo và nhánh va chạm
     val onAlertShown = { message: String, severity: WarningSeverity ->
         warningCount++
@@ -266,18 +282,13 @@ fun DrivingScreen(
         SignLightAnalyzer(
             context = context.applicationContext,
 
-            odometerMeters = { tripStatsTracker.distanceMeters },
-
             onResult = { result, state ->
                 detectionResult = result
                 sceneState = state
 
-                handleTrafficWarnings(
+                announceNewSigns(
                     state = state,
-                    gpsData = gpsData,
-                    warningNotifier = warningNotifier,
-                    onAlertShown = onAlertShown,
-                    onSendWarning = onSendWarning
+                    warningNotifier = warningNotifier
                 )
             },
 
@@ -355,60 +366,16 @@ fun DrivingScreen(
             endTripError = null
 
             try {
-                val tripId = TripSession.currentTripId
+                // Kết thúc trên máy trước (không cần mạng),
+                // rồi thử gửi máy chủ; mất mạng thì tự gửi lại khi có mạng
+                TripTracking.finish(context, warningCount, vehicleCountsOrNull())
 
-                if (tripId == null) {
-                    endTripError =
-                        "Không tìm thấy hành trình hiện tại"
-
-                    return@launch
-                }
-
-                val stats =
-                    tripStatsTracker.stats(
-                        nowMs = SystemClock.elapsedRealtime()
-                    )
-
-                // null: model xe không chạy trong hành trình này (khác với 0 xe)
-                val vehicleCounts =
-                    if (vehicleProcessed) {
-                        VehicleCountsDto.from(collisionState.vehicleCounts)
-                    } else {
-                        null
-                    }
-
-                RetrofitClient.api.endTrip(
-                    tripId = tripId,
-                    request = TripEndRequest(
-                        endedAt =
-                            OffsetDateTime.now().toString(),
-
-                        endLatitude =
-                            gpsData.latitude,
-
-                        endLongitude =
-                            gpsData.longitude,
-
-                        distanceKm = stats.distanceKm,
-
-                        averageSpeedKmh = stats.averageSpeedKmh,
-
-                        maxSpeedKmh = stats.maxSpeedKmh,
-
-                        vehicleCounts = vehicleCounts
-                    )
-                )
-
-                TripSession.finishTrip(
-                    TripSummary(
-                        tripId = tripId,
-                        stats = stats,
-                        warningCount = warningCount,
-                        vehicleCounts = vehicleCounts
-                    )
-                )
+                TripSync.syncNowOrLater(context)
 
                 onEndTrip()
+
+            } catch (e: CancellationException) {
+                throw e
 
             } catch (e: Exception) {
                 endTripError =
@@ -419,12 +386,6 @@ fun DrivingScreen(
             }
         }
     }
-
-    val speedLimit = sceneState.speedLimitKmh
-
-    val isOverSpeed =
-        speedLimit != null &&
-                gpsData.speedKmh > speedLimit + OVER_SPEED_TOLERANCE_KMH
 
     // HUD có kích thước cố định, không phóng theo cỡ chữ hệ thống,
     // để chữ không tràn / đè lên nhau khi người dùng đặt cỡ chữ lớn
@@ -472,31 +433,6 @@ fun DrivingScreen(
                 )
             }
 
-            // Phủ tối nhẹ trên / dưới để chữ HUD luôn dễ đọc
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.25f)
-                    .align(Alignment.TopCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent)
-                        )
-                    )
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.25f)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
-                        )
-                    )
-            )
-
             // Các khối HUD nằm trong vùng an toàn (tai thỏ, góc bo màn hình)
             Box(
                 modifier = Modifier
@@ -504,16 +440,6 @@ fun DrivingScreen(
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(edge)
             ) {
-
-                // ----- Góc trên trái: tốc độ -----
-                // Biển giới hạn tốc độ không ghim cố định trên màn hình,
-                // chỉ hiện thẻ như các biển khác khi vừa nhận ra
-                SpeedPanel(
-                    speedKmh = gpsData.speedKmh.toInt(),
-                    isOverSpeed = isOverSpeed,
-                    scale = scale,
-                    modifier = Modifier.align(Alignment.TopStart)
-                )
 
                 // ----- Góc trên phải: đèn giao thông -----
                 Column(
@@ -543,13 +469,13 @@ fun DrivingScreen(
                 }
 
                 // ----- Giữa phía trên: cảnh báo và thông báo -----
-                // Màn hình dọc thì đẩy xuống dưới hàng tốc độ để không đè lên nhau
+                // Chừa chỗ cho cột đèn giao thông / xe phía trước ở góc trên phải
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(
-                            top = if (isLandscape) 0.dp else ((if (vehicleProcessed) 170 else 120) * scale).dp,
-                            start = if (isLandscape) (230 * scale).dp else 0.dp,
+                            top = if (isLandscape) 0.dp else ((if (vehicleProcessed) 170 else 56) * scale).dp,
+                            start = if (isLandscape) ((if (vehicleProcessed) 220 else 150) * scale).dp else 0.dp,
                             end = if (isLandscape) ((if (vehicleProcessed) 220 else 150) * scale).dp else 0.dp
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -730,34 +656,15 @@ private const val MAX_VISIBLE_SIGNS = 3
 // Thời gian banner cảnh báo hiện trên màn hình
 private const val ALERT_VISIBLE_MS = 4000L
 
-// Đang thấy đèn đỏ mà xe vẫn chạy nhanh hơn mức này -> cảnh báo nguy hiểm
-private const val RED_LIGHT_SPEED_KMH = 15f
-
-// Cho phép vượt giới hạn một chút vì GPS có sai số
-private const val OVER_SPEED_TOLERANCE_KMH = 5
-
 /**
- * Đọc thông báo biển báo mới, cảnh báo đèn đỏ và quá tốc độ.
- * WarningNotifier tự chống lặp theo warningKey + cooldown,
- * chỉ hiện banner / gửi backend khi cảnh báo thực sự được phát.
+ * Đọc tên các biển báo vừa xuất hiện, nhiều biển thì đọc lần lượt.
+ * Biển chưa có tên trong danh mục thì chỉ hiện thẻ, không đọc.
+ * WarningNotifier tự chống lặp theo warningKey + cooldown.
  */
-private fun handleTrafficWarnings(
+private fun announceNewSigns(
     state: TrafficSceneState,
-    gpsData: GpsData,
-    warningNotifier: WarningNotifier,
-    onAlertShown: (message: String, severity: WarningSeverity) -> Unit,
-    onSendWarning: (
-        warningType: String,
-        severity: WarningSeverity,
-        message: String,
-        confidence: Float?,
-        details: Map<String, Any>
-    ) -> Unit
+    warningNotifier: WarningNotifier
 ) {
-    val speedKmh = gpsData.speedKmh
-
-    // 1. Biển báo mới xuất hiện -> đọc tên biển, nhiều biển thì đọc lần lượt.
-    // Biển chưa có tên trong danh mục thì chỉ hiện thẻ, không đọc
     state.newSigns.filter { TrafficSignCatalog.hasName(it.label) }.forEach { sign ->
         warningNotifier.notifyWarning(
             warningKey = "sign_${sign.label}",
@@ -765,71 +672,6 @@ private fun handleTrafficWarnings(
             severity = WarningSeverity.ATTENTION,
             cooldownMs = 15_000L
         )
-    }
-
-    // 2. Đèn đỏ phía trước mà xe chưa giảm tốc
-    if (
-        state.lightColor == TrafficLightColor.RED &&
-        speedKmh >= RED_LIGHT_SPEED_KMH
-    ) {
-        val message = "Đèn đỏ phía trước, hãy giảm tốc độ"
-
-        val played =
-            warningNotifier.notifyWarning(
-                warningKey = "red_light",
-                message = message,
-                severity = WarningSeverity.DANGER,
-                cooldownMs = 8_000L
-            )
-
-        if (played) {
-            onAlertShown(message, WarningSeverity.DANGER)
-
-            onSendWarning(
-                "RED_LIGHT",
-                WarningSeverity.DANGER,
-                message,
-                null,
-                mapOf("light_color" to "red")
-            )
-        }
-    }
-
-    // 3. Chạy quá tốc độ theo biển giới hạn gần nhất
-    val speedLimit = state.speedLimitKmh
-
-    if (
-        speedLimit != null &&
-        speedKmh > speedLimit + OVER_SPEED_TOLERANCE_KMH
-    ) {
-        val message = "Bạn đang chạy quá tốc độ cho phép $speedLimit km/h"
-
-        // Khóa theo mức giới hạn: đổi sang biển giới hạn khác thì cảnh báo ngay,
-        // không phải chờ hết thời gian chờ của mức cũ
-        val played =
-            warningNotifier.notifyWarning(
-                warningKey = "over_speed_$speedLimit",
-                message = message,
-                severity = WarningSeverity.ATTENTION,
-                cooldownMs = 15_000L
-            )
-
-        if (played) {
-            onAlertShown(message, WarningSeverity.ATTENTION)
-
-            onSendWarning(
-                "OVER_SPEED",
-                WarningSeverity.ATTENTION,
-                message,
-                state.currentSigns
-                    .firstOrNull { TrafficSignCatalog.speedLimitKmh(it.label) == speedLimit }
-                    ?.confidence,
-                mapOf(
-                    "speed_limit_kmh" to speedLimit,
-                    "speed_kmh" to speedKmh
-                )
-            )
-        }
     }
 }
 

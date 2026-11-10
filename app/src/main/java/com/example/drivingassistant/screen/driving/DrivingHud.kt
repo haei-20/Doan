@@ -1,6 +1,5 @@
 package com.example.drivingassistant.screen.driving
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +17,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -45,50 +43,6 @@ import java.util.Locale
 // Nền mờ chung cho các khối HUD nằm trên camera
 internal val HudBackground = Color(0xCC0B0F14)
 internal val HudBorder = Color(0x33FFFFFF)
-
-@Composable
-internal fun SpeedPanel(
-    speedKmh: Int,
-    isOverSpeed: Boolean,
-    scale: Float,
-    modifier: Modifier = Modifier
-) {
-    val speedColor by animateColorAsState(
-        targetValue = if (isOverSpeed) StatusDanger else Color.White,
-        label = "speedColor"
-    )
-
-    Column(
-        modifier = modifier
-            .widthIn(min = (112 * scale).dp)
-            .background(HudBackground, RoundedCornerShape((22 * scale).dp))
-            .border(
-                width = if (isOverSpeed) 2.dp else 1.dp,
-                color = if (isOverSpeed) StatusDanger else HudBorder,
-                shape = RoundedCornerShape((22 * scale).dp)
-            )
-            .padding(
-                horizontal = (16 * scale).dp,
-                vertical = (10 * scale).dp
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = speedKmh.toString(),
-            color = speedColor,
-            fontSize = (52 * scale).sp,
-            fontWeight = FontWeight.Black,
-            lineHeight = (54 * scale).sp
-        )
-
-        Text(
-            text = "km/h",
-            color = Color.White.copy(alpha = 0.7f),
-            fontSize = (13 * scale).sp,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
 
 /**
  * Cột đèn giao thông nằm ngang: đèn nào đang sáng thì phát sáng,

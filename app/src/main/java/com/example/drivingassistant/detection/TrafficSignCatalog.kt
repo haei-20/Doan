@@ -110,8 +110,8 @@ object TrafficSignCatalog {
     }
 
     /**
-     * Biển làm hết hiệu lực giới hạn tốc độ đang áp dụng:
-     * DP.127 "Hết hạn chế tốc độ tối đa" và DP.135 "Hết tất cả các lệnh cấm".
+     * Biển hết hạn chế: DP.127 "Hết hạn chế tốc độ tối đa" và
+     * DP.135 "Hết tất cả các lệnh cấm". Chỉ dùng để xếp thứ tự hiển thị / đọc.
      */
     fun endsSpeedLimit(label: String): Boolean =
         label == "DP.127" || label == "DP.135"

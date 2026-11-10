@@ -4,11 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
 import org.tensorflow.lite.Interpreter
-import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.MappedByteBuffer
-import java.nio.channels.FileChannel
 
 /**
  * Chạy model YOLO11n "sign_light_v3.tflite" (60 loại biển báo + 3 màu đèn giao thông + lớp "sign_other").
@@ -37,7 +34,7 @@ class SignLightDetector(
 
     private val interpreter: Interpreter =
         Interpreter(
-            loadModel(context),
+            loadTfliteModel(context, MODEL_FILE),
             Interpreter.Options().apply {
                 setNumThreads(numThreads)
             }
@@ -171,21 +168,6 @@ class SignLightDetector(
             iouThreshold,
             MAX_DETECTIONS
         )
-    }
-
-    private fun loadModel(context: Context): MappedByteBuffer {
-
-        context.assets.openFd(MODEL_FILE).use { fileDescriptor ->
-
-            FileInputStream(fileDescriptor.fileDescriptor).use { inputStream ->
-
-                return inputStream.channel.map(
-                    FileChannel.MapMode.READ_ONLY,
-                    fileDescriptor.startOffset,
-                    fileDescriptor.declaredLength
-                )
-            }
-        }
     }
 
     companion object {

@@ -4,67 +4,73 @@
 
 Tên đề tài: **Hệ thống cảnh báo va chạm và nhận diện biển báo cho ô tô dựa trên camera hành trình**.
 
-Luồng chính dự kiến: camera RGB phía trước → YOLO11-dist → ByteTrack/DeepSORT → vận tốc tương đối → TTC → đánh giá nguy cơ → cảnh báo thích ứng → HUD/âm thanh. Biển báo và đèn giao thông là nhánh song song. Lane/drivable-area là hướng mở rộng.
+Luồng nhánh va chạm đã cài trong mã (2026-11-10): camera RGB phía trước → YOLO11n COCO (6 lớp) → tracking IoU → khoảng cách lỗ kim `d = f × H / h` (tiêu cự hiệu chỉnh một lần) → cảnh báo khoảng cách theo quy tắc 2 giây → cảnh báo TTC → đếm xe theo hành trình → backend. Biển báo và đèn giao thông là nhánh song song. Lane/drivable-area là hướng mở rộng, không thuộc phạm vi.
 
-Repository `D:\my_git\Doan` gồm app Android Kotlin/Compose/CameraX, backend `backend/` (FastAPI, SQLAlchemy, PostgreSQL; bảng `trips`, `warning_events`) và notebook biển báo/fine-tune. App đã có GPS và tốc độ, cảnh báo giọng nói tiếng Việt và rung hai mức `ATTENTION`/`DANGER`, đồng bộ hành trình với backend và hàng đợi cảnh báo offline (Room + WorkManager).
+Repository `D:\my_git\Doan` gồm app Android Kotlin/Compose/CameraX, backend `backend/` (FastAPI, SQLAlchemy, PostgreSQL; bảng `trips`, `warning_events`) và notebook biển báo. App đã có GPS và tốc độ, cảnh báo giọng nói tiếng Việt và rung hai mức `ATTENTION`/`DANGER`, đồng bộ hành trình với backend và hàng đợi cảnh báo offline (Room + WorkManager).
 
-App đã chạy model biển báo/đèn `sign_light_v3.tflite` (64 lớp, có `DP.127`/`DP.135`; lớp `sign_other` bị bỏ qua) (LiteRT, `detection/SignLightDetector.kt`) trên camera, hiển thị trên HUD và phát cảnh báo `RED_LIGHT`/`OVER_SPEED`; nút thử cảnh báo trong Settings đã bỏ. Nhánh va chạm chưa có: không có detection phương tiện, độ sâu, tracking hay TTC. Camera preview hay cảnh báo giọng nói không đồng nghĩa đã có suy luận mô hình. Bốn mức cảnh báo trong `workflow.md` là thiết kế dự kiến, khác hai mức đang có trong app. Đọc mã thực tế trước khi mô tả một chức năng là đã hoàn thành. Model runtime Android và tracker cuối cùng chưa được chốt trong tài liệu này.
+Nhánh biển báo/đèn: model `sign_light_v3.tflite` (64 lớp, có `DP.127`/`DP.135`; lớp `sign_other` bị bỏ qua) chạy bằng LiteRT (`detection/SignLightDetector.kt`), hiển thị trên HUD và phát cảnh báo `RED_LIGHT`/`OVER_SPEED`.
 
-Mô hình tham chiếu tại `D:\my_git\yolo11-distance-estimation`, nguồn https://github.com/daflh/yolo11-distance-estimation. Checkpoint dự kiến: `yolo11n-dist_ep200 (1).pt` tại thư mục đó. Không thay checkpoint bằng `yolo11n.pt` tiêu chuẩn vì sẽ mất nhánh distance. Không sửa repo tham chiếu khi nhiệm vụ chỉ yêu cầu tài liệu trong Doan.
+Nhánh va chạm: mã nằm trong `app/src/main/java/com/example/drivingassistant/collision/` (logic thuần Kotlin) và `detection/VehicleDetector.kt`, `detection/VehicleAnalyzer.kt`. Hai mức cảnh báo thực dùng là `ATTENTION`/`DANGER`; kế hoạch bốn mức cũ **không được chọn**. Tình trạng kiểm chứng:
+
+- Có: 67 unit test JVM (44 mới cho `collision/`, 4 mới cho màn lịch sử, 19 cũ), đã qua; file model `app/src/main/assets/vehicle_yolo11n.tflite` (Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32), APK debug build được kèm model.
+- **Chưa**: chạy trên điện thoại; đo sai số khoảng cách thật; chạy migration `backend/sql/003_trip_vehicle_counts.sql`.
+- Mọi ngưỡng và bảng `H` dưới đây là giá trị khởi đầu, **chưa hiệu chỉnh**. Không mô tả chúng như kết quả đã kiểm chứng và không bịa số liệu đánh giá.
+
+Camera preview hay cảnh báo giọng nói không đồng nghĩa đã có suy luận mô hình. Đọc mã thực tế trước khi mô tả một chức năng là đã hoàn thành.
+
+**Phương án đã bỏ:** YOLO11-dist (fine-tune trên PHENIKAA, dự đoán `Z_camera`) bị thay hẳn theo quyết định của người dùng. Notebook `kaggle/` và bản mã tham chiếu `D:\my_git\yolo11-distance-estimation` giữ trên đĩa làm lịch sử, không còn là kế hoạch; không sửa chúng và không dùng số KITTI của tác giả (MAE 0.981 m, MRE 4.48%) cho đồ án này.
 
 ## Ranh giới đóng góp
 
-- Kế thừa detection, bbox, head khoảng cách và loss từ tác giả; fine-tune trên PHENIKAA.
-- Nhóm xây dựng converter dữ liệu, tích hợp tracker, ước lượng chuyển động, TTC, logic nguy cơ, cảnh báo, lưu trữ và giao diện.
-- Không mô tả tracking, TTC hoặc cảnh báo là đóng góp đã có sẵn của YOLO11-dist. Fork chứa tiện ích tracker Ultralytics không có nghĩa hệ thống TTC đã tồn tại.
-- Không mô tả mô hình ước lượng khoảng cách là do nhóm tự thiết kế từ đầu.
+- Model phát hiện là YOLO11n pretrained trên COCO của Ultralytics, **nhóm không huấn luyện hay fine-tune**. Không mô tả detection là đóng góp của nhóm.
+- Nhóm xây dựng: tracking IoU, ước lượng khoảng cách lỗ kim và hiệu chỉnh tiêu cự, làm mượt/ước lượng tốc độ tiếp cận, TTC, logic nguy cơ (vùng làn, quy tắc 2 giây), đếm xe, backend (`vehicle_counts`, `/stats/vehicles`) và giao diện.
+- Không mô tả khoảng cách là kết quả đã đo chính xác khi chưa có phép đo thật (xem `workflow.md` mục C).
 
 ## Các quy ước cố định
 
+Theo mã trong `collision/`.
+
 | Thành phần | Quy ước |
 | --- | --- |
-| Camera huấn luyện | PHENIKAA `CAM_P_F` |
-| ID mục tiêu | `0: Car`, `1: Rider`, `2: Pedestrian` |
-| Nhãn | `class_id x_center y_center width height dx dy dz` |
-| Bbox | YOLO xywh chuẩn hóa theo kích thước ảnh |
-| Tọa độ | `dx, dy, dz = X_camera, Y_camera, Z_camera`, mét |
-| Nhãn học khoảng cách | `dz = Z_camera`, không phải chuẩn Euclidean |
-| Phạm vi | `0 < dz <= 100` m |
-| Task / cấu hình | `dist`, `use_euclidean=False`, `max_dist=100.0` |
-| Đầu ra khoảng cách | Một scalar cho mỗi detection, không phải vector XYZ |
-| Chia dữ liệu | Theo sequence; không trộn frame cùng sequence giữa các tập |
+| Model | `vehicle_yolo11n.tflite`, YOLO11n COCO 80 lớp, float32, `imgsz=640` |
+| Lớp giữ lại (COCO id) | `0 person`, `1 bicycle`, `2 car`, `3 motorcycle`, `5 bus`, `7 truck`; lớp khác bị bỏ |
+| Chiều cao thực `H` (m) | ô tô 1.5; xe máy 1.6; xe tải 3.0; người 1.65; xe buýt 3.2 (nhóm chọn); xe đạp 1.6 tính cả người đạp (nhóm chọn). Chưa kiểm chứng |
+| Hộp | `NormBox(left, top, right, bottom)` chuẩn hóa 0..1 theo khung hình đã xoay đúng chiều, đã bỏ letterbox (cùng quy ước `Detection.box`) |
+| Chiều cao hộp `h` | `(bottom - top) × frameHeight`, pixel của khung hình đưa vào model |
+| Khoảng cách | `d = f × H / h` (mét); `f` tính theo pixel của khung hình đưa vào model |
+| Khoảng cách không đo | Hộp chạm mép trên/dưới (margin 0.005), `h < 8` px, hoặc `d > 150` m |
+| Tiêu cự mặc định | `f = 0.75 × cạnh dài ảnh camera` khi chưa hiệu chỉnh; hiệu chỉnh lưu `AppSettings.calibratedFocalPx` (`SharedPreferences` khóa `focal_length_px`) |
+| Nhóm ghép track | {người}, {xe đạp, xe máy}, {ô tô, xe buýt, xe tải}; IoU ≥ 0.25, xác nhận sau 3 lần thấy, xoá khi mất > 1000 ms |
+| Vùng làn trước mặt | Hình thang cố định (`FrontZone`): đường chân trời `y = 0.40`, nửa bề rộng 0.30 ở đáy ảnh và 0.06 ở chân trời; đối tượng trong vùng khi đáy hộp dưới chân trời và tâm ngang hộp nằm trong bề rộng ở độ cao đáy hộp |
+| Thời gian | Timestamp cảm biến camera (`ImageInfo.timestamp`), không dùng FPS danh nghĩa |
+| Đếm | `vehicle_counts` gồm `motorcycle, car, truck, bus, bicycle`; không đếm người; `null` = không đếm, khác 0 xe |
+| Mức cảnh báo | Hai mức `ATTENTION`, `DANGER` |
 
-Không lấy trực tiếp trục Z của annotation nguồn khi chưa biến đổi sang camera. Không mặc định tên trường, hướng extrinsic, quy ước quaternion hay điểm tham chiếu hộp 3D của PHENIKAA khi chưa xem annotation mẫu và devkit. Lưu quyết định về điểm tham chiếu để nhãn nhất quán và so sánh với KITTI có ý nghĩa.
+Giả định vùng làn: điện thoại gắn giữa kính lái, camera nhìn thẳng về trước; chưa hiệu chỉnh theo góc gắn.
 
-Rider theo taxonomy PHENIKAA; kiểm tra annotation để biết chính xác hộp bao người, phương tiện hay tổ hợp. Không tự tách/gộp lớp hoặc bổ sung Truck/Bus vào Car.
+## Các vị trí cần đọc trong mã
 
-## Các vị trí cần đọc trong fork
-
-Các đường dẫn sau tương đối với `D:\my_git\yolo11-distance-estimation`:
+Tương đối với `app/src/main/java/com/example/drivingassistant/`:
 
 | File | Nội dung cần đối chiếu |
 | --- | --- |
-| `README.md` | Ý tưởng, định dạng nhãn, checkpoint, số liệu KITTI |
-| `ultralytics/nn/modules/head.py` | `Dist`, nhánh `cv4`, `geo_embed`, chiều cao và đường chéo bbox |
-| `ultralytics/utils/loss.py` | `v8DistLoss`, chọn Z/Euclidean, chuẩn hóa theo `max_dist` |
-| `ultralytics/models/yolo/distance/train.py` | `DistTrainer`, dựng mô hình với số lớp từ dataset |
-| `ultralytics/models/yolo/distance/val.py` | Ghép dự đoán, nhãn khoảng cách và khôi phục đơn vị |
-| `ultralytics/models/yolo/distance/predict.py` | `DistPredictor`, đầu ra khoảng cách về mét |
-| `ultralytics/data/dataset.py` | Nhãn khoảng cách, collate và `close_dist_sensitive` |
-| `ultralytics/cfg/default.yaml` | `max_dist`, `use_euclidean`, hệ số loss `dist` |
-| `ultralytics/cfg/datasets/KITTI.yaml` | ID lớp KITTI tham chiếu |
-| `test.py` | Ví dụ của tác giả; có đường dẫn máy tác giả và callback telemetry |
+| `collision/VehicleClass.kt` | 6 lớp, COCO id, `H`, khóa API, nhóm ghép track |
+| `collision/VehicleFrame.kt` | `NormBox`, `VehicleDetection`, `VehicleFrame` (timestamp, kích thước khung, cạnh dài ảnh nguồn) |
+| `collision/VehicleTracker.kt` | Ghép IoU, xác nhận, xoá track, lớp theo tổng confidence |
+| `collision/DistanceEstimator.kt` | `d = f × H / h`, tiêu cự mặc định, `focalFromKnownDistance` |
+| `collision/DistanceHistory.kt` | EMA, loại mẫu lệch, độ dốc bình phương tối thiểu, `MotionState`, `TtcStatus` |
+| `collision/FrontZone.kt` | Vùng làn trước mặt |
+| `collision/CollisionRiskEvaluator.kt` | Xe phía trước, quy tắc 2 giây, ngưỡng TTC |
+| `collision/VehicleCounter.kt` | Đếm khi track được xác nhận |
+| `collision/CollisionPipeline.kt`, `CollisionSceneState.kt` | Ghép các bước, trạng thái mỗi khung hình |
+| `detection/VehicleDetector.kt`, `VehicleAnalyzer.kt` | Nạp model, hậu xử lý, chạy song song model biển báo |
 
-Ưu tiên mã thực tế nếu README gốc có sai khác: trong head `cv2` hồi quy bbox và `cv3` phân lớp, dù README gốc mô tả ngược hai nhánh này.
-
-Tác giả gọi loss là WMSE ưu tiên vật thể gần. Bản local đang dùng `nn.MSELoss()` với reduction mặc định trước khi nhân trọng số `1 / (target_dist + 0.05)`. Không tự viết lại thành MSE từng phần tử, thay công thức hay tuyên bố đó là công thức từng mẫu đã xác minh. Ghi nhận khác biệt khi phân tích, và giữ nguyên implementation trong thí nghiệm kế thừa đã chốt.
-
-Nhãn file giữ nguyên mét. Loss chia target cho `max_dist`; predictor/validator nhân dự đoán lại với `max_dist`. Không chuẩn hóa hai lần hoặc khôi phục đơn vị hai lần. Kiểm tra lại nếu dùng ONNX/NCNN hoặc backend khác vì đầu ra tensor thô có thể khác API Python.
+Ưu tiên mã thực tế nếu tài liệu khác sai lệch. Cảnh báo `COLLISION`/`DISTANCE` gửi backend qua `POST /trips/{id}/warnings`; hợp đồng đầy đủ ở `docs/ai-output-interface.md`.
 
 ## Nguyên tắc làm việc
 
 1. Đọc yêu cầu, `git status` và tài liệu liên quan. Giữ nguyên file đang sửa hoặc file chưa được theo dõi của người dùng.
 2. Chỉ chỉnh phần thuộc nhiệm vụ được giao. Trong nhiệm vụ tài liệu, không refactor app hoặc sửa môi trường để làm tài liệu trông hoàn chỉnh.
-3. Không ghi dataset, weights, token, đường dẫn bí mật hay log lớn vào Git. Không chạy callback gửi telemetry khi chưa được yêu cầu.
+3. Không ghi dataset, checkpoint huấn luyện (`.pt`), token, đường dẫn bí mật hay log lớn vào Git. Ngoại lệ: model `.tflite` app dùng trong `app/src/main/assets/` được commit (người dùng chọn 2026-11-10). Không chạy callback gửi telemetry khi chưa được yêu cầu.
 4. Không chạy huấn luyện dài, tải toàn bộ dataset hoặc thay môi trường Python chỉ để kiểm tra tài liệu.
 5. Kết thúc bằng danh sách file thay đổi, nội dung chính và kiểm tra đã thực hiện; nêu rõ phần chưa chạy/chưa xác minh.

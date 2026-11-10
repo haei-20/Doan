@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -40,45 +39,6 @@ import com.example.drivingassistant.ui.theme.StatusDanger
 // Nền mờ chung cho các khối HUD nằm trên camera
 internal val HudBackground = Color(0xCC0B0F14)
 internal val HudBorder = Color(0x33FFFFFF)
-
-@Composable
-internal fun SpeedPanel(
-    // null: chưa có tín hiệu GPS
-    speedKmh: Int?,
-    scale: Float,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .widthIn(min = (112 * scale).dp)
-            .background(HudBackground, RoundedCornerShape((22 * scale).dp))
-            .border(
-                width = 1.dp,
-                color = HudBorder,
-                shape = RoundedCornerShape((22 * scale).dp)
-            )
-            .padding(
-                horizontal = (16 * scale).dp,
-                vertical = (10 * scale).dp
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = speedKmh?.toString() ?: "--",
-            color = Color.White,
-            fontSize = (52 * scale).sp,
-            fontWeight = FontWeight.Black,
-            lineHeight = (54 * scale).sp
-        )
-
-        Text(
-            text = "km/h",
-            color = Color.White.copy(alpha = 0.7f),
-            fontSize = (13 * scale).sp,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
 
 /**
  * Cột đèn giao thông nằm ngang: đèn nào đang sáng thì phát sáng,

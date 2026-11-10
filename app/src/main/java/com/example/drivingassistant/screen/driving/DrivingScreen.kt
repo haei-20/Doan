@@ -318,16 +318,6 @@ fun DrivingScreen(
                     .padding(edge)
             ) {
 
-                // ----- Góc trên trái: tốc độ -----
-                // Biển giới hạn tốc độ không ghim cố định trên màn hình mà hiện thẻ
-                // như các biển khác, chỉ giữ lâu hơn (xem TrafficSceneTracker)
-                SpeedPanel(
-                    // Chưa có vị trí thì hiện "--" thay vì 0 km/h
-                    speedKmh = gpsData.latitude?.let { gpsData.speedKmh.toInt() },
-                    scale = scale,
-                    modifier = Modifier.align(Alignment.TopStart)
-                )
-
                 // ----- Góc trên phải: đèn giao thông -----
                 Column(
                     modifier = Modifier.align(Alignment.TopEnd),
@@ -348,13 +338,13 @@ fun DrivingScreen(
                 }
 
                 // ----- Giữa phía trên: cảnh báo và thông báo -----
-                // Màn hình dọc thì đẩy xuống dưới hàng tốc độ để không đè lên nhau
+                // Chừa chỗ cho đèn giao thông ở góc trên phải để không đè lên nhau
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(
-                            top = if (isLandscape) 0.dp else (120 * scale).dp,
-                            start = if (isLandscape) (230 * scale).dp else 0.dp,
+                            top = if (isLandscape) 0.dp else (56 * scale).dp,
+                            start = if (isLandscape) (150 * scale).dp else 0.dp,
                             end = if (isLandscape) (150 * scale).dp else 0.dp
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,

@@ -80,4 +80,13 @@ interface ApiService {
     suspend fun getTripWarnings(
         @Path("tripId") tripId: Long
     ): List<WarningResponse>
+
+    // ----- Thống kê -----
+
+    @GET("stats/warnings")
+    suspend fun getWarningStats(): WarningStatsResponse
+
+
+    @GET("stats/vehicles")
+    suspend fun getVehicleStats(): VehicleStatsResponse
 }

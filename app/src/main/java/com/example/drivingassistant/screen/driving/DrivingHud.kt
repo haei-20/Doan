@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.drivingassistant.collision.CollisionSceneState
+import com.example.drivingassistant.collision.TtcStatus
 import com.example.drivingassistant.detection.TrafficLightColor
 import com.example.drivingassistant.model.WarningSeverity
 import com.example.drivingassistant.ui.theme.LightGreen
@@ -33,6 +35,7 @@ import com.example.drivingassistant.ui.theme.LightRed
 import com.example.drivingassistant.ui.theme.LightYellow
 import com.example.drivingassistant.ui.theme.StatusAttention
 import com.example.drivingassistant.ui.theme.StatusDanger
+import java.util.Locale
 
 /*
  * Các khối hiển thị (HUD) trên màn hình lái xe.
@@ -139,6 +142,90 @@ internal fun TrafficLightIndicator(
                     )
             )
         }
+    }
+}
+
+private val VietnameseLocale = Locale.forLanguageTag("vi")
+
+/**
+ * Xe phía trước: khoảng cách, TTC (khi đang lại gần) và số xe đã đếm trong hành trình.
+ * Viền và chữ khoảng cách đổi màu theo mức nguy cơ: đỏ (va chạm nguy hiểm),
+ * hổ phách (va chạm mức chú ý hoặc thiếu khoảng cách an toàn), trắng (bình thường).
+ */
+@Composable
+internal fun LeadVehiclePanel(
+    scene: CollisionSceneState,
+    scale: Float,
+    modifier: Modifier = Modifier
+) {
+    val lead = scene.leadVehicle
+    val distance = lead?.motion?.distanceMeters
+
+    val accent =
+        when {
+            scene.collisionRisk?.severity == WarningSeverity.DANGER -> StatusDanger
+            scene.collisionRisk != null || scene.distanceRisk != null -> StatusAttention
+            else -> Color.White
+        }
+
+    val leadText =
+        if (distance != null) {
+            String.format(VietnameseLocale, "Xe trước %.0f m", distance)
+        } else {
+            "Chưa thấy xe phía trước"
+        }
+
+    val ttcSeconds =
+        lead?.motion
+            ?.takeIf { it.ttcStatus == TtcStatus.VALID }
+            ?.ttcSeconds
+
+    Column(
+        modifier = modifier
+            .widthIn(max = (200 * scale).dp)
+            .background(HudBackground, RoundedCornerShape((16 * scale).dp))
+            .border(
+                width = if (accent == Color.White) 1.dp else 2.dp,
+                color = if (accent == Color.White) HudBorder else accent,
+                shape = RoundedCornerShape((16 * scale).dp)
+            )
+            .padding(
+                horizontal = (12 * scale).dp,
+                vertical = (8 * scale).dp
+            ),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy((2 * scale).dp)
+    ) {
+        Text(
+            text = leadText,
+            color = accent,
+            fontSize = (18 * scale).sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        if (ttcSeconds != null) {
+            Text(
+                text = String.format(VietnameseLocale, "TTC %.1f s", ttcSeconds),
+                color = accent,
+                fontSize = (15 * scale).sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        if (scene.focal?.calibrated == false) {
+            Text(
+                text = "chưa hiệu chỉnh",
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = (11 * scale).sp
+            )
+        }
+
+        Text(
+            text = "Đã đếm: ${scene.vehicleCounts.values.sum()} xe",
+            color = Color.White.copy(alpha = 0.8f),
+            fontSize = (13 * scale).sp,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 

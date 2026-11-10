@@ -65,12 +65,16 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.example.drivingassistant.collision.CollisionSceneState
+import com.example.drivingassistant.collision.CollisionWarnings
+import com.example.drivingassistant.collision.VehicleFrame
 import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.detection.DetectionResult
 import com.example.drivingassistant.detection.SignLightAnalyzer
 import com.example.drivingassistant.detection.TrafficLightColor
 import com.example.drivingassistant.detection.TrafficSceneState
 import com.example.drivingassistant.detection.TrafficSignCatalog
+import com.example.drivingassistant.detection.VehicleAnalyzer
 import com.example.drivingassistant.model.GpsData
 import com.example.drivingassistant.model.GpsStatus
 import com.example.drivingassistant.model.WarningSeverity
@@ -78,6 +82,7 @@ import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.TripEndRequest
 import com.example.drivingassistant.network.TripSession
 import com.example.drivingassistant.network.TripSummary
+import com.example.drivingassistant.network.VehicleCountsDto
 import com.example.drivingassistant.network.WarningSender
 import com.example.drivingassistant.service.LocationTracker
 import com.example.drivingassistant.service.TripStatsTracker
@@ -205,6 +210,58 @@ fun DrivingScreen(
         mutableStateOf<ActiveAlert?>(null)
     }
 
+    // Kết quả nhánh va chạm (model xe). vehicleProcessed = đã xử lý ít nhất 1 khung hình,
+    // tức model xe thực sự chạy; chưa có thì số xe gửi backend là null, không phải 0
+    var vehicleFrame by remember {
+        mutableStateOf<VehicleFrame?>(null)
+    }
+
+    var collisionState by remember {
+        mutableStateOf(CollisionSceneState())
+    }
+
+    var vehicleProcessed by remember {
+        mutableStateOf(false)
+    }
+
+    var vehicleError by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    // Hiện banner + gửi backend, dùng chung cho nhánh biển báo và nhánh va chạm
+    val onAlertShown = { message: String, severity: WarningSeverity ->
+        warningCount++
+
+        activeAlert = ActiveAlert(
+            id = (activeAlert?.id ?: 0L) + 1,
+            message = message,
+            severity = severity
+        )
+    }
+
+    val onSendWarning = {
+            warningType: String,
+            severity: WarningSeverity,
+            message: String,
+            confidence: Float?,
+            details: Map<String, Any> ->
+
+        coroutineScope.launch {
+            WarningSender.sendWarning(
+                context = context.applicationContext,
+                warningType = warningType,
+                severity = severity.name,
+                message = message,
+                speedKmh = gpsData.speedKmh.toDouble(),
+                latitude = gpsData.latitude,
+                longitude = gpsData.longitude,
+                confidence = confidence?.toDouble(),
+                details = details
+            )
+        }
+        Unit
+    }
+
     val signLightAnalyzer = remember {
         SignLightAnalyzer(
             context = context.applicationContext,
@@ -214,39 +271,6 @@ fun DrivingScreen(
             onResult = { result, state ->
                 detectionResult = result
                 sceneState = state
-
-                val onAlertShown = { message: String, severity: WarningSeverity ->
-                    warningCount++
-
-                    activeAlert = ActiveAlert(
-                        id = (activeAlert?.id ?: 0L) + 1,
-                        message = message,
-                        severity = severity
-                    )
-                }
-
-                val onSendWarning = {
-                        warningType: String,
-                        severity: WarningSeverity,
-                        message: String,
-                        confidence: Float?,
-                        details: Map<String, Any> ->
-
-                    coroutineScope.launch {
-                        WarningSender.sendWarning(
-                            context = context.applicationContext,
-                            warningType = warningType,
-                            severity = severity.name,
-                            message = message,
-                            speedKmh = gpsData.speedKmh.toDouble(),
-                            latitude = gpsData.latitude,
-                            longitude = gpsData.longitude,
-                            confidence = confidence?.toDouble(),
-                            details = details
-                        )
-                    }
-                    Unit
-                }
 
                 handleTrafficWarnings(
                     state = state,
@@ -263,9 +287,55 @@ fun DrivingScreen(
         )
     }
 
-    DisposableEffect(signLightAnalyzer) {
+    val vehicleAnalyzer = remember {
+        VehicleAnalyzer(
+            context = context.applicationContext,
+
+            egoSpeedKmh = { gpsData.speedKmh },
+
+            calibratedFocalPx = { AppSettings.calibratedFocalPx },
+
+            onResult = { frame, state ->
+                vehicleFrame = frame
+                collisionState = state
+                vehicleProcessed = true
+
+                val warning =
+                    CollisionWarnings.decide(state, gpsData.speedKmh)
+
+                if (warning != null) {
+                    val played =
+                        warningNotifier.notifyWarning(
+                            warningKey = warning.key,
+                            message = warning.message,
+                            severity = warning.severity,
+                            cooldownMs = warning.cooldownMs
+                        )
+
+                    if (played) {
+                        onAlertShown(warning.message, warning.severity)
+
+                        onSendWarning(
+                            warning.warningType,
+                            warning.severity,
+                            warning.message,
+                            warning.confidence,
+                            warning.details
+                        )
+                    }
+                }
+            },
+
+            onError = { message ->
+                vehicleError = message
+            }
+        )
+    }
+
+    DisposableEffect(signLightAnalyzer, vehicleAnalyzer) {
         onDispose {
             signLightAnalyzer.close()
+            vehicleAnalyzer.close()
             warningNotifier.release()
         }
     }
@@ -299,6 +369,14 @@ fun DrivingScreen(
                         nowMs = SystemClock.elapsedRealtime()
                     )
 
+                // null: model xe không chạy trong hành trình này (khác với 0 xe)
+                val vehicleCounts =
+                    if (vehicleProcessed) {
+                        VehicleCountsDto.from(collisionState.vehicleCounts)
+                    } else {
+                        null
+                    }
+
                 RetrofitClient.api.endTrip(
                     tripId = tripId,
                     request = TripEndRequest(
@@ -315,7 +393,9 @@ fun DrivingScreen(
 
                         averageSpeedKmh = stats.averageSpeedKmh,
 
-                        maxSpeedKmh = stats.maxSpeedKmh
+                        maxSpeedKmh = stats.maxSpeedKmh,
+
+                        vehicleCounts = vehicleCounts
                     )
                 )
 
@@ -323,7 +403,8 @@ fun DrivingScreen(
                     TripSummary(
                         tripId = tripId,
                         stats = stats,
-                        warningCount = warningCount
+                        warningCount = warningCount,
+                        vehicleCounts = vehicleCounts
                     )
                 )
 
@@ -374,13 +455,19 @@ fun DrivingScreen(
             CameraPreview(
                 modifier = Modifier.fillMaxSize(),
                 analysisExecutor = signLightAnalyzer.executor,
-                onFrame = signLightAnalyzer::analyze
+                onFrame = { frame ->
+                    // Nhánh va chạm chạy luồng riêng, nhánh biển báo chạy ngay trên luồng này
+                    vehicleAnalyzer.offer(frame)
+                    signLightAnalyzer.analyze(frame.bitmap)
+                }
             )
 
             // Khung các biển báo / đèn nhận diện được (tắt được trong Cài đặt)
             if (AppSettings.showDetections) {
                 DetectionOverlay(
                     result = detectionResult,
+                    vehicleFrame = vehicleFrame.takeIf { vehicleProcessed },
+                    scene = collisionState.takeIf { vehicleProcessed },
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -445,6 +532,14 @@ fun DrivingScreen(
                             scale = scale
                         )
                     }
+
+                    // Xe phía trước chỉ hiện khi model xe đang chạy
+                    if (vehicleProcessed) {
+                        LeadVehiclePanel(
+                            scene = collisionState,
+                            scale = scale
+                        )
+                    }
                 }
 
                 // ----- Giữa phía trên: cảnh báo và thông báo -----
@@ -453,9 +548,9 @@ fun DrivingScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(
-                            top = if (isLandscape) 0.dp else (120 * scale).dp,
+                            top = if (isLandscape) 0.dp else ((if (vehicleProcessed) 170 else 120) * scale).dp,
                             start = if (isLandscape) (230 * scale).dp else 0.dp,
-                            end = if (isLandscape) (150 * scale).dp else 0.dp
+                            end = if (isLandscape) ((if (vehicleProcessed) 220 else 150) * scale).dp else 0.dp
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
@@ -486,6 +581,13 @@ fun DrivingScreen(
                             text = message,
                             scale = scale,
                             color = StatusDanger
+                        )
+                    }
+
+                    vehicleError?.let { message ->
+                        HudNotice(
+                            text = message,
+                            scale = scale
                         )
                     }
                 }

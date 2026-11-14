@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.example.drivingassistant.collision.CameraGeometry
 
 enum class ThemeMode {
     SYSTEM,
@@ -23,12 +24,20 @@ object AppSettings {
     private const val KEY_VOICE_ALERTS = "voice_alerts"
     private const val KEY_SHOW_DETECTIONS = "show_detections"
     private const val KEY_FOCAL_LENGTH_PX = "focal_length_px"
+    private const val KEY_CAMERA_HEIGHT_M = "camera_height_m"
+    private const val KEY_HORIZON_OFFSET_PX = "horizon_offset_px"
+    private const val KEY_HORIZON_LANDSCAPE = "horizon_landscape"
 
     private var prefs: SharedPreferences? = null
 
     // Tiêu cự camera (pixel) đã hiệu chỉnh để ước lượng khoảng cách d = f × H / h.
     // null: chưa hiệu chỉnh, app dùng giá trị mặc định và ghi rõ "chưa hiệu chỉnh"
     var calibratedFocalPx by mutableStateOf<Double?>(null)
+        private set
+
+    // Chiều cao camera và đường chân trời đã hiệu chỉnh, để đo chiều cao thật của từng
+    // đối tượng thay H trung bình của lớp. null: chưa hiệu chỉnh, dùng H của lớp
+    var cameraGeometry by mutableStateOf<CameraGeometry?>(null)
         private set
 
     var themeMode by mutableStateOf(ThemeMode.SYSTEM)
@@ -69,6 +78,38 @@ object AppSettings {
             } else {
                 null
             }
+
+        cameraGeometry =
+            if (
+                preferences.contains(KEY_CAMERA_HEIGHT_M) &&
+                preferences.contains(KEY_HORIZON_OFFSET_PX) &&
+                preferences.contains(KEY_HORIZON_LANDSCAPE)
+            ) {
+                CameraGeometry(
+                    cameraHeightMeters = preferences.getFloat(KEY_CAMERA_HEIGHT_M, 0f).toDouble(),
+                    horizonOffsetPx = preferences.getFloat(KEY_HORIZON_OFFSET_PX, 0f).toDouble(),
+                    landscape = preferences.getBoolean(KEY_HORIZON_LANDSCAPE, false)
+                )
+            } else {
+                null
+            }
+    }
+
+    /** value = null: xoá hiệu chỉnh vị trí camera, quay về H trung bình của lớp. */
+    fun updateCameraGeometry(value: CameraGeometry?) {
+        cameraGeometry = value
+
+        prefs?.edit()?.apply {
+            if (value == null) {
+                remove(KEY_CAMERA_HEIGHT_M)
+                remove(KEY_HORIZON_OFFSET_PX)
+                remove(KEY_HORIZON_LANDSCAPE)
+            } else {
+                putFloat(KEY_CAMERA_HEIGHT_M, value.cameraHeightMeters.toFloat())
+                putFloat(KEY_HORIZON_OFFSET_PX, value.horizonOffsetPx.toFloat())
+                putBoolean(KEY_HORIZON_LANDSCAPE, value.landscape)
+            }
+        }?.apply()
     }
 
     /** value = null: xoá hiệu chỉnh, quay về tiêu cự mặc định. */

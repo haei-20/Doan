@@ -119,4 +119,28 @@ class DistanceHistoryTest {
         assertEquals(TtcStatus.NO_DISTANCE, state.ttcStatus)
         assertNull(state.distanceMeters)
     }
+
+    @Test
+    fun rescaleKeepsTtcAndScalesDistance() {
+        val history = DistanceHistory()
+        var state = MotionState()
+
+        for (i in 0..10) {
+            state = history.update(i * 100L, 20.0 - 0.5 * i)
+        }
+
+        val before = state
+
+        // H của đối tượng đổi từ 1,65 m sang 1,1 m: mọi khoảng cách cũ nhân 2/3
+        history.rescale(1.1 / 1.65)
+        val after = history.state
+
+        assertEquals(before.distanceMeters!! * 1.1 / 1.65, after.distanceMeters!!, 1e-9)
+        assertEquals(before.closingSpeedMps!! * 1.1 / 1.65, after.closingSpeedMps!!, 1e-9)
+        assertEquals(before.ttcSeconds!!, after.ttcSeconds!!, 1e-9)
+
+        // Mẫu tiếp theo theo H mới nối liền chuỗi cũ, tốc độ tiếp cận không nhảy
+        val next = history.update(1100L, (20.0 - 0.5 * 11) * 1.1 / 1.65)
+        assertEquals(5.0 * 1.1 / 1.65, next.closingSpeedMps!!, 0.05)
+    }
 }

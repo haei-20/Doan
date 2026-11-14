@@ -129,7 +129,12 @@ fun SettingsScreen(
                             title = "Hiệu chỉnh khoảng cách",
                             description =
                                 if (focal != null) {
-                                    "Đã hiệu chỉnh (f = ${focal.roundToInt()} px)"
+                                    "Đã hiệu chỉnh (f = ${focal.roundToInt()} px" +
+                                            (if (AppSettings.cameraGeometry != null) {
+                                                ", đo chiều cao từng đối tượng)"
+                                            } else {
+                                                ")"
+                                            })
                                 } else {
                                     "Chưa hiệu chỉnh, đang dùng ước lượng mặc định"
                                 },

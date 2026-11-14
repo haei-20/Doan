@@ -2,7 +2,7 @@
 
 ## Tóm tắt
 
-App đã có nhánh va chạm theo phương pháp 7 bước: YOLO11n COCO (6 lớp) → tracking IoU → khoảng cách `d = f × H / h` → cảnh báo khoảng cách theo quy tắc 2 giây → cảnh báo TTC → đếm xe theo hành trình → gửi backend. Phương án YOLO11-dist/PHENIKAA cũ đã bỏ. Code, model và tài liệu đã xong, 67 unit test qua, APK debug build được. **Chưa chạy trên điện thoại và chưa nối với backend thật.** Muốn nối được, người giữ backend phải chạy migration 003 và khởi động lại backend (mục "Việc cần làm").
+App đã có nhánh va chạm theo phương pháp 7 bước: YOLO11n COCO (6 lớp) → tracking IoU → khoảng cách `d = f × H / h` → cảnh báo khoảng cách theo quy tắc 2 giây → cảnh báo TTC → đếm xe theo hành trình → gửi backend. Phương án YOLO11-dist/PHENIKAA cũ đã bỏ. Code, model và tài liệu đã xong, 83 unit test qua, APK debug build được. **Chưa chạy trên điện thoại và chưa nối với backend thật.** Muốn nối được, người giữ backend phải chạy migration 003 và khởi động lại backend (mục "Việc cần làm").
 
 ## Đã làm
 
@@ -13,7 +13,7 @@ App đã có nhánh va chạm theo phương pháp 7 bước: YOLO11n COCO (6 l�
 | Chạy model | Model xe chạy song song model biển báo trên luồng riêng; thiếu model thì nhánh này tắt, biển báo vẫn chạy | `detection/VehicleDetector.kt`, `detection/VehicleAnalyzer.kt`, `detection/TfliteModels.kt` |
 | Màn lái xe | Khung xe + khoảng cách + TTC trên camera, hình thang vùng làn, ô "Xe trước … m / TTC … s / Đã đếm … xe", cảnh báo giọng nói + rung | `screen/driving/DrivingScreen.kt`, `DrivingHud.kt`, `widget/DetectionOverlay.kt`, `widget/CameraPreview.kt` |
 | Cảnh báo | `COLLISION` (DANGER < 1.5 s, ATTENTION < 3 s), `DISTANCE` (ATTENTION khi gần hơn v × 2 s, chỉ khi ≥ 10 km/h), gửi `POST /trips/{id}/warnings` | `collision/CollisionWarnings.kt` |
-| Hiệu chỉnh | Cài đặt → Hiệu chỉnh khoảng cách: đặt xe ở khoảng cách đã đo, app tính và lưu tiêu cự `f` | `screen/calibration/CalibrationScreen.kt`, `collision/CalibrationMeasurement.kt` |
+| Hiệu chỉnh | Cài đặt → Hiệu chỉnh khoảng cách: đặt xe ở khoảng cách đã đo, app tính và lưu tiêu cự `f`; nhập thêm chiều cao xe mẫu và chiều cao camera thì lưu luôn đường chân trời để đo chiều cao từng đối tượng | `screen/calibration/CalibrationScreen.kt`, `collision/CalibrationMeasurement.kt` |
 | Hiển thị | Số xe theo loại ở màn Tổng kết, Chi tiết hành trình; thẻ "Thống kê" ở màn Lịch sử | `screen/summary/`, `screen/history/`, `network/StatsApiModels.kt` |
 | Backend | Lưu số xe khi kết thúc hành trình, trả `vehicle_counts`, thêm `GET /stats/vehicles` | `backend/app/models.py`, `schemas.py`, `main.py`, `backend/sql/003_trip_vehicle_counts.sql` |
 | Tài liệu | Viết lại theo phương pháp mới | `README.md`, `.claude/project-context.md`, `.claude/workflow.md`, `docs/ai-output-interface.md`, `docs/demo-scenarios.md`, `docs/test-checklist.md` |
@@ -31,7 +31,7 @@ Bảng `trips` thêm 5 cột `INTEGER NULL`: `motorcycle_count`, `car_count`, `t
 
 ## Đã kiểm chứng
 
-- 67/67 unit test JVM qua: 44 mới cho `collision/`, 4 mới cho màn lịch sử, 19 cũ. Thử đảo dấu tốc độ tiếp cận thì 4 test đỏ, nên test bắt được lỗi thật.
+- 83/83 unit test JVM qua: 60 cho `collision/` (16 thêm 2026-11-12 cho chiều cao đo theo track), 4 cho màn lịch sử, 19 cũ. Thử đảo dấu tốc độ tiếp cận thì 4 test đỏ; thử bỏ bước đổi tỉ lệ chuỗi khoảng cách khi `H` đổi thì 3 test đỏ (em bé đứng yên bị báo va chạm giả ở khung 5), nên test bắt được lỗi thật.
 - `gradlew :app:assembleDebug` build được, APK có cả hai model.
 - Model đọc đúng shape và kiểu dữ liệu như trên.
 - Backend: import được, các schema và route `/stats/vehicles` kiểm bằng script, không chạm DB.
@@ -63,7 +63,7 @@ Bảng `trips` thêm 5 cột `INTEGER NULL`: `motorcycle_count`, `car_count`, `t
 ### 2. Người làm app
 
 1. Thêm vào `local.properties` (file này không commit): `api.baseUrl=https://<domain>/`, rồi build và cài lại app.
-2. Gắn điện thoại giữa kính, vào **Cài đặt → Hiệu chỉnh khoảng cách**: đỗ một ô tô đứng yên cách 10–15 m (đo bằng thước), nhập khoảng cách, bấm **Hiệu chỉnh**.
+2. Gắn điện thoại giữa kính, vào **Cài đặt → Hiệu chỉnh khoảng cách**: đỗ một ô tô đứng yên cách 10–15 m (đo bằng thước), nhập khoảng cách, chiều cao thật của xe và chiều cao camera so với mặt đường, bấm **Hiệu chỉnh**.
 3. Thử theo `docs/test-checklist.md` mục V1–V5 và ghi kết quả:
    - Khoảng cách ở 10, 20, 30 m so với thước.
    - TTC: một người đi chậm về phía camera (không thử bằng xe đang chạy).
@@ -82,4 +82,5 @@ Bảng `trips` thêm 5 cột `INTEGER NULL`: `motorcycle_count`, `car_count`, `t
 - Hộp chạm mép trên/dưới ảnh thì không đo khoảng cách, nên xe quá gần sẽ không có số.
 - Xe mất dấu hơn 1 giây rồi xuất hiện lại bị đếm thêm một lần.
 - Cảnh báo khoảng cách cần GPS ≥ 10 km/h (thử trong nhà sẽ không kích hoạt); TTC không phụ thuộc GPS.
-- Chiều cao `H` dùng giá trị trung bình theo lớp: ô tô 1.5 m, xe máy 1.6 m, xe tải 3.0 m, xe buýt 3.2 m, xe đạp 1.6 m, người 1.65 m. Xe thật khác `H` bao nhiêu phần trăm thì khoảng cách lệch bấy nhiêu.
+- Chưa hiệu chỉnh vị trí camera (hoặc track chưa đủ 5 mẫu đo) thì `H` dùng giá trị trung bình theo lớp: ô tô 1.5 m, xe máy 1.6 m, xe tải 3.0 m, xe buýt 3.2 m, xe đạp 1.6 m, người 1.65 m. Xe thật khác `H` bao nhiêu phần trăm thì khoảng cách lệch bấy nhiêu.
+- `H` đo theo track giả định mặt đường phẳng; nhạy với góc nghiêng của xe và với đường chân trời hiệu chỉnh sai; người đứng trên vỉa hè bị báo xa hơn (xem `.claude/workflow.md` mục B).

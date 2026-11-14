@@ -4,6 +4,7 @@ import com.example.drivingassistant.model.WarningSeverity
 
 /**
  * 1 đối tượng đã xác nhận đang thấy ở khung hình hiện tại.
+ * height: chiều cao H đã dùng để tính khoảng cách và nguồn của nó.
  */
 data class TrackedObject(
     val trackId: Int,
@@ -11,7 +12,9 @@ data class TrackedObject(
     val confidence: Float,
     val box: NormBox,
     val inFrontZone: Boolean,
-    val motion: MotionState
+    val motion: MotionState,
+    val height: ObjectHeight =
+        ObjectHeight(vehicleClass.realHeightMeters, HeightSource.CLASS_DEFAULT)
 )
 
 /** Cảnh báo va chạm theo TTC (bước 5). */
@@ -35,6 +38,8 @@ data class DistanceRisk(
  * leadVehicle: phương tiện gần nhất trong vùng làn trước mặt có khoảng cách.
  * collisionRisk / distanceRisk: null khi không có nguy cơ.
  * vehicleCounts: số xe đã đếm trong hành trình, đủ 5 lớp (kể cả 0).
+ * frontZone: vùng làn đã dùng ở khung hình này (đường chân trời đã hiệu chỉnh nếu có).
+ * geometryApplied: đã dùng hiệu chỉnh vị trí camera ([CameraGeometry]) ở khung hình này.
  */
 data class CollisionSceneState(
     val objects: List<TrackedObject> = emptyList(),
@@ -43,5 +48,7 @@ data class CollisionSceneState(
     val distanceRisk: DistanceRisk? = null,
     val focal: FocalLength? = null,
     val frameTimestampMs: Long = 0L,
-    val vehicleCounts: Map<VehicleClass, Int> = VehicleCounter.EMPTY
+    val vehicleCounts: Map<VehicleClass, Int> = VehicleCounter.EMPTY,
+    val frontZone: FrontZone = FrontZone(),
+    val geometryApplied: Boolean = false
 )

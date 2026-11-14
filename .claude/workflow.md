@@ -12,15 +12,18 @@ Trạng thái (2026-11-10): mã `collision/` đã có và qua unit test JVM; fil
 4. Build lại app. Kiểm tra: không còn thông báo "Chưa có model phát hiện xe (vehicle_yolo11n.tflite), cảnh báo va chạm đang tắt", và hộp xe xuất hiện trên overlay. Thiếu model thì nhánh biển báo vẫn chạy và app không gửi số đếm.
 5. Chạy migration backend: `python -m app.migrate` trong `backend/` (áp dụng `003_trip_vehicle_counts.sql`). Trạng thái hiện tại: **chưa chạy**.
 
-## B. Hiệu chỉnh tiêu cự
+## B. Hiệu chỉnh tiêu cự và vị trí camera
 
-Mục đích: tìm `f` (pixel) cho `d = f × H / h`. Chưa hiệu chỉnh thì `f = 0.75 × cạnh dài ảnh camera`, sai số theo từng máy; HUD ghi "chưa hiệu chỉnh" và cảnh báo gửi backend mang `focal_calibrated = false`.
+Mục đích: tìm `f` (pixel) cho `d = f × H / h`, và (tuỳ chọn) chiều cao camera cùng đường chân trời để app đo `H` riêng cho từng đối tượng thay `H` trung bình của lớp (trẻ em, xe cao). Chưa hiệu chỉnh thì `f = 0.75 × cạnh dài ảnh camera`, sai số theo từng máy; HUD ghi "chưa hiệu chỉnh" và cảnh báo gửi backend mang `focal_calibrated = false`.
 
 1. Gắn điện thoại đúng vị trí sẽ dùng khi lái (giữa kính, nhìn thẳng). Không đổi zoom/camera sau khi hiệu chỉnh; đổi máy hoặc camera thì hiệu chỉnh lại.
 2. Đặt một xe đứng yên phía trước ở khoảng cách đã biết `d` trong 2–50 m, đo bằng thước dây hoặc thước laser từ điểm mà bạn định coi là camera tới xe. Ghi lại cách đo. Nên dùng khoảng cách trung bình (10–20 m) để sai số đo chiếm tỷ lệ nhỏ.
 3. Mở **Cài đặt → Hiệu chỉnh khoảng cách**, nhập `d` rồi bấm **Hiệu chỉnh**. App tự chọn xe: xe phía trước trong vùng làn, không có thì phương tiện (không tính người) có hộp cao nhất (`collision/CalibrationMeasurement.kt`). App lấy trung bình `h` của track đó trong tối đa 10 khung gần nhất (cần ít nhất 3 khung), từ chối nếu khung nào trong số đó có hộp chạm mép trên/dưới, rồi tính `f = d × h / H` và lưu `AppSettings.calibratedFocalPx`. Đảm bảo chỉ có đúng xe cần đo trong vùng làn.
-4. Hiệu chỉnh bằng loại xe có `H` đáng tin nhất (ô tô, `H = 1.5 m`). `H` thật của từng xe khác nhau; sai số `H` truyền thẳng vào `f` và vào mọi khoảng cách sau đó (ví dụ `H` lệch 10% → khoảng cách lệch ~10%).
-5. Kiểm tra lại bằng mục C trước khi dùng `f` cho kết luận nào.
+4. Đo chiều cao thật của xe mẫu (mặt đường tới nóc) bằng thước và nhập vào **Chiều cao xe mẫu**; để trống thì app dùng `H` của lớp (ô tô 1.5 m). Sai số `H` truyền thẳng vào `f` và vào mọi khoảng cách sau đó (ví dụ `H` lệch 10% → khoảng cách lệch ~10%), nên đo thật tốt hơn dùng giá trị trung bình.
+5. Đo chiều cao camera so với mặt đường và nhập vào **Chiều cao camera**. App tính đường chân trời `= đáy hộp − h × h_cam / H_xe` từ cùng các khung hình, lưu `AppSettings.cameraGeometry`, từ đó đo `H` theo từng track (`project-context.md`, dòng "Chiều cao đo theo track") và đặt đường chân trời cho vùng làn. Để trống thì không đo `H` theo track và xoá vị trí camera cũ. Đổi góc gắn hoặc xoay máy dọc/ngang thì hiệu chỉnh lại.
+6. Kiểm tra lại bằng mục C trước khi dùng `f` cho kết luận nào. Với `H` theo track, thử thêm người cao khác nhau (hoặc vật đứng có chiều cao đã đo) đứng yên ở khoảng cách đã biết; nhãn trên overlay ghi `cao … m` khi đang dùng `H` đo.
+
+Giới hạn của `H` theo track: giả định mặt đường phẳng và camera không nghiêng ngang. Mỗi mẫu nhạy với góc nghiêng của xe (lệch 1° → sai khoảng `δθ × d / h_cam`, ~13% ở 10 m với `h_cam = 1.3 m`); median giảm nhiễu do xóc nhưng không sửa được đường chân trời hiệu chỉnh sai. Người đứng trên vỉa hè cao hơn mặt đường bị ước lượng cao hơn (vỉa 15 cm, `h_cam = 1.3 m` → ~13%), nên bị báo xa hơn. Đáy hộp bị nắp capo che ở gần thì mẫu sai; vì vậy chỉ nhận mẫu ở 4–20 m. TTC gần như không phụ thuộc `H` (`d` và tốc độ tiếp cận cùng nhân một tỉ lệ), nên `H` theo track chủ yếu sửa con số khoảng cách và cảnh báo khoảng cách.
 
 ## C. Đánh giá độ chính xác khoảng cách
 

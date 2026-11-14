@@ -26,6 +26,39 @@ internal fun boxAt(
     )
 }
 
+// Camera cao 1,3 m, đường chân trời ở y = 0,45 của khung 640 x 480 (24 px trên tâm)
+internal const val CAMERA_HEIGHT_M = 1.3
+internal const val HORIZON_Y = 0.45f
+
+internal val TEST_GEOMETRY =
+    CameraGeometry(
+        cameraHeightMeters = CAMERA_HEIGHT_M,
+        horizonOffsetPx = (HORIZON_Y - 0.5) * FRAME_H,
+        landscape = true
+    )
+
+/**
+ * Hộp của 1 đối tượng cao [realHeight] đứng trên mặt đường phẳng ở khoảng cách [distance]:
+ * đáy hộp dưới đường chân trời f × h_cam / d, hộp cao f × H / d (pixel).
+ */
+internal fun groundBoxAt(
+    distance: Double,
+    realHeight: Double,
+    horizonY: Float = HORIZON_Y,
+    centerX: Float = 0.5f
+): NormBox {
+    val bottom = (horizonY + FOCAL_PX * CAMERA_HEIGHT_M / distance / FRAME_H).toFloat()
+    val heightNorm = (FOCAL_PX * realHeight / distance / FRAME_H).toFloat()
+    val widthNorm = heightNorm * 0.4f
+
+    return NormBox(
+        left = centerX - widthNorm / 2f,
+        top = bottom - heightNorm,
+        right = centerX + widthNorm / 2f,
+        bottom = bottom
+    )
+}
+
 internal fun detection(
     box: NormBox,
     vehicleClass: VehicleClass = VehicleClass.CAR,

@@ -4,7 +4,7 @@
 
 Tên đề tài: **Hệ thống cảnh báo va chạm và nhận diện biển báo cho ô tô dựa trên camera hành trình**.
 
-Luồng nhánh va chạm đã cài trong mã (2026-11-10): camera RGB phía trước → YOLO11n COCO (6 lớp) → tracking IoU → khoảng cách lỗ kim `d = f × H / h` (tiêu cự hiệu chỉnh một lần) → cảnh báo khoảng cách theo quy tắc 2 giây → cảnh báo TTC → đếm xe theo hành trình → backend. Biển báo và đèn giao thông là nhánh song song. Lane/drivable-area là hướng mở rộng, không thuộc phạm vi.
+Luồng nhánh va chạm đã cài trong mã (2026-11-10): camera RGB phía trước → YOLO11n COCO (6 lớp) → tracking IoU → khoảng cách lỗ kim `d = f × H / h` (tiêu cự và vị trí camera hiệu chỉnh một lần; `H` đo theo từng track khi đã hiệu chỉnh vị trí camera) → cảnh báo khoảng cách theo quy tắc 2 giây → cảnh báo TTC → đếm xe theo hành trình → backend. Biển báo và đèn giao thông là nhánh song song. Lane/drivable-area là hướng mở rộng, không thuộc phạm vi.
 
 Repository `D:\my_git\Doan` gồm app Android Kotlin/Compose/CameraX, backend `backend/` (FastAPI, SQLAlchemy, PostgreSQL; bảng `trips`, `warning_events`) và notebook biển báo. App đã có GPS và tốc độ, cảnh báo giọng nói tiếng Việt và rung hai mức `ATTENTION`/`DANGER`, đồng bộ hành trình với backend và hàng đợi cảnh báo offline (Room + WorkManager).
 
@@ -12,8 +12,8 @@ Nhánh biển báo/đèn: model `sign_light_v3.tflite` (64 lớp, có `DP.127`/`
 
 Nhánh va chạm: mã nằm trong `app/src/main/java/com/example/drivingassistant/collision/` (logic thuần Kotlin) và `detection/VehicleDetector.kt`, `detection/VehicleAnalyzer.kt`. Hai mức cảnh báo thực dùng là `ATTENTION`/`DANGER`; kế hoạch bốn mức cũ **không được chọn**. Tình trạng kiểm chứng:
 
-- Có: 67 unit test JVM (44 mới cho `collision/`, 4 mới cho màn lịch sử, 19 cũ), đã qua; file model `app/src/main/assets/vehicle_yolo11n.tflite` (Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32), APK debug build được kèm model.
-- **Chưa**: chạy trên điện thoại; đo sai số khoảng cách thật; chạy migration `backend/sql/003_trip_vehicle_counts.sql`.
+- Có: 83 unit test JVM (60 cho `collision/`, trong đó 16 cho chiều cao đo theo track thêm 2026-11-12; 4 cho màn lịch sử; 19 cũ), đã qua; file model `app/src/main/assets/vehicle_yolo11n.tflite` (Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32), APK debug build được kèm model.
+- **Chưa**: chạy trên điện thoại; đo sai số khoảng cách thật; kiểm chứng chiều cao đo theo track trên ảnh thật; chạy migration `backend/sql/003_trip_vehicle_counts.sql`.
 - Mọi ngưỡng và bảng `H` dưới đây là giá trị khởi đầu, **chưa hiệu chỉnh**. Không mô tả chúng như kết quả đã kiểm chứng và không bịa số liệu đánh giá.
 
 Camera preview hay cảnh báo giọng nói không đồng nghĩa đã có suy luận mô hình. Đọc mã thực tế trước khi mô tả một chức năng là đã hoàn thành.
@@ -34,14 +34,16 @@ Theo mã trong `collision/`.
 | --- | --- |
 | Model | `vehicle_yolo11n.tflite`, YOLO11n COCO 80 lớp, float32, `imgsz=640` |
 | Lớp giữ lại (COCO id) | `0 person`, `1 bicycle`, `2 car`, `3 motorcycle`, `5 bus`, `7 truck`; lớp khác bị bỏ |
-| Chiều cao thực `H` (m) | ô tô 1.5; xe máy 1.6; xe tải 3.0; người 1.65; xe buýt 3.2 (nhóm chọn); xe đạp 1.6 tính cả người đạp (nhóm chọn). Chưa kiểm chứng |
+| Chiều cao thực `H` (m) | ô tô 1.5; xe máy 1.6; xe tải 3.0; người 1.65; xe buýt 3.2 (nhóm chọn); xe đạp 1.6 tính cả người đạp (nhóm chọn). Chưa kiểm chứng. Là giá trị dự phòng khi chưa hiệu chỉnh vị trí camera hoặc track chưa đủ mẫu đo |
+| Chiều cao đo theo track | Khi đã hiệu chỉnh vị trí camera: `H ≈ h_cam × (bottom − top) / (bottom − horizonY)` (mặt đường phẳng, `collision/TrackHeightEstimator.kt`). Nhận mẫu khi hộp không chạm mép trên/dưới, cao ≥ 8 px, đáy dưới chân trời và khoảng cách theo mặt đường `f × h_cam / (đáy − chân trời)` trong 4–20 m; lấy median tối đa 30 mẫu gần nhất, dùng khi có ≥ 5 mẫu trong khoảng hợp lý của lớp (`VehicleClass.minHeightMeters..maxHeightMeters`: người 0.7–2.1; xe đạp, xe máy 0.9–2.1; ô tô 1.2–2.1; xe buýt 2.4–4.2; xe tải 1.8–4.5), không thì dùng `H` của lớp. `H` của track đổi thì `DistanceHistory.rescale` nhân cả chuỗi khoảng cách cũ theo tỉ lệ `H` mới / `H` cũ, để bước nhảy không thành tốc độ tiếp cận giả. Các ngưỡng chưa kiểm chứng |
 | Hộp | `NormBox(left, top, right, bottom)` chuẩn hóa 0..1 theo khung hình đã xoay đúng chiều, đã bỏ letterbox (cùng quy ước `Detection.box`) |
 | Chiều cao hộp `h` | `(bottom - top) × frameHeight`, pixel của khung hình đưa vào model |
 | Khoảng cách | `d = f × H / h` (mét); `f` tính theo pixel của khung hình đưa vào model |
 | Khoảng cách không đo | Hộp chạm mép trên/dưới (margin 0.005), `h < 8` px, hoặc `d > 150` m |
-| Tiêu cự mặc định | `f = 0.75 × cạnh dài ảnh camera` khi chưa hiệu chỉnh; hiệu chỉnh lưu `AppSettings.calibratedFocalPx` (`SharedPreferences` khóa `focal_length_px`) |
+| Tiêu cự mặc định | `f = 0.75 × cạnh dài ảnh camera` khi chưa hiệu chỉnh; hiệu chỉnh lưu `AppSettings.calibratedFocalPx` (`SharedPreferences` khóa `focal_length_px`); `f = d × h / H` với `H` là chiều cao xe mẫu người dùng đo, để trống thì `H` của lớp |
+| Vị trí camera | `CameraGeometry` (`AppSettings.cameraGeometry`, khóa `camera_height_m`, `horizon_offset_px`, `horizon_landscape`): chiều cao camera so với mặt đường (người dùng đo) và đường chân trời, lưu theo pixel lệch khỏi tâm khung vì khung cắt giữa theo vùng xem trước (màn hiệu chỉnh và màn lái xe cắt khác nhau). Hiệu chỉnh cùng tiêu cự: `chân trời = đáy hộp − h × h_cam / H_xe`. Khung hình khác hướng (dọc/ngang) lúc hiệu chỉnh thì không dùng. Hiệu chỉnh lại mà để trống chiều cao camera thì xoá vị trí camera cũ |
 | Nhóm ghép track | {người}, {xe đạp, xe máy}, {ô tô, xe buýt, xe tải}; IoU ≥ 0.25, xác nhận sau 3 lần thấy, xoá khi mất > 1000 ms |
-| Vùng làn trước mặt | Hình thang cố định (`FrontZone`): đường chân trời `y = 0.40`, nửa bề rộng 0.30 ở đáy ảnh và 0.06 ở chân trời; đối tượng trong vùng khi đáy hộp dưới chân trời và tâm ngang hộp nằm trong bề rộng ở độ cao đáy hộp |
+| Vùng làn trước mặt | Hình thang (`FrontZone`): đường chân trời `y = 0.40` khi chưa hiệu chỉnh vị trí camera, có thì dùng đường chân trời đã hiệu chỉnh (`FrontZone.withHorizon`); nửa bề rộng 0.30 ở đáy ảnh và 0.06 ở chân trời; đối tượng trong vùng khi đáy hộp dưới chân trời và tâm ngang hộp nằm trong bề rộng ở độ cao đáy hộp |
 | Thời gian | Timestamp cảm biến camera (`ImageInfo.timestamp`), không dùng FPS danh nghĩa |
 | Đếm | `vehicle_counts` gồm `motorcycle, car, truck, bus, bicycle`; không đếm người; `null` = không đếm, khác 0 xe |
 | Mức cảnh báo | Hai mức `ATTENTION`, `DANGER` |
@@ -58,6 +60,8 @@ Tương đối với `app/src/main/java/com/example/drivingassistant/`:
 | `collision/VehicleFrame.kt` | `NormBox`, `VehicleDetection`, `VehicleFrame` (timestamp, kích thước khung, cạnh dài ảnh nguồn) |
 | `collision/VehicleTracker.kt` | Ghép IoU, xác nhận, xoá track, lớp theo tổng confidence |
 | `collision/DistanceEstimator.kt` | `d = f × H / h`, tiêu cự mặc định, `focalFromKnownDistance` |
+| `collision/CameraGeometry.kt` | Chiều cao camera, đường chân trời, `fromCalibration` |
+| `collision/TrackHeightEstimator.kt` | Chiều cao thật theo track, `HeightSource`, `ObjectHeight` |
 | `collision/DistanceHistory.kt` | EMA, loại mẫu lệch, độ dốc bình phương tối thiểu, `MotionState`, `TtcStatus` |
 | `collision/FrontZone.kt` | Vùng làn trước mặt |
 | `collision/CollisionRiskEvaluator.kt` | Xe phía trước, quy tắc 2 giây, ngưỡng TTC |

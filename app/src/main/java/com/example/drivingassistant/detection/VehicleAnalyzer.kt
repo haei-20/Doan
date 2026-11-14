@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.example.drivingassistant.collision.CameraGeometry
 import com.example.drivingassistant.collision.CollisionPipeline
 import com.example.drivingassistant.collision.CollisionSceneState
 import com.example.drivingassistant.collision.VehicleFrame
@@ -29,6 +30,7 @@ class VehicleAnalyzer(
     context: Context,
     private val egoSpeedKmh: () -> Float,
     private val calibratedFocalPx: () -> Double?,
+    private val cameraGeometry: () -> CameraGeometry?,
     private val onResult: (VehicleFrame, CollisionSceneState) -> Unit,
     private val onError: (String) -> Unit = {}
 ) {
@@ -99,7 +101,8 @@ class VehicleAnalyzer(
             pipeline.process(
                 frame = vehicleFrame,
                 calibratedFocalPx = calibratedFocalPx(),
-                egoSpeedKmh = egoSpeedKmh()
+                egoSpeedKmh = egoSpeedKmh(),
+                geometry = cameraGeometry()
             )
 
         mainExecutor.execute {

@@ -56,6 +56,28 @@ class DistanceHistory(
 
     private class Sample(val timestampMs: Long, val distanceMeters: Double)
 
+    /**
+     * Chiều cao thực H dùng trong d = f × H / h vừa đổi (H đo theo track thay H của lớp,
+     * hoặc lớp của track đổi): mọi khoảng cách cũ tỉ lệ với H nên nhân cùng [factor] =
+     * H mới / H cũ để chuỗi liền mạch. Không đổi tỉ lệ thì bước nhảy khoảng cách bị
+     * coi là đang lại gần (hoặc đi xa) và sinh TTC giả. TTC = d / v không đổi.
+     */
+    fun rescale(factor: Double) {
+        require(factor > 0.0) { "Tỉ lệ phải lớn hơn 0" }
+
+        if (factor == 1.0) {
+            return
+        }
+
+        for (i in samples.indices) {
+            val sample = samples[i]
+            samples[i] = Sample(sample.timestampMs, sample.distanceMeters * factor)
+        }
+
+        smoothed = smoothed?.let { it * factor }
+        state = computeState()
+    }
+
     private val samples = ArrayDeque<Sample>()
 
     private var smoothed: Double? = null

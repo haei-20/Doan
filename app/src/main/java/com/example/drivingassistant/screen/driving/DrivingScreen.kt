@@ -294,6 +294,7 @@ fun DrivingScreen(
             egoSpeedKmh = { gpsData.speedKmh },
 
             calibratedFocalPx = { AppSettings.calibratedFocalPx },
+            cameraGeometry = { AppSettings.cameraGeometry },
 
             onResult = { frame, state ->
                 vehicleFrame = frame

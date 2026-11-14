@@ -5,6 +5,10 @@ package com.example.drivingassistant.collision
  * tracking IoU → khoảng cách d = f × H / h → làm mượt + TTC theo track →
  * vùng làn trước mặt → đánh giá nguy cơ → đếm xe.
  *
+ * Khi đã hiệu chỉnh vị trí camera ([CameraGeometry]), H là chiều cao đo riêng cho từng
+ * track ([TrackHeightEstimator]) thay cho H trung bình của lớp, và vùng làn dùng đường
+ * chân trời đã hiệu chỉnh. [frontZone] là vùng mặc định khi chưa hiệu chỉnh.
+ *
  * Mỗi hành trình dùng 1 pipeline (track ID và số đếm bắt đầu lại từ đầu).
  * Không thread-safe: chỉ gọi trên luồng phân tích ảnh.
  */
@@ -19,15 +23,22 @@ class CollisionPipeline(
     /**
      * calibratedFocalPx: tiêu cự đã hiệu chỉnh (pixel), null nếu chưa hiệu chỉnh.
      * egoSpeedKmh: tốc độ GPS hiện tại của xe.
+     * geometry: vị trí camera đã hiệu chỉnh, null nếu chưa hiệu chỉnh.
      */
     fun process(
         frame: VehicleFrame,
         calibratedFocalPx: Double?,
-        egoSpeedKmh: Float
+        egoSpeedKmh: Float,
+        geometry: CameraGeometry? = null
     ): CollisionSceneState {
 
         val focal =
             DistanceEstimator.focal(calibratedFocalPx, frame.sourceLongSidePx)
+
+        // null khi chưa hiệu chỉnh hoặc khung hình khác hướng lúc hiệu chỉnh
+        val horizonY = geometry?.horizonY(frame.frameWidth, frame.frameHeight)
+
+        val zone = horizonY?.let(frontZone::withHorizon) ?: frontZone
 
         val result = tracker.update(frame.detections, frame.timestampMs)
 
@@ -38,11 +49,30 @@ class CollisionPipeline(
 
                 val vehicleClass = track.vehicleClass
 
+                if (geometry != null && horizonY != null) {
+                    track.heightEstimator.addSample(
+                        box = track.box,
+                        horizonY = horizonY,
+                        cameraHeightMeters = geometry.cameraHeightMeters,
+                        focalPx = focal.pixels,
+                        frameHeightPx = frame.frameHeight
+                    )
+                }
+
+                val height = track.heightEstimator.height(vehicleClass)
+
+                // Khoảng cách cũ tính theo H cũ: đổi tỉ lệ để H đổi không thành TTC giả
+                track.heightMeters?.let { previous ->
+                    track.distanceHistory.rescale(height.meters / previous)
+                }
+
+                track.heightMeters = height.meters
+
                 val rawDistance =
                     DistanceEstimator.distanceMeters(
                         box = track.box,
                         frameHeightPx = frame.frameHeight,
-                        realHeightMeters = vehicleClass.realHeightMeters,
+                        realHeightMeters = height.meters,
                         focalPx = focal.pixels
                     )
 
@@ -54,8 +84,9 @@ class CollisionPipeline(
                     vehicleClass = vehicleClass,
                     confidence = track.confidence,
                     box = track.box,
-                    inFrontZone = frontZone.contains(track.box),
-                    motion = motion
+                    inFrontZone = zone.contains(track.box),
+                    motion = motion,
+                    height = height
                 )
             }
                 .filter { (track, _) -> track.confirmed }
@@ -70,7 +101,9 @@ class CollisionPipeline(
             distanceRisk = evaluator.distanceRisk(lead, egoSpeedKmh),
             focal = focal,
             frameTimestampMs = frame.timestampMs,
-            vehicleCounts = counter.snapshot()
+            vehicleCounts = counter.snapshot(),
+            frontZone = zone,
+            geometryApplied = horizonY != null
         )
     }
 }

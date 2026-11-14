@@ -44,6 +44,12 @@ class VehicleTracker(
         // Chuỗi khoảng cách của track, cập nhật bởi CollisionPipeline
         val distanceHistory = DistanceHistory()
 
+        // Chiều cao thật đo theo track, cập nhật bởi CollisionPipeline
+        val heightEstimator = TrackHeightEstimator()
+
+        // H đã dùng ở khung hình trước, để đổi tỉ lệ distanceHistory khi H đổi
+        internal var heightMeters: Double? = null
+
         private val classScores = DoubleArray(VehicleClass.entries.size)
 
         init {

@@ -19,8 +19,15 @@ sealed interface HeightMeasurement {
     /** Hộp chạm mép trên / dưới khung hình trong các khung gần đây, chiều cao bị cắt. */
     data object CutOff : HeightMeasurement
 
-    /** Chiều cao hộp trung bình (pixel) trên [frames] khung hình gần nhất. */
-    data class Height(val averagePx: Double, val frames: Int) : HeightMeasurement
+    /**
+     * Chiều cao hộp và vị trí đáy hộp trung bình (pixel, tính từ mép trên khung hình)
+     * trên [frames] khung hình gần nhất.
+     */
+    data class Height(
+        val averagePx: Double,
+        val frames: Int,
+        val averageBottomPx: Double
+    ) : HeightMeasurement
 }
 
 /**
@@ -32,7 +39,7 @@ class BoxHeightAverager(
     private val maxFrames: Int = 10
 ) {
 
-    private class Sample(val heightPx: Double, val touchesEdge: Boolean)
+    private class Sample(val heightPx: Double, val bottomPx: Double, val touchesEdge: Boolean)
 
     private val samples = ArrayDeque<Sample>()
 
@@ -53,6 +60,7 @@ class BoxHeightAverager(
         samples.addLast(
             Sample(
                 heightPx = box.height.toDouble() * frameHeightPx,
+                bottomPx = box.bottom.toDouble() * frameHeightPx,
                 touchesEdge =
                     box.top <= DistanceEstimator.EDGE_MARGIN ||
                             box.bottom >= 1f - DistanceEstimator.EDGE_MARGIN
@@ -77,7 +85,8 @@ class BoxHeightAverager(
 
             else -> HeightMeasurement.Height(
                 averagePx = samples.sumOf { it.heightPx } / samples.size,
-                frames = samples.size
+                frames = samples.size,
+                averageBottomPx = samples.sumOf { it.bottomPx } / samples.size
             )
         }
 }

@@ -24,6 +24,9 @@ class FrontZone(
         require(farHalfWidth in 0f..nearHalfWidth) { "farHalfWidth phải trong [0, nearHalfWidth]" }
     }
 
+    /** Cùng bề rộng, đường chân trời [y] (đã hiệu chỉnh, [CameraGeometry.horizonY]). */
+    fun withHorizon(y: Float): FrontZone = FrontZone(y, nearHalfWidth, farHalfWidth)
+
     /** Nửa bề rộng vùng ở độ cao y (y >= horizonY). */
     fun halfWidthAt(y: Float): Float {
         val t = ((y - horizonY) / (1f - horizonY)).coerceIn(0f, 1f)

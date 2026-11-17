@@ -6,7 +6,7 @@ Tên đề tài: **Hệ thống cảnh báo va chạm và nhận diện biển b
 
 Luồng nhánh va chạm đã cài trong mã (2026-11-10): camera RGB phía trước → YOLO11n COCO (6 lớp) → tracking IoU → khoảng cách lỗ kim `d = f × H / h` (tiêu cự và vị trí camera hiệu chỉnh một lần; `H` đo theo từng track khi đã hiệu chỉnh vị trí camera) → cảnh báo khoảng cách theo quy tắc 2 giây → cảnh báo TTC → đếm xe theo hành trình → backend. Biển báo và đèn giao thông là nhánh song song. Lane/drivable-area là hướng mở rộng, không thuộc phạm vi.
 
-Repository `D:\my_git\Doan` gồm app Android Kotlin/Compose/CameraX, backend `backend/` (FastAPI, SQLAlchemy, PostgreSQL; bảng `trips`, `warning_events`) và notebook biển báo. App đã có GPS và tốc độ, cảnh báo giọng nói tiếng Việt và rung hai mức `ATTENTION`/`DANGER`, đồng bộ hành trình với backend và hàng đợi cảnh báo offline (Room + WorkManager).
+Repository `D:\my_git\Doan` gồm app Android Kotlin/Compose/CameraX, backend `backend/` (FastAPI, SQLAlchemy, PostgreSQL; bảng `trips`, `warning_events`). App đã có GPS và tốc độ, cảnh báo giọng nói tiếng Việt và rung hai mức `ATTENTION`/`DANGER`, đồng bộ hành trình với backend và hàng đợi cảnh báo offline (Room + WorkManager).
 
 Nhánh biển báo/đèn: model `sign_light_v3.tflite` (64 lớp, có `DP.127`/`DP.135`; lớp `sign_other` bị bỏ qua) chạy bằng LiteRT (`detection/SignLightDetector.kt`), hiển thị trên HUD và phát cảnh báo `RED_LIGHT`/`OVER_SPEED`.
 
@@ -18,7 +18,7 @@ Nhánh va chạm: mã nằm trong `app/src/main/java/com/example/drivingassistan
 
 Camera preview hay cảnh báo giọng nói không đồng nghĩa đã có suy luận mô hình. Đọc mã thực tế trước khi mô tả một chức năng là đã hoàn thành.
 
-**Phương án đã bỏ:** YOLO11-dist (fine-tune trên PHENIKAA, dự đoán `Z_camera`) bị thay hẳn theo quyết định của người dùng. Notebook `kaggle/` và bản mã tham chiếu `D:\my_git\yolo11-distance-estimation` giữ trên đĩa làm lịch sử, không còn là kế hoạch; không sửa chúng và không dùng số KITTI của tác giả (MAE 0.981 m, MRE 4.48%) cho đồ án này.
+**Phương án đã bỏ:** YOLO11-dist (fine-tune trên PHENIKAA, dự đoán `Z_camera`) bị thay hẳn theo quyết định của người dùng. Notebook `kaggle/` đã xóa khỏi repo ngày 2026-11-15 (còn trong lịch sử git, commit `d6cb345` trở về trước). Bản mã tham chiếu `D:\my_git\yolo11-distance-estimation` giữ trên đĩa làm lịch sử, không còn là kế hoạch; không sửa nó và không dùng số KITTI của tác giả (MAE 0.981 m, MRE 4.48%) cho đồ án này.
 
 ## Ranh giới đóng góp
 

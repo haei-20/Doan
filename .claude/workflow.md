@@ -1,6 +1,6 @@
 # Quy trình triển khai và tiêu chí kiểm chứng
 
-Tài liệu này hướng dẫn các công việc tương lai khi được giao; không tự động cho phép sửa app hoặc triển khai toàn bộ pipeline trong một yêu cầu viết tài liệu. Phương án YOLO11-dist/PHENIKAA cũ (chuyển đổi dữ liệu, fine-tune, baseline KITTI) đã bị bỏ; tài liệu của nó nằm ở `kaggle/` chỉ để tham khảo lịch sử.
+Tài liệu này hướng dẫn các công việc tương lai khi được giao; không tự động cho phép sửa app hoặc triển khai toàn bộ pipeline trong một yêu cầu viết tài liệu. Phương án YOLO11-dist/PHENIKAA cũ (chuyển đổi dữ liệu, fine-tune, baseline KITTI) đã bị bỏ; notebook `kaggle/` của nó đã xóa khỏi repo ngày 2026-11-15, còn trong lịch sử git.
 
 Trạng thái (2026-11-10): mã `collision/` đã có và qua unit test JVM; file model đã có trong repo; **chưa chạy trên điện thoại, chưa đo sai số khoảng cách thật**. Mọi ngưỡng là giá trị khởi đầu, chưa hiệu chỉnh.
 

@@ -8,7 +8,6 @@ Repository hiện gồm:
 
 - **Ứng dụng Android** (Kotlin, Jetpack Compose, CameraX): các màn hình home, driving, summary, history, trip detail và settings; camera preview; GPS và tốc độ thời gian thực trên HUD; cảnh báo bằng giọng nói tiếng Việt và rung với hai mức `ATTENTION`, `DANGER`; đồng bộ bắt đầu/kết thúc hành trình và lịch sử với backend; hàng đợi cảnh báo offline (Room + WorkManager).
 - **Backend** `backend/` (FastAPI, SQLAlchemy, PostgreSQL): API `/health`, quản lý hành trình (`/trips`, `/trips/{trip_id}`, `/trips/{trip_id}/end`), sự kiện cảnh báo (`/trips/{trip_id}/warnings`), thống kê (`/stats/warnings`, `/stats/vehicles`); hai bảng `trips`, `warning_events`.
-- **Notebook** nghiên cứu nhận diện biển báo, và `kaggle/` (notebook fine-tune YOLO11-dist, **đã bỏ, chỉ giữ làm lịch sử**, xem mục cuối).
 
 **Nhánh biển báo/đèn giao thông (đã tích hợp):** model YOLO11n `sign_light_v3.tflite` (64 lớp, gồm `DP.127`/`DP.135`; lớp `sign_other` bị bỏ qua) chạy bằng LiteRT trên khung hình CameraX, vẽ bbox, hiển thị biển đang thấy và trạng thái đèn trên HUD; cảnh báo `RED_LIGHT` (thấy đèn đỏ khi xe còn chạy ≥ 15 km/h, đây là trạng thái đèn, chưa phải phát hiện sự kiện vượt đèn đỏ) và `OVER_SPEED` (vượt biển P.127 quá 5 km/h). Mã nằm trong `app/src/main/java/.../detection/`.
 
@@ -88,8 +87,6 @@ Doan/
 ├── backend/                # API FastAPI + PostgreSQL; sql/ chứa migration
 ├── docs/                   # Chuẩn đầu ra AI, kịch bản demo, checklist kiểm thử
 ├── gradle/                 # Gradle wrapper và cấu hình phiên bản
-├── kaggle/                 # Lịch sử: notebook fine-tune YOLO11-dist (đã bỏ)
-├── *.ipynb                 # Notebook nghiên cứu
 ├── README.md               # Mô tả dự án
 ├── CLAUDE.md               # Điểm vào hướng dẫn trợ lý
 └── .claude/
@@ -115,7 +112,7 @@ Máy tính phải bật (không ngủ) và giữ cả hai cửa sổ trong suố
 
 Phương án ban đầu là fine-tune [YOLO11-distance-estimation](https://github.com/daflh/yolo11-distance-estimation) trên dữ liệu PHENIKAA để dự đoán trực tiếp `Z_camera`. Người dùng quyết định thay hẳn bằng phương pháp ở trên. Tài liệu cũ không còn là kế hoạch và không được dùng để mô tả kết quả của đồ án; vật liệu còn lại chỉ để tham khảo:
 
-- Notebook và script `kaggle/` (chuyển đổi PHENIKAA, fine-tune, adapter validation).
+- Notebook và script `kaggle/` (chuyển đổi PHENIKAA, fine-tune, adapter validation): đã xóa khỏi repo ngày 2026-11-15, xem lại trong lịch sử git (commit `d6cb345` trở về trước).
 - Bản mã tham chiếu `D:\my_git\yolo11-distance-estimation` (ngoài repo).
 - Số MAE 0.981 m / MRE 4.48% trên KITTI do tác giả YOLO11-dist công bố: không liên quan tới phương pháp hiện tại và không phải kết quả của nhóm.
 

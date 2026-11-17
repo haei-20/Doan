@@ -26,6 +26,8 @@ class CalibrationMeasurementTest {
 
         assertEquals(125.0, result.averagePx, 1e-3)
         assertEquals(2, result.frames)
+        // Đáy hộp ở y = 0,8 của khung cao 500 px
+        assertEquals(400.0, result.averageBottomPx, 1e-3)
     }
 
     @Test

@@ -22,7 +22,7 @@ Quy ước trong tài liệu:
 | Notebook train (chuẩn) | https://www.kaggle.com/code/b22dccn518tngthmai/bien-bao-v-den |
 | Notebook xuất TFLite (chuẩn) | https://www.kaggle.com/code/b22dccn518tngthmai/xuat-file (chưa đọc được: Kaggle trả 401). Notebook train cũng có ô xuất TFLite (Ô 10). |
 
-**Mốc chuẩn là model trong app (`sign_light_v1`) và notebook train chuẩn ở bảng trên.** Notebook `yolo11n-vn-traffic-sign-detection (2).ipynb` trong repo và notebook https://www.kaggle.com/code/b22dccn253ngthh/bi-n-b-o-n-giao-th-ng là bản cũ (train `yolo11m`, có lật/xoay ảnh, kéo giãn ảnh); **không dùng làm căn cứ**.
+**Mốc chuẩn là model trong app (`sign_light_v1`) và notebook train chuẩn ở bảng trên.** Notebook `yolo11n-vn-traffic-sign-detection (2).ipynb` (đã xóa khỏi repo ngày 2026-11-15, còn trong lịch sử git) và notebook https://www.kaggle.com/code/b22dccn253ngthh/bi-n-b-o-n-giao-th-ng là bản cũ (train `yolo11m`, có lật/xoay ảnh, kéo giãn ảnh); **không dùng làm căn cứ**.
 
 ### Pipeline của notebook chuẩn — [Đã kiểm tra]
 

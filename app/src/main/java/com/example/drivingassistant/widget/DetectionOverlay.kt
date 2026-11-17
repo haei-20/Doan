@@ -3,7 +3,6 @@ package com.example.drivingassistant.widget
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -16,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drivingassistant.collision.CollisionSceneState
 import com.example.drivingassistant.collision.FrontZone
+import com.example.drivingassistant.collision.HeightSource
 import com.example.drivingassistant.collision.TrackedObject
 import com.example.drivingassistant.collision.TtcStatus
 import com.example.drivingassistant.collision.VehicleFrame
@@ -47,8 +47,6 @@ fun DetectionOverlay(
     vehicleFrame: VehicleFrame? = null,
     scene: CollisionSceneState? = null
 ) {
-    val frontZone = remember { FrontZone() }
-
     Canvas(
         modifier = modifier.fillMaxSize()
     ) {
@@ -69,7 +67,7 @@ fun DetectionOverlay(
             vehicleFrame != null && scene != null &&
             vehicleFrame.frameWidth > 0 && vehicleFrame.frameHeight > 0
         ) {
-            drawVehicles(vehicleFrame, scene, frontZone, labelPaint, labelBackground)
+            drawVehicles(vehicleFrame, scene, scene.frontZone, labelPaint, labelBackground)
         }
     }
 }
@@ -207,6 +205,11 @@ private fun vehicleLabel(obj: TrackedObject): String {
 
     obj.motion.distanceMeters?.let {
         builder.append(String.format(VietnameseLocale, " %.0f m", it))
+    }
+
+    // Chiều cao đo riêng cho đối tượng này (đã hiệu chỉnh vị trí camera)
+    if (obj.height.source == HeightSource.MEASURED) {
+        builder.append(String.format(VietnameseLocale, " · cao %.1f m", obj.height.meters))
     }
 
     if (obj.motion.ttcStatus == TtcStatus.VALID) {

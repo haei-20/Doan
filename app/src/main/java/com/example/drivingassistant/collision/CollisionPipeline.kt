@@ -9,6 +9,9 @@ package com.example.drivingassistant.collision
  * track ([TrackHeightEstimator]) thay cho H trung bình của lớp, và vùng làn dùng đường
  * chân trời đã hiệu chỉnh. [frontZone] là vùng mặc định khi chưa hiệu chỉnh.
  *
+ * Lịch sử khoảng cách của track luôn tính từ camera; khoảng cách và TTC trả ra (dùng cho
+ * cảnh báo và hiển thị) tính tới mũi xe mình khi có [process] bumperOffsetMeters > 0.
+ *
  * Mỗi hành trình dùng 1 pipeline (track ID bắt đầu lại từ đầu).
  * Không thread-safe: chỉ gọi trên luồng phân tích ảnh.
  */
@@ -22,13 +25,18 @@ class CollisionPipeline(
      * calibratedFocalPx: tiêu cự đã hiệu chỉnh (pixel), null nếu chưa hiệu chỉnh.
      * egoSpeedKmh: tốc độ GPS hiện tại của xe.
      * geometry: vị trí camera đã hiệu chỉnh, null nếu chưa hiệu chỉnh.
+     * bumperOffsetMeters: khoảng cách ngang từ camera tới mũi xe mình; 0 = đo từ camera
+     * (màn hiệu chỉnh dùng 0 vì người dùng đo khoảng cách xe mẫu từ camera).
      */
     fun process(
         frame: VehicleFrame,
         calibratedFocalPx: Double?,
         egoSpeedKmh: Float,
-        geometry: CameraGeometry? = null
+        geometry: CameraGeometry? = null,
+        bumperOffsetMeters: Double = 0.0
     ): CollisionSceneState {
+
+        val offset = bumperOffsetMeters.coerceAtLeast(0.0)
 
         val focal =
             DistanceEstimator.focal(calibratedFocalPx, frame.sourceLongSidePx)
@@ -73,7 +81,9 @@ class CollisionPipeline(
                     )
 
                 val motion =
-                    track.distanceHistory.update(frame.timestampMs, rawDistance)
+                    track.distanceHistory
+                        .update(frame.timestampMs, rawDistance)
+                        .fromBumper(offset)
 
                 track to TrackedObject(
                     trackId = track.id,
@@ -98,7 +108,8 @@ class CollisionPipeline(
             focal = focal,
             frameTimestampMs = frame.timestampMs,
             frontZone = zone,
-            geometryApplied = horizonY != null
+            geometryApplied = horizonY != null,
+            bumperOffsetMeters = offset
         )
     }
 }

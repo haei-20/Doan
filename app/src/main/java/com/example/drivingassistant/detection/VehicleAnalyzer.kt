@@ -31,6 +31,8 @@ class VehicleAnalyzer(
     private val egoSpeedKmh: () -> Float,
     private val calibratedFocalPx: () -> Double?,
     private val cameraGeometry: () -> CameraGeometry?,
+    // Khoảng cách camera → mũi xe (m); 0 = đo từ camera (màn hiệu chỉnh)
+    private val bumperOffsetMeters: () -> Double = { 0.0 },
     private val onResult: (VehicleFrame, CollisionSceneState) -> Unit,
     private val onError: (String) -> Unit = {}
 ) {
@@ -102,7 +104,8 @@ class VehicleAnalyzer(
                 frame = vehicleFrame,
                 calibratedFocalPx = calibratedFocalPx(),
                 egoSpeedKmh = egoSpeedKmh(),
-                geometry = cameraGeometry()
+                geometry = cameraGeometry(),
+                bumperOffsetMeters = bumperOffsetMeters()
             )
 
         mainExecutor.execute {

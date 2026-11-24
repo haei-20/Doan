@@ -39,6 +39,8 @@ data class DistanceRisk(
  * collisionRisk / distanceRisk: null khi không có nguy cơ.
  * frontZone: vùng làn đã dùng ở khung hình này (đường chân trời đã hiệu chỉnh nếu có).
  * geometryApplied: đã dùng hiệu chỉnh vị trí camera ([CameraGeometry]) ở khung hình này.
+ * bumperOffsetMeters: khoảng cách camera → mũi xe đã trừ; khoảng cách và TTC trong
+ * [objects] tính tới mũi xe. 0 = tính từ camera.
  */
 data class CollisionSceneState(
     val objects: List<TrackedObject> = emptyList(),
@@ -48,5 +50,6 @@ data class CollisionSceneState(
     val focal: FocalLength? = null,
     val frameTimestampMs: Long = 0L,
     val frontZone: FrontZone = FrontZone(),
-    val geometryApplied: Boolean = false
+    val geometryApplied: Boolean = false,
+    val bumperOffsetMeters: Double = 0.0
 )

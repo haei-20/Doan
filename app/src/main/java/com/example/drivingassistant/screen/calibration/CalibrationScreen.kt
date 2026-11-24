@@ -128,6 +128,34 @@ fun CalibrationScreen(
     }
     var resultMessage by remember { mutableStateOf<ResultMessage?>(null) }
 
+    var bumperOffsetText by remember {
+        mutableStateOf(String.format(VietnameseLocale, "%.2f", AppSettings.bumperOffsetMeters))
+    }
+    var bumperMessage by remember { mutableStateOf<ResultMessage?>(null) }
+
+    fun saveBumperOffset() {
+        val value = parseMeters(bumperOffsetText)
+
+        if (value == null || value < 0.0 || value > AppSettings.MAX_BUMPER_OFFSET_M) {
+            bumperMessage = ResultMessage(
+                "Nhập từ 0 đến ${metersText(AppSettings.MAX_BUMPER_OFFSET_M)} m",
+                isError = true
+            )
+            return
+        }
+
+        AppSettings.updateBumperOffsetMeters(value)
+
+        bumperMessage = ResultMessage(
+            String.format(
+                VietnameseLocale,
+                "Đã lưu %.2f m: khoảng cách và TTC khi lái tính tới mũi xe",
+                value
+            ),
+            isError = false
+        )
+    }
+
     val averager = remember { BoxHeightAverager() }
 
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
@@ -408,7 +436,8 @@ fun CalibrationScreen(
                 label = { Text("Khoảng cách đã đo (m)") },
                 supportingText = {
                     Text(
-                        "Từ ${MIN_KNOWN_DISTANCE_M.roundToInt()} " +
+                        "Đo từ điện thoại (camera) tới đuôi xe mẫu, từ " +
+                                "${MIN_KNOWN_DISTANCE_M.roundToInt()} " +
                                 "đến ${MAX_KNOWN_DISTANCE_M.roundToInt()} m"
                     )
                 },
@@ -472,6 +501,47 @@ fun CalibrationScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Đặt lại mặc định")
+            }
+
+            SectionCard(title = "Đầu xe") {
+                Text(
+                    text = "Va chạm xảy ra ở mũi xe, không phải ở camera. Đo theo phương " +
+                            "ngang từ điện thoại tới cản trước (xe con thường 1,8–2,3 m). " +
+                            "Khi lái, khoảng cách và TTC được trừ đi đoạn này. Khoảng cách " +
+                            "ở mục Trạng thái phía trên vẫn tính từ camera.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = bumperOffsetText,
+                    onValueChange = { bumperOffsetText = it },
+                    label = { Text("Camera → mũi xe (m)") },
+                    supportingText = {
+                        Text(
+                            "Mặc định ${metersText(AppSettings.DEFAULT_BUMPER_OFFSET_M)} m; " +
+                                    "0 = tính từ camera"
+                        )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                bumperMessage?.let { message ->
+                    Text(
+                        text = message.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (message.isError) StatusDanger else StatusGood
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = ::saveBumperOffset,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Lưu khoảng cách đầu xe")
+                }
             }
         }
     }

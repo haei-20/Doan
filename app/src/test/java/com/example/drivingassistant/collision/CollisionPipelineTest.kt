@@ -112,33 +112,12 @@ class CollisionPipelineTest {
     }
 
     @Test
-    fun eachTrackIdIsCountedOnceAndPersonsAreNotCounted() {
-        val pipeline = CollisionPipeline()
-
-        val car = detection(boxAt(15.0, centerX = 0.3f))
-        val bike = detection(boxAt(10.0, VehicleClass.MOTORCYCLE, centerX = 0.7f), VehicleClass.MOTORCYCLE)
-        val person = detection(boxAt(10.0, VehicleClass.PERSON, centerX = 0.9f), VehicleClass.PERSON)
-
-        var state = CollisionSceneState()
-        for (i in 0..20) {
-            state = pipeline.process(frame(i * 100L, car, bike, person), FOCAL_PX, 30f)
-        }
-
-        assertEquals(1, state.vehicleCounts[VehicleClass.CAR])
-        assertEquals(1, state.vehicleCounts[VehicleClass.MOTORCYCLE])
-        assertEquals(0, state.vehicleCounts[VehicleClass.TRUCK])
-        assertFalse(state.vehicleCounts.containsKey(VehicleClass.PERSON))
-        assertEquals(VehicleClass.counted.toSet(), state.vehicleCounts.keys)
-    }
-
-    @Test
-    fun unconfirmedDetectionIsNotReportedOrCounted() {
+    fun unconfirmedDetectionIsNotReported() {
         val pipeline = CollisionPipeline()
 
         val state = pipeline.process(frame(0L, detection(boxAt(15.0))), FOCAL_PX, 30f)
 
         assertTrue(state.objects.isEmpty())
-        assertEquals(0, state.vehicleCounts.values.sum())
     }
 
     private fun child(distance: Double) =

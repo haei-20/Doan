@@ -11,14 +11,6 @@ class TripCreate(BaseModel):
     start_latitude: float | None = None
     start_longitude: float | None = None
 
-class VehicleCounts(BaseModel):
-    # Số phương tiện đếm được trong một hành trình, theo 5 loại
-    motorcycle: int = Field(default=0, ge=0)
-    car: int = Field(default=0, ge=0)
-    truck: int = Field(default=0, ge=0)
-    bus: int = Field(default=0, ge=0)
-    bicycle: int = Field(default=0, ge=0)
-
 
 class TripEnd(BaseModel):
     ended_at: datetime
@@ -30,9 +22,6 @@ class TripEnd(BaseModel):
     distance_km: float | None = Field(default=None, ge=0)
     average_speed_kmh: float | None = Field(default=None, ge=0)
     max_speed_kmh: float | None = Field(default=None, ge=0)
-
-    # Bỏ trống thì không ghi gì (app cũ vẫn dùng được)
-    vehicle_counts: VehicleCounts | None = None
 
 
 class TripResponse(BaseModel):
@@ -53,9 +42,6 @@ class TripResponse(BaseModel):
     distance_km: float | None
     average_speed_kmh: float | None
     max_speed_kmh: float | None
-
-    # None nếu hành trình không đếm phương tiện
-    vehicle_counts: VehicleCounts | None = None
 
     created_at: datetime
 
@@ -80,11 +66,6 @@ class WarningStatsResponse(BaseModel):
     total_warnings: int
     by_type: list[WarningTypeStat]
 
-
-class VehicleStatsResponse(BaseModel):
-    # Số hành trình có đếm phương tiện và tổng theo loại
-    counted_trips: int
-    totals: VehicleCounts
 
 class WarningCreate(BaseModel):
     warning_type: str

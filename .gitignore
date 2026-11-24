@@ -14,3 +14,8 @@
 .cxx
 local.properties
 
+
+# Khoá ký bản release (xem app/build.gradle.kts)
+keystore.properties
+*.jks
+*.keystore

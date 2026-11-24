@@ -49,6 +49,10 @@ data class ChangePasswordRequest(
     val newPassword: String
 )
 
+data class DeleteAccountRequest(
+    val password: String
+)
+
 data class ForgotPasswordRequest(
     val email: String
 )

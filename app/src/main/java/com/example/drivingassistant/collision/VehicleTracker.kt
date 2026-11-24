@@ -70,11 +70,9 @@ class VehicleTracker(
 
     /**
      * visible: các track thấy ở khung hình này (cả chưa xác nhận).
-     * newlyConfirmed: các track vừa được xác nhận ở khung hình này.
      */
     data class Result(
-        val visible: List<Track>,
-        val newlyConfirmed: List<Track>
+        val visible: List<Track>
     )
 
     private val tracks = mutableListOf<Track>()
@@ -105,7 +103,6 @@ class VehicleTracker(
         val matchedDetections = BooleanArray(detections.size)
 
         val visible = mutableListOf<Track>()
-        val newlyConfirmed = mutableListOf<Track>()
 
         pairs.forEach { (trackIndex, detIndex, _) ->
 
@@ -132,13 +129,12 @@ class VehicleTracker(
         visible.forEach { track ->
             if (!track.confirmed && track.hits >= confirmHits) {
                 track.confirmed = true
-                newlyConfirmed += track
             }
         }
 
         tracks.removeAll { timestampMs - it.lastSeenMs > maxLostMs }
 
-        return Result(visible, newlyConfirmed)
+        return Result(visible)
     }
 
     /** Số track đang giữ (cả track tạm mất dấu chưa quá [maxLostMs]). */

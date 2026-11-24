@@ -17,7 +17,7 @@ Tình trạng kiểm chứng (2026-11-10):
 
 | Hạng mục | Trạng thái |
 | --- | --- |
-| Unit test JVM: 82 test | Đã qua (`gradlew :app:testDebugUnitTest`) |
+| Unit test JVM: 81 test | Đã qua (`gradlew :app:testDebugUnitTest`) |
 | Chạy trên điện thoại thật | **Chưa** |
 | File model `vehicle_yolo11n.tflite` | Đã có trong repo: Ultralytics 8.4.208, xuất LiteRT trên Kaggle 2026-11-10, input `[1,3,640,640]` và output `[1,84,8400]` float32, sha256 `5d5e7f57…bca066e8`. APK debug build được kèm model |
 | Sai số khoảng cách so với đo thật | **Chưa đo** |

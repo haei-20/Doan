@@ -34,9 +34,6 @@ interface ApiService {
         @Body request: ResetPasswordRequest
     ): Response<Unit>
 
-    @GET("auth/me")
-    suspend fun getMe(): UserResponse
-
     @PATCH("auth/me")
     suspend fun updateMe(
         @Body request: UpdateProfileRequest

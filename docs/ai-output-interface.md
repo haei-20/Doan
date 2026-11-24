@@ -77,13 +77,7 @@ Các ngưỡng 10 km/h, 2 s, 1.5 s, 3 s và các cooldown là giá trị khởi 
 
 Thống kê: `GET /trips/{trip_id}` trả thêm `warnings_by_type`; `GET /stats/warnings` trả số cảnh báo theo loại trên toàn bộ hành trình.
 
-### Số xe theo hành trình (`vehicle_counts`)
-
-- `PATCH /trips/{trip_id}/end` nhận `vehicle_counts: {motorcycle, car, truck, bus, bicycle}` (mỗi giá trị `>= 0`). Bỏ trống = `NULL` (không đếm, khác 0 xe); app không gửi khi thiếu model xe.
-- Bảng `trips` có 5 cột INTEGER NULL `motorcycle_count`, `car_count`, `truck_count`, `bus_count`, `bicycle_count` (migration `backend/sql/003_trip_vehicle_counts.sql`, `python -m app.migrate`, **chưa chạy**).
-- `GET /trips` và `GET /trips/{trip_id}` trả `vehicle_counts` (`null` nếu không đếm).
-- `GET /stats/vehicles` → `{"counted_trips": <số hành trình có đếm>, "totals": {motorcycle, car, truck, bus, bicycle}}`.
-- Không đếm người đi bộ. Mỗi track ID đếm một lần khi được xác nhận; xe mất dấu > 1 s rồi xuất hiện lại bị đếm thêm.
+Đếm xe theo hành trình (`vehicle_counts`, `GET /stats/vehicles`) đã gỡ ngày 2026-11-24 vì chỉ phục vụ thống kê.
 
 ## 3. Nhánh va chạm — Đã cài trong mã, chưa kiểm chứng trên thiết bị
 
@@ -111,7 +105,6 @@ Mã: `collision/` (logic thuần Kotlin, chạy được trong unit test JVM), `
 | `distanceRisk` | `DistanceRisk?` | `null` khi không vi phạm quy tắc 2 giây |
 | `focal` | `FocalLength?` | `pixels` và `calibrated` (false = tiêu cự mặc định, chưa hiệu chỉnh) |
 | `frameTimestampMs` | `Long` | |
-| `vehicleCounts` | `Map<VehicleClass, Int>` | Số xe đã đếm trong hành trình, đủ 5 lớp (kể cả 0) |
 
 `TrackedObject`:
 

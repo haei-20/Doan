@@ -37,7 +37,6 @@ data class DistanceRisk(
  * objects: các track đã xác nhận đang thấy ở khung hình này.
  * leadVehicle: phương tiện gần nhất trong vùng làn trước mặt có khoảng cách.
  * collisionRisk / distanceRisk: null khi không có nguy cơ.
- * vehicleCounts: số xe đã đếm trong hành trình, đủ 5 lớp (kể cả 0).
  * frontZone: vùng làn đã dùng ở khung hình này (đường chân trời đã hiệu chỉnh nếu có).
  * geometryApplied: đã dùng hiệu chỉnh vị trí camera ([CameraGeometry]) ở khung hình này.
  */
@@ -48,7 +47,6 @@ data class CollisionSceneState(
     val distanceRisk: DistanceRisk? = null,
     val focal: FocalLength? = null,
     val frameTimestampMs: Long = 0L,
-    val vehicleCounts: Map<VehicleClass, Int> = VehicleCounter.EMPTY,
     val frontZone: FrontZone = FrontZone(),
     val geometryApplied: Boolean = false
 )

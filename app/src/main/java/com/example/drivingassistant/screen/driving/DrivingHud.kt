@@ -102,7 +102,7 @@ internal fun TrafficLightIndicator(
 private val VietnameseLocale = Locale.forLanguageTag("vi")
 
 /**
- * Xe phía trước: khoảng cách, TTC (khi đang lại gần) và số xe đã đếm trong hành trình.
+ * Xe phía trước: khoảng cách và TTC (khi đang lại gần).
  * Viền và chữ khoảng cách đổi màu theo mức nguy cơ: đỏ (va chạm nguy hiểm),
  * hổ phách (va chạm mức chú ý hoặc thiếu khoảng cách an toàn), trắng (bình thường).
  */
@@ -173,13 +173,6 @@ internal fun LeadVehiclePanel(
                 fontSize = (11 * scale).sp
             )
         }
-
-        Text(
-            text = "Đã đếm: ${scene.vehicleCounts.values.sum()} xe",
-            color = Color.White.copy(alpha = 0.8f),
-            fontSize = (13 * scale).sp,
-            fontWeight = FontWeight.Medium
-        )
     }
 }
 

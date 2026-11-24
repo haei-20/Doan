@@ -85,8 +85,4 @@ interface ApiService {
 
     @GET("stats/warnings")
     suspend fun getWarningStats(): WarningStatsResponse
-
-
-    @GET("stats/vehicles")
-    suspend fun getVehicleStats(): VehicleStatsResponse
 }

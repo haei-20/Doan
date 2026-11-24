@@ -16,3 +16,8 @@ local.properties
 
 # Trạng thái phiên Claude Code (máy cục bộ)
 .claude/session-state/
+
+# Khoá ký bản release (xem app/build.gradle.kts)
+keystore.properties
+*.jks
+*.keystore

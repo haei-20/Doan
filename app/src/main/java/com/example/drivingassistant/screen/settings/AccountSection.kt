@@ -31,7 +31,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.drivingassistant.data.local.AuthSession
+import com.example.drivingassistant.data.local.TripStore
 import com.example.drivingassistant.network.ChangePasswordRequest
+import com.example.drivingassistant.network.DeleteAccountRequest
 import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.UpdateProfileRequest
 import com.example.drivingassistant.network.toUserMessage
@@ -45,7 +47,7 @@ import retrofit2.HttpException
 
 /**
  * Thẻ tài khoản trong Cài đặt: thông tin người dùng, sửa thông tin,
- * đổi mật khẩu, đăng xuất.
+ * đổi mật khẩu, đăng xuất, xoá tài khoản.
  */
 @Composable
 internal fun AccountSection() {
@@ -55,6 +57,7 @@ internal fun AccountSection() {
     var showEditProfile by remember { mutableStateOf(false) }
     var showChangePassword by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showDeleteAccount by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
     SectionCard(title = "Tài khoản") {
@@ -137,6 +140,32 @@ internal fun AccountSection() {
         ) {
             Text("Đăng xuất", color = StatusDanger)
         }
+
+        // Google Play bắt buộc: app có tạo tài khoản thì phải cho xoá tài khoản trong app
+        TextButton(
+            onClick = { message = null; showDeleteAccount = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+        ) {
+            Text("Xoá tài khoản", color = StatusDanger)
+        }
+    }
+
+    if (showDeleteAccount) {
+        DeleteAccountDialog(
+            onDismiss = { showDeleteAccount = false },
+            onDeleted = {
+                showDeleteAccount = false
+
+                // Hành trình chưa gửi của tài khoản này không còn nơi để gửi
+                TripStore.pending()
+                    .filter { it.userId == user.id }
+                    .forEach { TripStore.removePending(it.localId) }
+
+                AuthSession.clear()
+            }
+        )
     }
 
     if (showEditProfile) {
@@ -349,6 +378,86 @@ private fun ChangePasswordDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSaving) {
+                Text("Huỷ")
+            }
+        }
+    )
+}
+
+
+/**
+ * Xoá tài khoản: nhập lại mật khẩu để xác nhận. Máy chủ xoá tài khoản cùng
+ * toàn bộ hành trình và cảnh báo; thao tác không hoàn tác được.
+ */
+@Composable
+private fun DeleteAccountDialog(
+    onDismiss: () -> Unit,
+    onDeleted: () -> Unit
+) {
+    val coroutineScope = rememberCoroutineScope()
+
+    var password by remember { mutableStateOf("") }
+    var isDeleting by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun delete() {
+        error = if (password.isEmpty()) "Vui lòng nhập mật khẩu" else null
+        if (error != null) return
+
+        coroutineScope.launch {
+            isDeleting = true
+            try {
+                val response =
+                    RetrofitClient.api.deleteMe(
+                        DeleteAccountRequest(password = password)
+                    )
+
+                if (response.isSuccessful) {
+                    onDeleted()
+                } else {
+                    error = HttpException(response).toUserMessage("Không xoá được tài khoản")
+                }
+            } catch (e: Exception) {
+                error = e.toUserMessage("Không xoá được tài khoản")
+            } finally {
+                isDeleting = false
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isDeleting) onDismiss() },
+        title = { Text("Xoá tài khoản?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Tài khoản, toàn bộ hành trình và cảnh báo đã lưu trên máy chủ " +
+                        "sẽ bị xoá vĩnh viễn và không khôi phục được.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                PasswordField(
+                    value = password,
+                    onValueChange = { password = it; error = null },
+                    label = "Mật khẩu",
+                    enabled = !isDeleting,
+                    imeAction = ImeAction.Done,
+                    onImeAction = ::delete
+                )
+
+                ErrorText(error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = ::delete, enabled = !isDeleting) {
+                Text(
+                    text = if (isDeleting) "Đang xoá..." else "Xoá vĩnh viễn",
+                    color = StatusDanger
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isDeleting) {
                 Text("Huỷ")
             }
         }

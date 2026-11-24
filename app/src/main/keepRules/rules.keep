@@ -4,9 +4,19 @@
 # For more details, see
 #   https://d.android.com/r/tools/r8/keep-rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Gson đọc/ghi field bằng reflection: R8 đổi tên field thì JSON gửi backend
+# và dữ liệu lưu trong SharedPreferences (TripStore) sẽ sai tên khoá.
+# Giữ tên field và constructor của các lớp dữ liệu dùng với Gson.
+-keepattributes Signature, *Annotation*, InnerClasses, EnclosingMethod
+
+# Request/response của Retrofit (*ApiModels.kt)
+-keep class com.example.drivingassistant.network.** { <fields>; <init>(...); }
+
+# StoredTrip lưu bằng Gson trong TripStore
+-keep class com.example.drivingassistant.data.local.StoredTrip { <fields>; <init>(...); }
+
+# Enum và lớp dữ liệu dùng chung (WarningSeverity, GpsData)
+-keep class com.example.drivingassistant.model.** { *; }
+
+# TypeToken<List<StoredTrip>> trong TripStore là lớp con ẩn danh
+-keep class * extends com.google.gson.reflect.TypeToken

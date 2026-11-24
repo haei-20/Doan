@@ -166,6 +166,11 @@ class PasswordChange(BaseModel):
     new_password: str = Field(min_length=6, max_length=128)
 
 
+class AccountDelete(BaseModel):
+    # Nhập lại mật khẩu để xác nhận, tránh xoá nhầm khi người khác cầm máy
+    password: str = Field(min_length=1, max_length=128)
+
+
 class ForgotPasswordRequest(BaseModel):
     email: str = Field(max_length=255)
 

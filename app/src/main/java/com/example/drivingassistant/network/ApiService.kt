@@ -3,6 +3,7 @@ package com.example.drivingassistant.network
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
@@ -38,6 +39,12 @@ interface ApiService {
     suspend fun updateMe(
         @Body request: UpdateProfileRequest
     ): UserResponse
+
+    // DELETE có body: Retrofit chỉ cho qua @HTTP(hasBody = true)
+    @HTTP(method = "DELETE", path = "auth/me", hasBody = true)
+    suspend fun deleteMe(
+        @Body request: DeleteAccountRequest
+    ): Response<Unit>
 
     @POST("auth/change-password")
     suspend fun changePassword(
@@ -82,4 +89,4 @@ interface ApiService {
 
     @GET("stats/warnings")
     suspend fun getWarningStats(): WarningStatsResponse
-}
+}

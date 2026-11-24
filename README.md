@@ -7,7 +7,7 @@
 Repository hiện gồm:
 
 - **Ứng dụng Android** (Kotlin, Jetpack Compose, CameraX): các màn hình home, driving, summary, history, trip detail và settings; camera preview; GPS và tốc độ thời gian thực trên HUD; cảnh báo bằng giọng nói tiếng Việt và rung với hai mức `ATTENTION`, `DANGER`; đồng bộ bắt đầu/kết thúc hành trình và lịch sử với backend; hàng đợi cảnh báo offline (Room + WorkManager).
-- **Backend** `backend/` (FastAPI, SQLAlchemy, PostgreSQL): API `/health`, quản lý hành trình (`/trips`, `/trips/{trip_id}`, `/trips/{trip_id}/end`), sự kiện cảnh báo (`/trips/{trip_id}/warnings`), thống kê (`/stats/warnings`); hai bảng `trips`, `warning_events`.
+- **Backend** `backend/` (FastAPI, SQLAlchemy, PostgreSQL): API `/health`, tài khoản (`/auth/register`, `/auth/login`, đổi/khôi phục mật khẩu, xoá tài khoản `DELETE /auth/me`), quản lý hành trình (`/trips`, `/trips/{trip_id}`, `/trips/{trip_id}/end`), sự kiện cảnh báo (`/trips/{trip_id}/warnings`), thống kê (`/stats/warnings`); hai bảng `trips`, `warning_events`.
 
 **Nhánh biển báo/đèn giao thông (đã tích hợp):** model YOLO11n `sign_light_v3.tflite` (64 lớp, gồm `DP.127`/`DP.135`; lớp `sign_other` bị bỏ qua) chạy bằng LiteRT trên khung hình CameraX, vẽ bbox, hiển thị biển đang thấy và trạng thái đèn trên HUD, đọc tên biển mới bằng giọng nói. App không cảnh báo vượt đèn đỏ hay quá tốc độ: hai chức năng này nằm ngoài phạm vi đồ án vì cần thêm nhiều yếu tố (hướng đi, vạch dừng/giao lộ, hiệu lực biển theo đoạn đường) mới xác định đúng. Mã nằm trong `app/src/main/java/.../detection/`.
 
@@ -99,6 +99,34 @@ App đọc địa chỉ backend từ `local.properties` (không commit), dòng `
   3. Mỗi lần đi test chạy `.\run-public.ps1` ở thư mục repo: script bật PostgreSQL nếu đang tắt, bật backend ở cửa sổ riêng (cổng 8000) và mở ngrok tới domain trên. Kiểm tra bằng `https://<domain>/health`.
 
 Máy tính phải bật (không ngủ) và giữ cả hai cửa sổ trong suốt lúc test. Mất kết nối thì cảnh báo vẫn được lưu offline và gửi lại sau, nhưng đăng nhập, bắt đầu và kết thúc hành trình sẽ lỗi.
+
+## Phát hành lên Google Play
+
+Các yêu cầu bắt buộc của Google Play đã có trong mã (2026-11-24):
+
+| Yêu cầu | Trong repo |
+| --- | --- |
+| Target API mới nhất | `targetSdk = 37` (Play yêu cầu ≥ 36 từ 31/8/2026) |
+| Package không phải `com.example.*` | `applicationId = "vn.edu.ptit.drivingassistant"`; `namespace` (package của mã) vẫn là `com.example.drivingassistant` |
+| Xoá tài khoản trong app | Cài đặt → Tài khoản → **Xoá tài khoản** (nhập mật khẩu); backend `DELETE /auth/me` xoá tài khoản, hành trình, cảnh báo, token, mã khôi phục |
+| Chính sách quyền riêng tư | Bản nháp `docs/privacy-policy.md`, kèm gợi ý điền form Data Safety; cần đăng ở URL công khai trước khi nộp |
+| Không sao lưu token | `res/xml/backup_rules.xml`, `data_extraction_rules.xml` loại `auth_session.xml` |
+| Bản release thu gọn mã | R8 bật cho release; giữ field các lớp Gson trong `src/main/keepRules/rules.keep` |
+
+Ký bản release: tạo keystore (Android Studio → Build → Generate Signed App Bundle or APK), rồi tạo `keystore.properties` ở thư mục gốc (đã có trong `.gitignore`, **không commit**):
+
+```properties
+storeFile=D:/keys/driving-assistant.jks
+storePassword=...
+keyAlias=driving-assistant
+keyPassword=...
+```
+
+Không có file này thì `gradlew :app:assembleRelease` vẫn build được nhưng APK chưa ký. Giữ kỹ file `.jks`: mất là không cập nhật được app trên Play.
+
+Đổi `applicationId` làm máy đã cài bản cũ (`com.example.drivingassistant`) coi đây là app khác: cần gỡ bản cũ, đăng nhập và hiệu chỉnh lại.
+
+Việc còn lại trên Play Console: điền Data Safety, khai báo foreground service loại `location` (kèm video), kiểm tra hỗ trợ trang bộ nhớ 16 KB của thư viện native LiteRT (App bundle explorer).
 
 ## Phương án đã bỏ: YOLO11-dist + PHENIKAA
 

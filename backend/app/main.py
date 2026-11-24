@@ -2,7 +2,7 @@ import logging
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Response
-from sqlalchemy import case, func, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import (
@@ -21,8 +21,9 @@ from app.config import APP_ENV
 from app.login_limiter import LoginLimiter
 from app.database import get_db, test_database_connection
 from app.mailer import send_email
-from app.models import Trip, User, WarningEvent
+from app.models import AuthToken, PasswordResetCode, Trip, User, WarningEvent
 from app.schemas import (
+    AccountDelete,
     ForgotPasswordRequest,
     MessageResponse,
     PasswordChange,
@@ -221,6 +222,47 @@ def update_me(
     db.refresh(current_user)
 
     return current_user
+
+
+@app.delete(
+    "/auth/me",
+    status_code=204
+)
+def delete_me(
+    data: AccountDelete,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Xoá tài khoản và toàn bộ dữ liệu của người dùng (yêu cầu của Google Play):
+    cảnh báo, hành trình, token, mã khôi phục, rồi tới tài khoản.
+    Xoá tường minh từng bảng, không dựa vào ON DELETE CASCADE của CSDL.
+    """
+    if not verify_password(data.password, current_user.password_hash):
+        raise HTTPException(
+            status_code=400,
+            detail="Mật khẩu không đúng"
+        )
+
+    user_id = current_user.id
+
+    user_trip_ids = select(Trip.id).where(Trip.user_id == user_id)
+
+    db.execute(
+        delete(WarningEvent).where(WarningEvent.trip_id.in_(user_trip_ids))
+    )
+    db.execute(delete(Trip).where(Trip.user_id == user_id))
+    db.execute(delete(AuthToken).where(AuthToken.user_id == user_id))
+    db.execute(
+        delete(PasswordResetCode).where(PasswordResetCode.user_id == user_id)
+    )
+    db.execute(delete(User).where(User.id == user_id))
+
+    db.commit()
+
+    logger.info("Deleted account user_id=%s", user_id)
+
+    return Response(status_code=204)
 
 
 @app.post(

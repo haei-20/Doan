@@ -9,6 +9,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Trao đổi và viết tài liệu bằng tiếng Việt; giữ nguyên tên API, lớp, biến và đường dẫn kỹ thuật. Phân biệt rõ mã hiện có, kế hoạch và kết quả đã kiểm chứng.
 
+Không thêm dòng `Co-Authored-By`, `Claude-Session` hay chữ ký "Generated with Claude Code" vào commit message và mô tả PR.
+
 Chỉ sửa phần thuộc nhiệm vụ người dùng giao. Khi nhiệm vụ chỉ là viết tài liệu thì không sửa code app, Gradle, manifest, notebook, test hay repository mô hình tham chiếu. Khi người dùng đã giao rõ việc sửa code thì làm, không hỏi lại vì quy tắc này.
 
 ## Lệnh thường dùng

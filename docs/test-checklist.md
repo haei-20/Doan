@@ -33,6 +33,9 @@
 | H1 | Lịch sử | Mở Lịch sử / Chi tiết | Có loading, lỗi, danh sách rỗng; thống kê theo loại đúng | | |
 | U1 | Giao diện | Màn hình rộng / ô tô (≥ 600 dp) | Trang chủ và Chi tiết chia 2 cột; HUD to hơn | | |
 | U2 | Giao diện | Bấm *Kết thúc* | Có hộp thoại xác nhận | | |
+| T1 | Xoá tài khoản | Cài đặt → Xoá tài khoản; thử mật khẩu sai, rồi mật khẩu đúng | Sai: báo "Mật khẩu không đúng", không xoá. Đúng: về màn Đăng nhập; đăng nhập lại báo sai thông tin; trong DB không còn dòng `users`, `trips`, `warning_events`, `auth_tokens` của tài khoản đó | | |
+| R1 | Bản release | `gradlew :app:assembleRelease` (R8 bật), cài APK, đăng nhập, chạy 1 hành trình, xem Lịch sử; tắt app khi đang lái rồi mở lại | Không crash; JSON gửi/nhận đúng (R8 không đổi tên field Gson); hành trình bị gián đoạn vẫn được kết thúc hộ | | |
+| R2 | Sao lưu | `adb shell bmgr backupnow vn.edu.ptit.drivingassistant`, gỡ app, cài lại và khôi phục | Cài đặt hiệu chỉnh được khôi phục; phiên đăng nhập **không** (phải đăng nhập lại) | | |
 | P1 | Hiệu năng | Chạy 20–30 phút; Logcat lọc `tag:SignLightAnalyzer` | Ghi lại "Suy luận TB … ms, … FPS"; không crash, máy không quá nóng | | |
 | V1 | Vật cản (nhánh va chạm, chưa test trên thiết bị; cần file model) | Hướng camera tới ô tô, xe máy, xe tải/buýt, xe đạp, người đi bộ | Khung đúng 1 trong 6 lớp COCO (person, bicycle, car, motorcycle, bus, truck); không có model thì app báo "Chưa có model phát hiện xe" và nhánh biển báo vẫn chạy | | |
 | V2 | Khoảng cách | Hiệu chỉnh tiêu cự ở Cài đặt với xe ở khoảng cách đã biết; sau đó đặt xe ở vài khoảng cách đo bằng thước (ví dụ 10/20/30 m) | HUD hết "chưa hiệu chỉnh"; ghi `d_thật`, `d_đo` từng điểm và tính MAE/RMSE/MRE theo `.claude/workflow.md` mục C (không điền số trước khi đo) | | |

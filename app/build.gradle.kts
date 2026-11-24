@@ -24,6 +24,17 @@ val apiBaseUrl: String =
         .trim()
         .let { if (it.endsWith("/")) it else "$it/" }
 
+// Khoá ký bản release đọc từ keystore.properties ở thư mục gốc (không commit):
+//   storeFile=D:/keys/driving-assistant.jks
+//   storePassword=...
+//   keyAlias=driving-assistant
+//   keyPassword=...
+// Không có file này thì bản release build ra chưa ký (không upload lên Play được)
+val releaseKeystore: Properties? =
+    rootProject.file("keystore.properties")
+        .takeIf { it.exists() }
+        ?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
+
 android {
     namespace = "com.example.drivingassistant"
 
@@ -32,7 +43,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.drivingassistant"
+        // Google Play không nhận package com.example.*; namespace (package của mã) giữ nguyên
+        applicationId = "vn.edu.ptit.drivingassistant"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
@@ -49,10 +61,26 @@ android {
             apiBaseUrl.startsWith("http://").toString()
     }
 
+    signingConfigs {
+        releaseKeystore?.let { keystore ->
+            create("release") {
+                storeFile = file(keystore.getProperty("storeFile"))
+                storePassword = keystore.getProperty("storePassword")
+                keyAlias = keystore.getProperty("keyAlias")
+                keyPassword = keystore.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // R8 thu gọn và làm rối mã; quy tắc giữ lớp Gson ở src/main/keepRules/rules.keep
             optimization {
-                enable = false
+                enable = true
+            }
+
+            if (releaseKeystore != null) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
@@ -233,4 +261,4 @@ dependencies {
     debugImplementation(
         libs.androidx.compose.ui.tooling
     )
-}
+}

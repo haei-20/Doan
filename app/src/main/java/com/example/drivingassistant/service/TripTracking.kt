@@ -7,7 +7,6 @@ import com.example.drivingassistant.model.GpsData
 import com.example.drivingassistant.network.TripEndRequest
 import com.example.drivingassistant.network.TripSession
 import com.example.drivingassistant.network.TripSummary
-import com.example.drivingassistant.network.VehicleCountsDto
 import com.example.drivingassistant.worker.TripSync
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -105,9 +104,7 @@ object TripTracking {
      */
     fun finish(
         context: Context,
-        warningCount: Int,
-        // null: model xe không chạy trong hành trình này (khác với 0 xe)
-        vehicleCounts: VehicleCountsDto? = null
+        warningCount: Int
     ): TripSummary? {
         val stats =
             statsTracker?.stats(SystemClock.elapsedRealtime())
@@ -122,8 +119,7 @@ object TripTracking {
 
         val summary = TripSummary(
             stats = stats,
-            warningCount = warningCount,
-            vehicleCounts = vehicleCounts
+            warningCount = warningCount
         )
 
         TripSession.finishTrip(
@@ -133,8 +129,7 @@ object TripTracking {
                 endLongitude = gps.longitude,
                 distanceKm = stats.distanceKm,
                 averageSpeedKmh = stats.averageSpeedKmh,
-                maxSpeedKmh = stats.maxSpeedKmh,
-                vehicleCounts = vehicleCounts
+                maxSpeedKmh = stats.maxSpeedKmh
             ),
             summary = summary
         )

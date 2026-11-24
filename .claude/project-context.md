@@ -4,7 +4,7 @@
 
 Tên đề tài: **Hệ thống cảnh báo va chạm và nhận diện biển báo cho ô tô dựa trên camera hành trình**.
 
-Luồng nhánh va chạm đã cài trong mã (2026-11-10): camera RGB phía trước → YOLO11n COCO (6 lớp) → tracking IoU → khoảng cách lỗ kim `d = f × H / h` (tiêu cự và vị trí camera hiệu chỉnh một lần; `H` đo theo từng track khi đã hiệu chỉnh vị trí camera) → cảnh báo khoảng cách theo quy tắc 2 giây → cảnh báo TTC → đếm xe theo hành trình → backend. Biển báo và đèn giao thông là nhánh song song. Lane/drivable-area là hướng mở rộng, không thuộc phạm vi.
+Luồng nhánh va chạm đã cài trong mã (2026-11-10): camera RGB phía trước → YOLO11n COCO (6 lớp) → tracking IoU → khoảng cách lỗ kim `d = f × H / h` (tiêu cự và vị trí camera hiệu chỉnh một lần; `H` đo theo từng track khi đã hiệu chỉnh vị trí camera) → cảnh báo khoảng cách theo quy tắc 2 giây → cảnh báo TTC → backend. Đếm và phân loại phương tiện (mục 4 đề cương) đã gỡ ngày 2026-11-24 theo quyết định của người dùng vì chỉ phục vụ thống kê; không thêm lại khi chưa được yêu cầu. Biển báo và đèn giao thông là nhánh song song. Lane/drivable-area là hướng mở rộng, không thuộc phạm vi.
 
 Repository `D:\my_git\Doan` gồm app Android Kotlin/Compose/CameraX, backend `backend/` (FastAPI, SQLAlchemy, PostgreSQL; bảng `trips`, `warning_events`). App đã có GPS và tốc độ, cảnh báo giọng nói tiếng Việt và rung hai mức `ATTENTION`/`DANGER`, đồng bộ hành trình với backend và hàng đợi cảnh báo offline (Room + WorkManager).
 
@@ -12,8 +12,8 @@ Nhánh biển báo/đèn: model `sign_light_v3.tflite` (64 lớp, có `DP.127`/`
 
 Nhánh va chạm: mã nằm trong `app/src/main/java/com/example/drivingassistant/collision/` (logic thuần Kotlin) và `detection/VehicleDetector.kt`, `detection/VehicleAnalyzer.kt`. Hai mức cảnh báo thực dùng là `ATTENTION`/`DANGER`; kế hoạch bốn mức cũ **không được chọn**. Tình trạng kiểm chứng:
 
-- Có: 83 unit test JVM (60 cho `collision/`, trong đó 16 cho chiều cao đo theo track thêm 2026-11-12; 4 cho màn lịch sử; 19 cũ), đã qua; file model `app/src/main/assets/vehicle_yolo11n.tflite` (Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32), APK debug build được kèm model.
-- **Chưa**: chạy trên điện thoại; đo sai số khoảng cách thật; kiểm chứng chiều cao đo theo track trên ảnh thật; chạy migration `backend/sql/003_trip_vehicle_counts.sql`.
+- Có: 79 unit test JVM (sau khi gỡ đếm xe 2026-11-24), đã qua; file model `app/src/main/assets/vehicle_yolo11n.tflite` (Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32), APK debug build được kèm model.
+- **Chưa**: chạy trên điện thoại; đo sai số khoảng cách thật; kiểm chứng chiều cao đo theo track trên ảnh thật.
 - Mọi ngưỡng và bảng `H` dưới đây là giá trị khởi đầu, **chưa hiệu chỉnh**. Không mô tả chúng như kết quả đã kiểm chứng và không bịa số liệu đánh giá.
 
 Camera preview hay cảnh báo giọng nói không đồng nghĩa đã có suy luận mô hình. Đọc mã thực tế trước khi mô tả một chức năng là đã hoàn thành.
@@ -23,7 +23,7 @@ Camera preview hay cảnh báo giọng nói không đồng nghĩa đã có suy l
 ## Ranh giới đóng góp
 
 - Model phát hiện là YOLO11n pretrained trên COCO của Ultralytics, **nhóm không huấn luyện hay fine-tune**. Không mô tả detection là đóng góp của nhóm.
-- Nhóm xây dựng: tracking IoU, ước lượng khoảng cách lỗ kim và hiệu chỉnh tiêu cự, làm mượt/ước lượng tốc độ tiếp cận, TTC, logic nguy cơ (vùng làn, quy tắc 2 giây), đếm xe, backend (`vehicle_counts`, `/stats/vehicles`) và giao diện.
+- Nhóm xây dựng: tracking IoU, ước lượng khoảng cách lỗ kim và hiệu chỉnh tiêu cự, làm mượt/ước lượng tốc độ tiếp cận, TTC, logic nguy cơ (vùng làn, quy tắc 2 giây), backend và giao diện.
 - Không mô tả khoảng cách là kết quả đã đo chính xác khi chưa có phép đo thật (xem `workflow.md` mục C).
 
 ## Các quy ước cố định
@@ -45,7 +45,6 @@ Theo mã trong `collision/`.
 | Nhóm ghép track | {người}, {xe đạp, xe máy}, {ô tô, xe buýt, xe tải}; IoU ≥ 0.25, xác nhận sau 3 lần thấy, xoá khi mất > 1000 ms |
 | Vùng làn trước mặt | Hình thang (`FrontZone`): đường chân trời `y = 0.40` khi chưa hiệu chỉnh vị trí camera, có thì dùng đường chân trời đã hiệu chỉnh (`FrontZone.withHorizon`); nửa bề rộng 0.30 ở đáy ảnh và 0.06 ở chân trời; đối tượng trong vùng khi đáy hộp dưới chân trời và tâm ngang hộp nằm trong bề rộng ở độ cao đáy hộp |
 | Thời gian | Timestamp cảm biến camera (`ImageInfo.timestamp`), không dùng FPS danh nghĩa |
-| Đếm | `vehicle_counts` gồm `motorcycle, car, truck, bus, bicycle`; không đếm người; `null` = không đếm, khác 0 xe |
 | Mức cảnh báo | Hai mức `ATTENTION`, `DANGER` |
 
 Giả định vùng làn: điện thoại gắn giữa kính lái, camera nhìn thẳng về trước; chưa hiệu chỉnh theo góc gắn.
@@ -65,7 +64,6 @@ Tương đối với `app/src/main/java/com/example/drivingassistant/`:
 | `collision/DistanceHistory.kt` | EMA, loại mẫu lệch, độ dốc bình phương tối thiểu, `MotionState`, `TtcStatus` |
 | `collision/FrontZone.kt` | Vùng làn trước mặt |
 | `collision/CollisionRiskEvaluator.kt` | Xe phía trước, quy tắc 2 giây, ngưỡng TTC |
-| `collision/VehicleCounter.kt` | Đếm khi track được xác nhận |
 | `collision/CollisionPipeline.kt`, `CollisionSceneState.kt` | Ghép các bước, trạng thái mỗi khung hình |
 | `detection/VehicleDetector.kt`, `VehicleAnalyzer.kt` | Nạp model, hậu xử lý, chạy song song model biển báo |
 

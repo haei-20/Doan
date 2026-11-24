@@ -1,15 +1,15 @@
 package com.example.drivingassistant.collision
 
 /**
- * Ghép các bước 2–6 cho mỗi khung hình của model xe:
+ * Ghép các bước 2–5 cho mỗi khung hình của model xe:
  * tracking IoU → khoảng cách d = f × H / h → làm mượt + TTC theo track →
- * vùng làn trước mặt → đánh giá nguy cơ → đếm xe.
+ * vùng làn trước mặt → đánh giá nguy cơ.
  *
  * Khi đã hiệu chỉnh vị trí camera ([CameraGeometry]), H là chiều cao đo riêng cho từng
  * track ([TrackHeightEstimator]) thay cho H trung bình của lớp, và vùng làn dùng đường
  * chân trời đã hiệu chỉnh. [frontZone] là vùng mặc định khi chưa hiệu chỉnh.
  *
- * Mỗi hành trình dùng 1 pipeline (track ID và số đếm bắt đầu lại từ đầu).
+ * Mỗi hành trình dùng 1 pipeline (track ID bắt đầu lại từ đầu).
  * Không thread-safe: chỉ gọi trên luồng phân tích ảnh.
  */
 class CollisionPipeline(
@@ -17,8 +17,6 @@ class CollisionPipeline(
     val frontZone: FrontZone = FrontZone(),
     private val evaluator: CollisionRiskEvaluator = CollisionRiskEvaluator()
 ) {
-
-    private val counter = VehicleCounter()
 
     /**
      * calibratedFocalPx: tiêu cự đã hiệu chỉnh (pixel), null nếu chưa hiệu chỉnh.
@@ -41,8 +39,6 @@ class CollisionPipeline(
         val zone = horizonY?.let(frontZone::withHorizon) ?: frontZone
 
         val result = tracker.update(frame.detections, frame.timestampMs)
-
-        result.newlyConfirmed.forEach { counter.onConfirmed(it.vehicleClass) }
 
         val objects =
             result.visible.map { track ->
@@ -101,7 +97,6 @@ class CollisionPipeline(
             distanceRisk = evaluator.distanceRisk(lead, egoSpeedKmh),
             focal = focal,
             frameTimestampMs = frame.timestampMs,
-            vehicleCounts = counter.snapshot(),
             frontZone = zone,
             geometryApplied = horizonY != null
         )

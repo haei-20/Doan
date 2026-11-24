@@ -37,7 +37,6 @@ fun tripSubtitle(trip: TripResponse): String {
 
     return listOfNotNull(
         trip.distanceKm?.let { "${formatDecimal(it)} km" },
-        formatDuration(durationBetween(start, end)),
-        trip.vehicleCounts?.let { "${it.total} xe" }
+        formatDuration(durationBetween(start, end))
     ).joinToString(" · ")
 }

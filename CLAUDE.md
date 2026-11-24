@@ -38,9 +38,9 @@ Gồm app Android một module (`:app`, package `com.example.drivingassistant`, 
 Luồng một khung hình khi lái xe (`screen/driving/DrivingScreen.kt` ghép các thành phần):
 
 1. CameraX đưa khung hình cho `detection/VehicleAnalyzer.kt`. Analyzer chạy model biển báo/đèn (`SignLightDetector`, `TrafficSceneTracker`) và model xe (`VehicleDetector`, luồng riêng, đang bận thì bỏ khung). Cả hai chạy trên LiteRT và dùng chung tiền xử lý ở `YoloImage.kt` và `TfliteModels.kt`.
-2. Kết quả phát hiện xe chuyển thành `collision/VehicleFrame` rồi đi qua `CollisionPipeline` (được tạo trong `VehicleAnalyzer`). Pipeline lần lượt gọi tracker, ước lượng khoảng cách (`DistanceEstimator`, `TrackHeightEstimator`, `CameraGeometry` từ `AppSettings`), `DistanceHistory`, `FrontZone`, `CollisionRiskEvaluator` và `VehicleCounter`. Đầu ra là `CollisionSceneState`, dùng để vẽ HUD (`widget/DetectionOverlay.kt`) và sinh cảnh báo (`CollisionWarnings.kt`).
+2. Kết quả phát hiện xe chuyển thành `collision/VehicleFrame` rồi đi qua `CollisionPipeline` (được tạo trong `VehicleAnalyzer`). Pipeline lần lượt gọi tracker, ước lượng khoảng cách (`DistanceEstimator`, `TrackHeightEstimator`, `CameraGeometry` từ `AppSettings`), `DistanceHistory`, `FrontZone` và `CollisionRiskEvaluator`. Đầu ra là `CollisionSceneState`, dùng để vẽ HUD (`widget/DetectionOverlay.kt`) và sinh cảnh báo (`CollisionWarnings.kt`).
 3. Cảnh báo đi tới `service/WarningNotifier.kt` (giọng nói và rung) và `network/WarningSender.kt` (`POST /trips/{id}/warnings`). Gửi lỗi thì cảnh báo vào hàng đợi Room (`data/local/PendingWarning*`), sau đó `worker/WarningSyncWorker.kt` gửi lại.
-4. Hành trình: `network/TripSession.kt` bắt đầu và kết thúc trip; số xe đếm được gửi kèm `PATCH /trips/{id}/end`. Thống kê trip lấy từ `service/TripStatsTracker.kt`, GPS và tốc độ từ `service/LocationTracker.kt`.
+4. Hành trình: `network/TripSession.kt` bắt đầu và kết thúc trip (`PATCH /trips/{id}/end`). Thống kê trip lấy từ `service/TripStatsTracker.kt`, GPS và tốc độ từ `service/LocationTracker.kt`.
 
 Hiệu chỉnh (`screen/calibration/`, `collision/CalibrationMeasurement.kt`) ghi `calibratedFocalPx` và `cameraGeometry` vào `AppSettings` (SharedPreferences). Pipeline đọc lại hai giá trị này khi chạy.
 

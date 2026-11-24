@@ -75,17 +75,15 @@ fun HistoryScreen(
         errorMessage = null
 
         try {
-            // Danh sách và 2 lệnh thống kê chạy song song;
+            // Danh sách và lệnh thống kê chạy song song;
             // thống kê lỗi chỉ làm trống phần của nó, không làm hỏng danh sách
             coroutineScope {
                 val tripsCall = async { RetrofitClient.api.getTrips() }
                 val warningsCall = async { loadOrNull { RetrofitClient.api.getWarningStats() } }
-                val vehiclesCall = async { loadOrNull { RetrofitClient.api.getVehicleStats() } }
 
                 trips = tripsCall.await().sortedByDescending { it.startedAt }
                 stats = HistoryStats(
-                    warnings = warningsCall.await(),
-                    vehicles = vehiclesCall.await()
+                    warnings = warningsCall.await()
                 )
             }
 
@@ -225,8 +223,8 @@ private suspend fun <T> loadOrNull(call: suspend () -> T): T? =
 
 
 /**
- * Thẻ "Thống kê" đầu danh sách: tổng hành trình, cảnh báo theo loại, số xe theo lớp.
- * Phần nào tải lỗi thì hiện 1 dòng báo lỗi thay cho phần đó.
+ * Thẻ "Thống kê" đầu danh sách: tổng hành trình, cảnh báo theo loại.
+ * Tải lỗi thì hiện 1 dòng báo lỗi.
  */
 @Composable
 private fun StatsCard(
@@ -236,7 +234,6 @@ private fun StatsCard(
         title = "Thống kê"
     ) {
         val warnings = stats?.warnings
-        val vehicles = stats?.vehicles
 
         if (warnings != null) {
             Row(
@@ -270,23 +267,6 @@ private fun StatsCard(
             }
         } else {
             StatsErrorLine("Không tải được thống kê cảnh báo.")
-        }
-
-        if (vehicles != null) {
-            Text(
-                text = "Phương tiện",
-                style = MaterialTheme.typography.titleSmall
-            )
-
-            VehicleCountTiles(vehicles.totals)
-
-            Text(
-                text = "trên ${vehicles.countedTrips} hành trình có đếm",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            StatsErrorLine("Không tải được thống kê phương tiện.")
         }
     }
 }

@@ -7,7 +7,7 @@ package com.example.drivingassistant.collision
  *   theo IoU giảm dần, chỉ nhận cặp có IoU >= [iouThreshold].
  * - Detection không ghép được tạo track mới với track ID tăng dần, không dùng lại ID.
  * - Track được xác nhận sau [confirmHits] lần thấy, để 1 khung hình nhận nhầm
- *   không thành 1 xe; lúc xác nhận là lúc đếm xe (mỗi ID đếm đúng 1 lần).
+ *   không thành 1 xe.
  * - Track không thấy quá [maxLostMs] (theo timestamp khung hình) thì bị xoá;
  *   xe xuất hiện lại sau đó nhận ID mới.
  * - Lớp của track là lớp có tổng confidence cao nhất qua các lần thấy, vì model

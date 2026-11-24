@@ -18,11 +18,11 @@ Mỗi kịch bản gồm chuẩn bị, thao tác và kết quả mong đợi. K�
 | 4 | Đèn giao thông đỏ / vàng / xanh | Chiếu lần lượt ảnh đèn đỏ, vàng, xanh | Đèn tương ứng trên chỉ báo góc trên phải sáng lên, đổi đúng màu |
 | 6 | *(Dự kiến)* Mất mạng và đồng bộ lại | Tắt Wi-Fi, gây ra 1 cảnh báo (cần cảnh báo va chạm/khoảng cách), bật lại Wi-Fi | Cảnh báo vẫn phát; sau khi có mạng, sự kiện xuất hiện trong Chi tiết hành trình |
 | 7 | Lịch sử và thống kê | Kết thúc hành trình (xác nhận trong hộp thoại) → *Xem lịch sử* → mở hành trình vừa đi | Danh sách có hành trình mới; chi tiết hiện thời lượng, số cảnh báo theo mức và **theo loại**, danh sách từng cảnh báo |
-| 8 | Nhánh va chạm (chưa test trên thiết bị) | Xem các bước 8a–8e bên dưới | Khoảng cách, TTC, cảnh báo `DISTANCE`/`COLLISION` và số xe; mọi ngưỡng là giá trị khởi đầu, chưa hiệu chỉnh |
+| 8 | Nhánh va chạm (chưa test trên thiết bị) | Xem các bước 8a–8d bên dưới | Khoảng cách, TTC, cảnh báo `DISTANCE`/`COLLISION`; mọi ngưỡng là giá trị khởi đầu, chưa hiệu chỉnh |
 
 ## Kịch bản 8 chi tiết: nhánh va chạm
 
-Điều kiện: đã chép `vehicle_yolo11n.tflite` vào `app/src/main/assets/`, đã chạy migration `003_trip_vehicle_counts.sql`, điện thoại gắn giữa kính nhìn thẳng. Chưa kiểm chứng bước nào dưới đây trên thiết bị; ghi kết quả thật vào `docs/test-checklist.md` (V1–V4), không điền trước.
+Điều kiện: đã chép `vehicle_yolo11n.tflite` vào `app/src/main/assets/`, điện thoại gắn giữa kính nhìn thẳng. Chưa kiểm chứng bước nào dưới đây trên thiết bị; ghi kết quả thật vào `docs/test-checklist.md` (V1–V4), không điền trước.
 
 | Bước | Thao tác | Kết quả mong đợi |
 | --- | --- | --- |
@@ -30,7 +30,6 @@ Mỗi kịch bản gồm chuẩn bị, thao tác và kết quả mong đợi. K�
 | 8b. Hiệu chỉnh | **Cài đặt → Hiệu chỉnh khoảng cách**: đặt xe ở khoảng cách đã đo bằng thước (2–50 m), nhập khoảng cách | HUD không còn ghi "chưa hiệu chỉnh"; nói rõ f lưu một lần và phụ thuộc `H` giả định (ô tô 1.5 m) |
 | 8c. Kiểm tra khoảng cách | Đặt xe ở vài khoảng cách đã biết khác (ví dụ 10, 20, 30 m) | So khoảng cách hiển thị với số đo thật; ghi sai số thật, không nêu số trước khi đo |
 | 8d. TTC | Cho một vật tiến lại gần camera trong vùng làn trước mặt (ví dụ đi bộ hoặc đẩy xe tiến lại gần, hoặc video quay sẵn xe phía trước phanh/tiến gần) | Sau vài khung hình có TTC; TTC `< 3 s` cảnh báo `COLLISION` `ATTENTION`, `< 1.5 s` `DANGER`; vật đứng yên hoặc đi xa thì không có TTC |
-| 8e. Đếm và lưu | Cho vài xe khác nhau đi qua; kết thúc hành trình, mở Tổng kết, Chi tiết, Lịch sử | Số xe theo từng loại hiện ở Tổng kết/Chi tiết; thẻ "Thống kê" ở Lịch sử có tổng số xe; ghi nhận giới hạn: xe mất dấu > 1 s rồi hiện lại bị đếm thêm |
 
 **Lưu ý trong nhà / GPS đứng yên:**
 - Cảnh báo khoảng cách `DISTANCE` (quy tắc 2 giây) chỉ chạy khi tốc độ GPS `>= 10` km/h. Trong phòng GPS cho tốc độ 0 nên cảnh báo này **không kích hoạt**; dùng ứng dụng giả lập vị trí di chuyển hoặc video quay sẵn trong khi xe chạy thật.

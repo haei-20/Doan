@@ -2,7 +2,7 @@ import logging
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Response
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import (
@@ -36,8 +36,6 @@ from app.schemas import (
     UserRegister,
     UserResponse,
     UserUpdate,
-    VehicleCounts,
-    VehicleStatsResponse,
     WarningCreate,
     WarningResponse,
     WarningStatsResponse,
@@ -446,15 +444,6 @@ def end_trip(
     trip.average_speed_kmh = trip_data.average_speed_kmh
     trip.max_speed_kmh = trip_data.max_speed_kmh
 
-    # Không gửi vehicle_counts thì để NULL (app cũ / model không chạy)
-    if trip_data.vehicle_counts is not None:
-        counts = trip_data.vehicle_counts
-        trip.motorcycle_count = counts.motorcycle
-        trip.car_count = counts.car
-        trip.truck_count = counts.truck
-        trip.bus_count = counts.bus
-        trip.bicycle_count = counts.bicycle
-
     db.commit()
     db.refresh(trip)
 
@@ -643,49 +632,4 @@ def get_warning_stats(
         total_trips=total_trips,
         total_warnings=sum(item.total for item in by_type),
         by_type=by_type
-    )
-
-
-@app.get(
-    "/stats/vehicles",
-    response_model=VehicleStatsResponse
-)
-def get_vehicle_stats(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    """
-    Tổng số phương tiện đếm được theo loại trên các hành trình của người dùng.
-    Chỉ tính hành trình có đếm (ít nhất một cột đếm khác NULL).
-    """
-    counted = or_(
-        Trip.motorcycle_count.is_not(None),
-        Trip.car_count.is_not(None),
-        Trip.truck_count.is_not(None),
-        Trip.bus_count.is_not(None),
-        Trip.bicycle_count.is_not(None)
-    )
-
-    row = db.execute(
-        select(
-            func.count(Trip.id),
-            func.coalesce(func.sum(Trip.motorcycle_count), 0),
-            func.coalesce(func.sum(Trip.car_count), 0),
-            func.coalesce(func.sum(Trip.truck_count), 0),
-            func.coalesce(func.sum(Trip.bus_count), 0),
-            func.coalesce(func.sum(Trip.bicycle_count), 0)
-        )
-        .where(Trip.user_id == current_user.id)
-        .where(counted)
-    ).one()
-
-    return VehicleStatsResponse(
-        counted_trips=row[0],
-        totals=VehicleCounts(
-            motorcycle=row[1],
-            car=row[2],
-            truck=row[3],
-            bus=row[4],
-            bicycle=row[5]
-        )
     )

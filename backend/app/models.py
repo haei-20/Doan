@@ -198,52 +198,10 @@ class Trip(Base):
         nullable=True
     )
 
-    # Số phương tiện đếm được; NULL = không đếm (hành trình cũ hoặc model không chạy)
-    motorcycle_count: Mapped[int | None] = mapped_column(
-        Integer,
-        nullable=True
-    )
-
-    car_count: Mapped[int | None] = mapped_column(
-        Integer,
-        nullable=True
-    )
-
-    truck_count: Mapped[int | None] = mapped_column(
-        Integer,
-        nullable=True
-    )
-
-    bus_count: Mapped[int | None] = mapped_column(
-        Integer,
-        nullable=True
-    )
-
-    bicycle_count: Mapped[int | None] = mapped_column(
-        Integer,
-        nullable=True
-    )
-
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False
     )
-
-    @property
-    def vehicle_counts(self) -> dict[str, int] | None:
-        # Tính lúc đọc, không lưu: None nếu cả 5 cột đều NULL
-        values = {
-            "motorcycle": self.motorcycle_count,
-            "car": self.car_count,
-            "truck": self.truck_count,
-            "bus": self.bus_count,
-            "bicycle": self.bicycle_count,
-        }
-
-        if all(v is None for v in values.values()):
-            return None
-
-        return {k: (v or 0) for k, v in values.items()}
 
 
 class WarningEvent(Base):

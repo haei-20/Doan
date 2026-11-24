@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Trạng thái phiên Claude Code (máy cục bộ)
+.claude/session-state/

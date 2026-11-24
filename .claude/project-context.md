@@ -6,13 +6,13 @@ Tên đề tài: **Hệ thống cảnh báo va chạm và nhận diện biển b
 
 Luồng nhánh va chạm đã cài trong mã (2026-11-10): camera RGB phía trước → YOLO11n COCO (6 lớp) → tracking IoU → khoảng cách lỗ kim `d = f × H / h` (tiêu cự và vị trí camera hiệu chỉnh một lần; `H` đo theo từng track khi đã hiệu chỉnh vị trí camera) → cảnh báo khoảng cách theo quy tắc 2 giây → cảnh báo TTC → backend. Đếm và phân loại phương tiện (mục 4 đề cương) đã gỡ ngày 2026-11-24 theo quyết định của người dùng vì chỉ phục vụ thống kê; không thêm lại khi chưa được yêu cầu. Biển báo và đèn giao thông là nhánh song song. Lane/drivable-area là hướng mở rộng, không thuộc phạm vi.
 
-Repository `D:\my_git\Doan` gồm app Android Kotlin/Compose/CameraX, backend `backend/` (FastAPI, SQLAlchemy, PostgreSQL; bảng `trips`, `warning_events`). App đã có GPS và tốc độ, cảnh báo giọng nói tiếng Việt và rung hai mức `ATTENTION`/`DANGER`, đồng bộ hành trình với backend và hàng đợi cảnh báo offline (Room + WorkManager).
+Repository (GitHub `haei-20/Doan`, trên máy này ở `D:\DATN`) gồm app Android Kotlin/Compose/CameraX, backend `backend/` (FastAPI, SQLAlchemy, PostgreSQL; bảng `trips`, `warning_events`). App đã có GPS và tốc độ, cảnh báo giọng nói tiếng Việt và rung hai mức `ATTENTION`/`DANGER`, đồng bộ hành trình với backend và hàng đợi cảnh báo offline (Room + WorkManager).
 
 Nhánh biển báo/đèn: model `sign_light_v3.tflite` (64 lớp, có `DP.127`/`DP.135`; lớp `sign_other` bị bỏ qua) chạy bằng LiteRT (`detection/SignLightDetector.kt`), hiển thị trên HUD và đọc tên biển mới bằng giọng nói. Cảnh báo vượt đèn đỏ (`RED_LIGHT`) và quá tốc độ (`OVER_SPEED`) đã bị gỡ khỏi app vì nằm ngoài phạm vi đồ án; không thêm lại khi chưa được yêu cầu.
 
 Nhánh va chạm: mã nằm trong `app/src/main/java/com/example/drivingassistant/collision/` (logic thuần Kotlin) và `detection/VehicleDetector.kt`, `detection/VehicleAnalyzer.kt`. Hai mức cảnh báo thực dùng là `ATTENTION`/`DANGER`; kế hoạch bốn mức cũ **không được chọn**. Tình trạng kiểm chứng:
 
-- Có: 82 unit test JVM, đã qua; file model `app/src/main/assets/vehicle_yolo11n.tflite` (Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32), APK debug build được kèm model.
+- Có: 81 unit test JVM, đã qua; file model `app/src/main/assets/vehicle_yolo11n.tflite` (Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32), APK debug build được kèm model.
 - **Chưa**: chạy trên điện thoại; đo sai số khoảng cách thật; kiểm chứng chiều cao đo theo track trên ảnh thật.
 - Mọi ngưỡng và bảng `H` dưới đây là giá trị khởi đầu, **chưa hiệu chỉnh**. Không mô tả chúng như kết quả đã kiểm chứng và không bịa số liệu đánh giá.
 

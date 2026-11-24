@@ -1,6 +1,7 @@
 package com.example.drivingassistant.collision
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,19 +14,21 @@ class VehicleTrackerTest {
     fun sameObjectKeepsTrackIdAndConfirmsAfterThreeHits() {
         val tracker = VehicleTracker()
 
-        val first = tracker.update(listOf(car), 0L)
-        val second = tracker.update(listOf(car), 100L)
-        val third = tracker.update(listOf(car), 200L)
-        val fourth = tracker.update(listOf(car), 300L)
+        // Track là object dùng lại giữa các khung hình: đọc trạng thái ngay sau mỗi lần update
+        val first = tracker.update(listOf(car), 0L).visible.single()
+        val id = first.id
+        assertFalse(first.confirmed)
 
-        val id = first.visible.single().id
+        assertFalse(tracker.update(listOf(car), 100L).visible.single().confirmed)
 
-        assertEquals(id, third.visible.single().id)
-        assertTrue(first.newlyConfirmed.isEmpty())
-        assertTrue(second.newlyConfirmed.isEmpty())
-        assertEquals(id, third.newlyConfirmed.single().id)
-        // Chỉ xác nhận 1 lần
-        assertTrue(fourth.newlyConfirmed.isEmpty())
+        val third = tracker.update(listOf(car), 200L).visible.single()
+        assertEquals(id, third.id)
+        assertTrue(third.confirmed)
+
+        // Đã xác nhận thì giữ nguyên, cùng ID
+        val fourth = tracker.update(listOf(car), 300L).visible.single()
+        assertEquals(id, fourth.id)
+        assertTrue(fourth.confirmed)
     }
 
     @Test

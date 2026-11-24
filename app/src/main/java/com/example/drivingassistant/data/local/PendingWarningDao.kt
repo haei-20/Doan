@@ -1,7 +1,6 @@
 package com.example.drivingassistant.data.local
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -23,20 +22,6 @@ interface PendingWarningDao {
         """
     )
     suspend fun getAll(): List<PendingWarningEntity>
-
-    @Query(
-        """
-        SELECT * FROM pending_warnings
-        ORDER BY createdAt ASC
-        LIMIT 1
-        """
-    )
-    suspend fun getFirst(): PendingWarningEntity?
-
-    @Delete
-    suspend fun delete(
-        warning: PendingWarningEntity
-    )
 
     @Query(
         """

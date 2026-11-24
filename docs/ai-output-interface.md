@@ -66,12 +66,14 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 
 | `warning_type` | Trạng thái | Điều kiện hiện tại trong app | `severity` | `details` |
 | --- | --- | --- | --- | --- |
-| `COLLISION` | Đã cài, chưa test trên thiết bị | Đối tượng trong vùng làn trước mặt (kể cả người), TTC nhỏ nhất `< 3 s` ATTENTION (cooldown 6 s), `< 1.5 s` DANGER (cooldown 4 s); không phụ thuộc tốc độ GPS | `ATTENTION` hoặc `DANGER` | `{"track_id", "class", "distance_m", "ttc_s", "closing_speed_mps", "focal_calibrated"}` |
-| `DISTANCE` | Đã cài, chưa test trên thiết bị | Tốc độ GPS `>= 10` km/h và xe phía trước gần hơn `v × 2 s`; cooldown 10 s; chỉ khi không có `COLLISION` cùng lúc | `ATTENTION` | `{"track_id", "class", "distance_m", "safe_distance_m", "speed_kmh", "focal_calibrated"}` |
+| `COLLISION` | Đã cài, chưa test trên thiết bị | Đối tượng trong vùng làn trước mặt (kể cả người), TTC nhỏ nhất (tính tới mũi xe) `< 3 s` ATTENTION (cooldown 6 s), `< 2.0 s` DANGER (cooldown 4 s); không phụ thuộc tốc độ GPS | `ATTENTION` hoặc `DANGER` | `{"track_id", "class", "distance_m", "ttc_s", "closing_speed_mps", "focal_calibrated", "bumper_offset_m"}` |
+| `DISTANCE` | Đã cài, chưa test trên thiết bị | Tốc độ GPS `>= 10` km/h và xe phía trước (tính tới mũi xe) gần hơn `v × 2 s`; cooldown 10 s; chỉ khi không có `COLLISION` cùng lúc | `ATTENTION` | `{"track_id", "class", "distance_m", "safe_distance_m", "speed_kmh", "focal_calibrated", "bumper_offset_m"}` |
 
 Với `COLLISION`/`DISTANCE`, `confidence` là confidence của đối tượng liên quan; `class` là khóa lớp (`person`, `bicycle`, `car`, `motorcycle`, `bus`, `truck` theo `VehicleClass`); `focal_calibrated = false` nghĩa là khoảng cách tính bằng tiêu cự mặc định chưa hiệu chỉnh.
 
-Các ngưỡng 10 km/h, 2 s, 1.5 s, 3 s và các cooldown là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
+`distance_m` và `ttc_s` tính tới mũi xe mình (khoảng cách từ camera trừ `bumper_offset_m`, không âm); `bumper_offset_m = 0` nghĩa là tính từ camera.
+
+Các ngưỡng 10 km/h, 2 s, 2.0 s, 3 s, các cooldown và `bumper_offset_m` mặc định 2.0 m là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
 
 `RED_LIGHT` và `OVER_SPEED` đã bị gỡ vì nằm ngoài phạm vi đồ án. Lịch sử cũ trong cơ sở dữ liệu vẫn có thể chứa hai loại này; app hiển thị chúng kèm nhãn "(bản cũ)".
 

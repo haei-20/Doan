@@ -36,8 +36,8 @@
 | P1 | Hiệu năng | Chạy 20–30 phút; Logcat lọc `tag:SignLightAnalyzer` | Ghi lại "Suy luận TB … ms, … FPS"; không crash, máy không quá nóng | | |
 | V1 | Vật cản (nhánh va chạm, chưa test trên thiết bị; cần file model) | Hướng camera tới ô tô, xe máy, xe tải/buýt, xe đạp, người đi bộ | Khung đúng 1 trong 6 lớp COCO (person, bicycle, car, motorcycle, bus, truck); không có model thì app báo "Chưa có model phát hiện xe" và nhánh biển báo vẫn chạy | | |
 | V2 | Khoảng cách | Hiệu chỉnh tiêu cự ở Cài đặt với xe ở khoảng cách đã biết; sau đó đặt xe ở vài khoảng cách đo bằng thước (ví dụ 10/20/30 m) | HUD hết "chưa hiệu chỉnh"; ghi `d_thật`, `d_đo` từng điểm và tính MAE/RMSE/MRE theo `.claude/workflow.md` mục C (không điền số trước khi đo) | | |
-| V3 | Cảnh báo khoảng cách | GPS `>= 10` km/h (xe chạy thật hoặc giả lập vị trí), xe phía trước trong vùng làn gần hơn `v × 2 s` | `DISTANCE` `ATTENTION`, cooldown 10 s, `details` có `distance_m`, `safe_distance_m`. Đứng yên trong nhà (GPS < 10 km/h): không cảnh báo | | |
-| V4 | TTC | Cho vật trong vùng làn tiến lại gần camera (không cần GPS) | `COLLISION` `ATTENTION` khi TTC `< 3 s`, `DANGER` khi `< 1.5 s`; vật đứng yên/đi xa: không có TTC. Ghi độ trễ và cảnh báo sai/bỏ sót | | |
+| V3 | Cảnh báo khoảng cách | GPS `>= 10` km/h (xe chạy thật hoặc giả lập vị trí), xe phía trước trong vùng làn gần hơn `v × 2 s` | `DISTANCE` `ATTENTION`, cooldown 10 s, `details` có `distance_m` (tới mũi xe), `safe_distance_m`, `bumper_offset_m`. Đứng yên trong nhà (GPS < 10 km/h): không cảnh báo | | |
+| V4 | TTC | Cho vật trong vùng làn tiến lại gần camera (không cần GPS) | `COLLISION` `ATTENTION` khi TTC `< 3 s`, `DANGER` khi `< 2.0 s` (TTC tính tới mũi xe, `details.bumper_offset_m` đúng giá trị đã nhập); vật đứng yên/đi xa: không có TTC. Ghi độ trễ và cảnh báo sai/bỏ sót | | |
 
 Phát hiện làn đường / lệch làn là **hướng phát triển tương lai**, không thuộc phạm vi kiểm thử của đồ án.
 

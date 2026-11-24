@@ -27,6 +27,12 @@ object AppSettings {
     private const val KEY_CAMERA_HEIGHT_M = "camera_height_m"
     private const val KEY_HORIZON_OFFSET_PX = "horizon_offset_px"
     private const val KEY_HORIZON_LANDSCAPE = "horizon_landscape"
+    private const val KEY_BUMPER_OFFSET_M = "bumper_offset_m"
+
+    // Khoảng cách ngang camera (điện thoại gắn kính lái) → mũi xe của xe con, ước lượng;
+    // người dùng nên đo lại cho xe của mình
+    const val DEFAULT_BUMPER_OFFSET_M = 2.0
+    const val MAX_BUMPER_OFFSET_M = 5.0
 
     private var prefs: SharedPreferences? = null
 
@@ -38,6 +44,11 @@ object AppSettings {
     // Chiều cao camera và đường chân trời đã hiệu chỉnh, để đo chiều cao thật của từng
     // đối tượng thay H trung bình của lớp. null: chưa hiệu chỉnh, dùng H của lớp
     var cameraGeometry by mutableStateOf<CameraGeometry?>(null)
+        private set
+
+    // Khoảng cách ngang từ camera tới mũi xe (m). Cảnh báo và HUD tính khoảng cách, TTC
+    // tới mũi xe = khoảng cách từ camera − giá trị này
+    var bumperOffsetMeters by mutableStateOf(DEFAULT_BUMPER_OFFSET_M)
         private set
 
     var themeMode by mutableStateOf(ThemeMode.SYSTEM)
@@ -79,6 +90,11 @@ object AppSettings {
                 null
             }
 
+        bumperOffsetMeters =
+            preferences.getFloat(KEY_BUMPER_OFFSET_M, DEFAULT_BUMPER_OFFSET_M.toFloat())
+                .toDouble()
+                .coerceIn(0.0, MAX_BUMPER_OFFSET_M)
+
         cameraGeometry =
             if (
                 preferences.contains(KEY_CAMERA_HEIGHT_M) &&
@@ -110,6 +126,15 @@ object AppSettings {
                 putBoolean(KEY_HORIZON_LANDSCAPE, value.landscape)
             }
         }?.apply()
+    }
+
+    fun updateBumperOffsetMeters(value: Double) {
+        require(value in 0.0..MAX_BUMPER_OFFSET_M) {
+            "Khoảng cách camera tới mũi xe phải trong [0, $MAX_BUMPER_OFFSET_M] m"
+        }
+
+        bumperOffsetMeters = value
+        prefs?.edit()?.putFloat(KEY_BUMPER_OFFSET_M, value.toFloat())?.apply()
     }
 
     /** value = null: xoá hiệu chỉnh, quay về tiêu cự mặc định. */

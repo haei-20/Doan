@@ -12,7 +12,7 @@ Nhánh biển báo/đèn: model `sign_light_v3.tflite` (64 lớp, có `DP.127`/`
 
 Nhánh va chạm: mã nằm trong `app/src/main/java/com/example/drivingassistant/collision/` (logic thuần Kotlin) và `detection/VehicleDetector.kt`, `detection/VehicleAnalyzer.kt`. Hai mức cảnh báo thực dùng là `ATTENTION`/`DANGER`; kế hoạch bốn mức cũ **không được chọn**. Tình trạng kiểm chứng:
 
-- Có: 81 unit test JVM, đã qua; file model `app/src/main/assets/vehicle_yolo11n.tflite` (Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32), APK debug build được kèm model.
+- Có: 88 unit test JVM, đã qua; file model `app/src/main/assets/vehicle_yolo11n.tflite` (Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32), APK debug build được kèm model.
 - **Chưa**: chạy trên điện thoại; đo sai số khoảng cách thật; kiểm chứng chiều cao đo theo track trên ảnh thật.
 - Mọi ngưỡng và bảng `H` dưới đây là giá trị khởi đầu, **chưa hiệu chỉnh**. Không mô tả chúng như kết quả đã kiểm chứng và không bịa số liệu đánh giá.
 
@@ -45,7 +45,8 @@ Theo mã trong `collision/`.
 | Nhóm ghép track | {người}, {xe đạp, xe máy}, {ô tô, xe buýt, xe tải}; IoU ≥ 0.25, xác nhận sau 3 lần thấy, xoá khi mất > 1000 ms |
 | Vùng làn trước mặt | Hình thang (`FrontZone`): đường chân trời `y = 0.40` khi chưa hiệu chỉnh vị trí camera, có thì dùng đường chân trời đã hiệu chỉnh (`FrontZone.withHorizon`); nửa bề rộng 0.30 ở đáy ảnh và 0.06 ở chân trời; đối tượng trong vùng khi đáy hộp dưới chân trời và tâm ngang hộp nằm trong bề rộng ở độ cao đáy hộp |
 | Thời gian | Timestamp cảm biến camera (`ImageInfo.timestamp`), không dùng FPS danh nghĩa |
-| Mức cảnh báo | Hai mức `ATTENTION`, `DANGER` |
+| Gốc đo khi cảnh báo | Mũi xe mình: `d_mũi = max(d − L, 0)`, `TTC = d_mũi / v_closing`; `L` = camera → cản trước (`AppSettings.bumperOffsetMeters`, khóa `bumper_offset_m`, mặc định 2.0 m). Lịch sử/làm mượt/tốc độ tiếp cận tính từ camera; màn hiệu chỉnh dùng `L = 0` |
+| Mức cảnh báo | Hai mức `ATTENTION` (TTC < 3.0 s, hoặc gần hơn `v × 2 s`), `DANGER` (TTC < 2.0 s). Chưa kiểm chứng |
 
 Giả định vùng làn: điện thoại gắn giữa kính lái, camera nhìn thẳng về trước; chưa hiệu chỉnh theo góc gắn.
 

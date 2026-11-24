@@ -12,10 +12,16 @@ import com.example.drivingassistant.model.WarningSeverity
  * Bước 5, TTC: đối tượng trong vùng làn trước mặt (kể cả người đi bộ) có
  * TTC < [dangerTtcSeconds] là DANGER, < [attentionTtcSeconds] là ATTENTION.
  *
- * Các ngưỡng là giá trị khởi đầu theo phương pháp, chưa hiệu chỉnh trên dữ liệu có nhãn.
+ * Khoảng cách và TTC đầu vào đã tính tới mũi xe mình ([MotionState.fromBumper]).
+ * DANGER 2,0 s: phản xạ ~1,2 s + phanh gấp (~6 m/s²) ở tốc độ tiếp cận ~30 km/h cần
+ * ~1,9 s, cộng độ trễ của app (làm mượt, cửa sổ tính độ dốc, giọng nói) ~0,5–0,8 s
+ * ước lượng. ATTENTION 3,0 s: gần mức cảnh báo va chạm sớm thông dụng (~2–2,4 s) cộng
+ * độ trễ; cao hơn nữa thì kêu liên tục trong phố đông xe máy.
+ *
+ * Các ngưỡng là giá trị khởi đầu suy từ lý thuyết, chưa hiệu chỉnh trên dữ liệu có nhãn.
  */
 class CollisionRiskEvaluator(
-    private val dangerTtcSeconds: Double = 1.5,
+    private val dangerTtcSeconds: Double = 2.0,
     private val attentionTtcSeconds: Double = 3.0,
     private val safeHeadwaySeconds: Double = 2.0,
     private val minSpeedForDistanceKmh: Float = 10f

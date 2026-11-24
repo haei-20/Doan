@@ -39,7 +39,7 @@ class CollisionPipelineTest {
         val risk = state.collisionRisk
 
         assertNotNull(risk)
-        // 8 m còn lại / 8 m/s ≈ 1 s < 1,5 s
+        // 8 m còn lại / 8 m/s ≈ 1 s < 2 s
         assertEquals(WarningSeverity.DANGER, risk!!.severity)
         assertEquals(1.0, risk.ttcSeconds, 0.3)
         assertEquals(state.leadVehicle!!.trackId, risk.target.trackId)

@@ -29,7 +29,7 @@ Mỗi kịch bản gồm chuẩn bị, thao tác và kết quả mong đợi. K�
 | 8a. Phát hiện | Hướng camera tới ô tô, xe máy, xe tải/buýt, xe đạp hoặc người đi bộ (6 lớp COCO: person, bicycle, car, motorcycle, bus, truck) | Có khung đúng lớp trên overlay; track giữ cùng ID khi vật di chuyển nhẹ |
 | 8b. Hiệu chỉnh | **Cài đặt → Hiệu chỉnh khoảng cách**: đặt xe ở khoảng cách đã đo bằng thước (2–50 m), nhập khoảng cách | HUD không còn ghi "chưa hiệu chỉnh"; nói rõ f lưu một lần và phụ thuộc `H` giả định (ô tô 1.5 m) |
 | 8c. Kiểm tra khoảng cách | Đặt xe ở vài khoảng cách đã biết khác (ví dụ 10, 20, 30 m) | So khoảng cách hiển thị với số đo thật; ghi sai số thật, không nêu số trước khi đo |
-| 8d. TTC | Cho một vật tiến lại gần camera trong vùng làn trước mặt (ví dụ đi bộ hoặc đẩy xe tiến lại gần, hoặc video quay sẵn xe phía trước phanh/tiến gần) | Sau vài khung hình có TTC; TTC `< 3 s` cảnh báo `COLLISION` `ATTENTION`, `< 1.5 s` `DANGER`; vật đứng yên hoặc đi xa thì không có TTC |
+| 8d. TTC | Cho một vật tiến lại gần camera trong vùng làn trước mặt (ví dụ đi bộ hoặc đẩy xe tiến lại gần, hoặc video quay sẵn xe phía trước phanh/tiến gần) | Sau vài khung hình có TTC; TTC (tính tới mũi xe, trừ khoảng cách đầu xe đã nhập) `< 3 s` cảnh báo `COLLISION` `ATTENTION`, `< 2.0 s` `DANGER`; vật đứng yên hoặc đi xa thì không có TTC |
 
 **Lưu ý trong nhà / GPS đứng yên:**
 - Cảnh báo khoảng cách `DISTANCE` (quy tắc 2 giây) chỉ chạy khi tốc độ GPS `>= 10` km/h. Trong phòng GPS cho tốc độ 0 nên cảnh báo này **không kích hoạt**; dùng ứng dụng giả lập vị trí di chuyển hoặc video quay sẵn trong khi xe chạy thật.

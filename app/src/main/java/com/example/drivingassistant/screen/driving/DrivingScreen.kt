@@ -298,6 +298,9 @@ fun DrivingScreen(
             calibratedFocalPx = { AppSettings.calibratedFocalPx },
             cameraGeometry = { AppSettings.cameraGeometry },
 
+            // Cảnh báo và HUD tính tới mũi xe, không phải tới camera
+            bumperOffsetMeters = { AppSettings.bumperOffsetMeters },
+
             onResult = { frame, state ->
                 vehicleFrame = frame
                 collisionState = state

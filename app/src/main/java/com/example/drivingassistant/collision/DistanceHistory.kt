@@ -28,7 +28,39 @@ data class MotionState(
     val closingSpeedMps: Double? = null,
     val ttcSeconds: Double? = null,
     val ttcStatus: TtcStatus = TtcStatus.NO_DISTANCE
-)
+) {
+
+    /**
+     * Đổi gốc đo từ camera sang mũi (cản trước) xe mình, cách camera [offsetMeters] theo
+     * phương ngang: khoảng cách trừ [offsetMeters] (không âm) và TTC = khoảng cách mới /
+     * tốc độ tiếp cận. Tốc độ tiếp cận và trạng thái TTC không đổi.
+     *
+     * Bỏ qua đầu xe thì TTC bị báo dài hơn thật [offsetMeters] / v, tức cảnh báo muộn:
+     * 2 m ở 20 km/h là ~0,36 s.
+     */
+    fun fromBumper(offsetMeters: Double): MotionState {
+
+        val distance = distanceMeters
+
+        if (offsetMeters <= 0.0 || distance == null) {
+            return this
+        }
+
+        val gap = (distance - offsetMeters).coerceAtLeast(0.0)
+
+        val closing = closingSpeedMps
+
+        return copy(
+            distanceMeters = gap,
+            ttcSeconds =
+                if (ttcStatus == TtcStatus.VALID && closing != null && closing > 0.0) {
+                    gap / closing
+                } else {
+                    null
+                }
+        )
+    }
+}
 
 /**
  * Chuỗi khoảng cách của 1 track theo thời gian thật của khung hình.

@@ -13,7 +13,23 @@ data class WarningStatsResponse(
     // Đã sắp theo tổng giảm dần
     @SerializedName("by_type")
     val byType: List<WarningTypeStat>? = null
-)
+) {
+    /**
+     * Chỉ các loại app hiện còn phát ([ACTIVE_WARNING_TYPES]), sắp theo tổng giảm dần.
+     * Loại đã bỏ (RED_LIGHT, OVER_SPEED) và dữ liệu thử cũ trong DB bị ẩn.
+     */
+    val activeByType: List<WarningTypeStat>
+        get() = byType.orEmpty()
+            .filter { it.warningType in ACTIVE_WARNING_TYPES }
+            .sortedByDescending { it.total }
+
+    /** Tổng cảnh báo của các loại đang dùng, khớp với [activeByType]. */
+    val activeTotal: Int
+        get() = activeByType.sumOf { it.total }
+}
+
+/** Loại cảnh báo app hiện còn phát (nhánh va chạm). */
+val ACTIVE_WARNING_TYPES: Set<String> = setOf("COLLISION", "DISTANCE")
 
 data class WarningTypeStat(
     @SerializedName("warning_type")

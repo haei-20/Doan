@@ -247,12 +247,12 @@ private fun StatsCard(
 
                 StatTile(
                     label = "Cảnh báo",
-                    value = warnings.totalWarnings.toString(),
+                    value = warnings.activeTotal.toString(),
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            val byType = warnings.byType.orEmpty().sortedByDescending { it.total }
+            val byType = warnings.activeByType
 
             if (byType.isNotEmpty()) {
                 val maxCount = byType.first().total.coerceAtLeast(1)

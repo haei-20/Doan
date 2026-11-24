@@ -1,15 +1,15 @@
 # Chuẩn giao tiếp đầu ra AI (timeline #30)
 
-Tài liệu thống nhất dữ liệu mà các model AI trả cho app mỗi khung hình, và dữ liệu cảnh báo app gửi lên backend. Mục 1 mô tả nhánh biển báo (đã triển khai và dùng trên thiết bị); mục 3 mô tả nhánh va chạm **đã cài trong mã** (`collision/`), nhưng **chưa chạy trên điện thoại, chưa đo sai số khoảng cách thật, migration 003 chưa chạy** (file model `vehicle_yolo11n.tflite` đã có trong repo). Mọi ngưỡng ở mục 2 và 3 là giá trị khởi đầu, chưa hiệu chỉnh. <!-- updated 261110 -->
+Dữ liệu các model AI trả cho app mỗi khung hình, và dữ liệu cảnh báo app gửi lên backend, theo mã hiện có. Nhánh va chạm (mục 3) chưa chạy trên điện thoại thật và chưa đo sai số khoảng cách; mọi ngưỡng ở mục 2 và 3 là giá trị khởi đầu, chưa hiệu chỉnh.
 
-## 1. Nhánh biển báo / đèn giao thông — Đã triển khai
+## 1. Nhánh biển báo / đèn giao thông
 
 ### 1.1. Model
 
 | Mục | Giá trị |
 | --- | --- |
 | File | `app/src/main/assets/sign_light_v3.tflite` (YOLO11n, xuất từ `D:\trainAI3\release_model_v3`, sha256 `c403d0cf…7600ba`) |
-| Lớp | 64 lớp theo `app/src/main/assets/labels.txt`: id 0–51 biển báo giữ như v1, 52–54 `light_green`, `light_red`, `light_yellow`, 55–62 `DP.127`, `DP.135`, `P.127*30/70/90/100/110/120` (từ v2), 63 `sign_other` (biển không thuộc danh sách, từ v3) |
+| Lớp | 64 lớp theo `app/src/main/assets/labels.txt`: id 0–51 biển báo, 52–54 `light_green`, `light_red`, `light_yellow`, 55–62 `DP.127`, `DP.135`, `P.127*30/70/90/100/110/120`, 63 `sign_other` (biển không thuộc danh sách, app bỏ qua) |
 | Input | `[1, 3, 640, 640]` float32, RGB chia 255, NCHW, letterbox nền xám 114 |
 | Output | `[1, 68, 8400]`: hàng 0–3 là `cx, cy, w, h` chuẩn hoá 0..1 theo ảnh 640; hàng 4–67 là điểm từng lớp (đã qua sigmoid) |
 | Hậu xử lý | Lấy lớp điểm cao nhất, bỏ nếu `< 0.4`; nếu lớp cao nhất là `sign_other` thì bỏ cả box (không lấy lớp thứ hai); NMS theo từng lớp với IoU `0.5`, tối đa 50 box |
@@ -39,18 +39,18 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 
 | Trường | Ý nghĩa | Thời gian giữ |
 | --- | --- | --- |
-| `currentSigns` | Danh sách biển báo đã xác nhận (không tính đèn), xếp theo ưu tiên `TrafficSignCatalog.priority`: giới hạn tốc độ, cấm (P), nguy hiểm (W), hiệu lệnh (R), chỉ dẫn/phụ (I, S); HUD hiện tối đa 3 thẻ | Mỗi biển 3 giây sau lần thấy cuối |
+| `currentSigns` | Danh sách biển báo đã xác nhận (không tính đèn), xếp theo ưu tiên `TrafficSignCatalog.priority`: giới hạn tốc độ, cấm (P), nguy hiểm (W), hiệu lệnh (R), chỉ dẫn/phụ (I, S); HUD hiện tối đa 3 thẻ | Mỗi biển 3 giây sau lần thấy cuối; biển giới hạn tốc độ 60 giây, bỏ ngay khi xác nhận biển giới hạn khác hoặc `DP.127`/`DP.135` |
 | `lightColor` | `RED` / `YELLOW` / `GREEN`, lấy đèn có box lớn nhất | 1,5 giây |
 | `newSigns` | Các biển vừa được xác nhận ở khung hình này, cùng thứ tự ưu tiên; giọng nói đọc nối tiếp (`QUEUE_ADD`), cảnh báo `DANGER` ngắt ngang (`QUEUE_FLUSH`) | 1 khung hình |
 
 ### 1.4. Quy ước nhãn
 
-- `P.127*NN` → biển giới hạn tốc độ `NN` km/h; chỉ hiển thị thẻ và đọc tên, app không theo dõi giới hạn hay cảnh báo quá tốc độ.
+- `P.127*NN` → biển giới hạn tốc độ `NN` km/h (`TrafficSignCatalog.speedLimitKmh`); hiển thị thẻ và đọc tên.
 - `DP.127` (hết hạn chế tốc độ tối đa), `DP.135` (hết tất cả các lệnh cấm) → chỉ hiển thị/đọc tên như biển khác.
 - Phần sau `*` là chú thích phụ của bộ dữ liệu (ví dụ `P.106a*Xe tải`); mã biển là phần trước `*`.
-- `light_*` là đèn giao thông. Đây là **trạng thái đèn**, chỉ hiển thị trên HUD; app không phát hiện vượt đèn đỏ (ngoài phạm vi đồ án).
+- `light_*` là đèn giao thông; màu đèn hiển thị trên HUD.
 
-## 2. Sự kiện cảnh báo gửi backend — Đã triển khai
+## 2. Sự kiện cảnh báo gửi backend
 
 `POST /trips/{trip_id}/warnings`, gửi qua `network/WarningSender.kt`; khi lỗi mạng thì lưu Room và đồng bộ lại bằng WorkManager.
 
@@ -64,26 +64,22 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 | `details` | Không | JSON tuỳ loại |
 | `occurred_at` | Không | ISO 8601; app luôn gửi thời điểm thật lúc phát cảnh báo |
 
-| `warning_type` | Trạng thái | Điều kiện hiện tại trong app | `severity` | `details` |
-| --- | --- | --- | --- | --- |
-| `COLLISION` | Đã cài, chưa test trên thiết bị | Đối tượng trong vùng làn trước mặt (kể cả người), TTC nhỏ nhất (tính tới mũi xe) `< 3 s` ATTENTION (cooldown 6 s), `< 2.0 s` DANGER (cooldown 4 s); không phụ thuộc tốc độ GPS | `ATTENTION` hoặc `DANGER` | `{"track_id", "class", "distance_m", "ttc_s", "closing_speed_mps", "focal_calibrated", "bumper_offset_m"}` |
-| `DISTANCE` | Đã cài, chưa test trên thiết bị | Tốc độ GPS `>= 10` km/h và xe phía trước (tính tới mũi xe) gần hơn `v × 2 s`; cooldown 10 s; chỉ khi không có `COLLISION` cùng lúc | `ATTENTION` | `{"track_id", "class", "distance_m", "safe_distance_m", "speed_kmh", "focal_calibrated", "bumper_offset_m"}` |
+| `warning_type` | Điều kiện trong app | `severity` | `details` |
+| --- | --- | --- | --- |
+| `COLLISION` | Đối tượng trong vùng làn trước mặt (kể cả người), TTC nhỏ nhất (tính tới mũi xe) `< 3 s` ATTENTION (cooldown 6 s), `< 2.0 s` DANGER (cooldown 4 s); không phụ thuộc tốc độ GPS | `ATTENTION` hoặc `DANGER` | `{"track_id", "class", "distance_m", "ttc_s", "closing_speed_mps", "focal_calibrated", "bumper_offset_m"}` |
+| `DISTANCE` | Tốc độ GPS `>= 10` km/h và xe phía trước (tính tới mũi xe) gần hơn `v × 2 s`; cooldown 10 s; chỉ khi không có `COLLISION` cùng lúc | `ATTENTION` | `{"track_id", "class", "distance_m", "safe_distance_m", "speed_kmh", "focal_calibrated", "bumper_offset_m"}` |
 
 Với `COLLISION`/`DISTANCE`, `confidence` là confidence của đối tượng liên quan; `class` là khóa lớp (`person`, `bicycle`, `car`, `motorcycle`, `bus`, `truck` theo `VehicleClass`); `focal_calibrated = false` nghĩa là khoảng cách tính bằng tiêu cự mặc định chưa hiệu chỉnh.
 
-`distance_m` và `ttc_s` tính tới mũi xe mình (khoảng cách từ camera trừ `bumper_offset_m`, không âm); `bumper_offset_m = 0` nghĩa là tính từ camera.
+`distance_m` và `ttc_s` tính tới mũi xe mình (khoảng cách từ camera trừ `bumper_offset_m`, không âm). `bumper_offset_m` lấy từ hồ sơ xe đang chọn (`VehicleProfile.bumperOffsetMeters`), chưa chọn xe thì 2.0 m. `distance_m` không có khi đối tượng chưa đo được khoảng cách.
 
 Các ngưỡng 10 km/h, 2 s, 2.0 s, 3 s, các cooldown và `bumper_offset_m` mặc định 2.0 m là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
 
-`RED_LIGHT` và `OVER_SPEED` đã bị gỡ vì nằm ngoài phạm vi đồ án. Lịch sử cũ trong cơ sở dữ liệu vẫn có thể chứa hai loại này; app hiển thị chúng kèm nhãn "(bản cũ)".
+Thống kê: `GET /trips/{trip_id}` trả thêm `warnings_by_type`; `GET /stats/warnings` trả số cảnh báo theo loại trên toàn bộ hành trình. App chỉ hiển thị các loại trong `ACTIVE_WARNING_TYPES` (`COLLISION`, `DISTANCE`, `network/StatsApiModels.kt`).
 
-Thống kê: `GET /trips/{trip_id}` trả thêm `warnings_by_type`; `GET /stats/warnings` trả số cảnh báo theo loại trên toàn bộ hành trình.
+## 3. Nhánh va chạm
 
-Đếm xe theo hành trình (`vehicle_counts`, `GET /stats/vehicles`) đã gỡ ngày 2026-11-24 vì chỉ phục vụ thống kê.
-
-## 3. Nhánh va chạm — Đã cài trong mã, chưa kiểm chứng trên thiết bị
-
-Mã: `collision/` (logic thuần Kotlin, chạy được trong unit test JVM), `detection/VehicleDetector.kt`, `detection/VehicleAnalyzer.kt`. Model `app/src/main/assets/vehicle_yolo11n.tflite` (YOLO11n COCO, Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32) đã có trong repo; thiếu model thì nhánh này tắt và nhánh biển báo vẫn chạy. Tất cả ngưỡng là giá trị khởi đầu, chưa hiệu chỉnh. Quy ước số liệu và công thức: `.claude/project-context.md`, `README.md`.
+Mã: `collision/` (logic thuần Kotlin, chạy được trong unit test JVM), `detection/VehicleDetector.kt`, `detection/VehicleAnalyzer.kt`. Model `app/src/main/assets/vehicle_yolo11n.tflite` (YOLO11n COCO, Ultralytics 8.4.208, input `[1,3,640,640]`, output `[1,84,8400]` float32); thiếu model thì nhánh này tắt và nhánh biển báo vẫn chạy. Tất cả ngưỡng là giá trị khởi đầu, chưa hiệu chỉnh. Quy ước số liệu và công thức: `.claude/project-context.md`, `README.md`.
 
 ### 3.1. Đầu vào mỗi khung hình — `VehicleFrame`
 
@@ -130,9 +126,8 @@ Mã: `collision/` (logic thuần Kotlin, chạy được trong unit test JVM), `
 
 `CollisionRisk(target, ttcSeconds, severity)` và `DistanceRisk(target, distanceMeters, safeDistanceMeters)` mang theo `TrackedObject` gây ra cảnh báo. Mỗi khung hình tối đa một cảnh báo nhánh va chạm, `COLLISION` ưu tiên trước `DISTANCE`.
 
-### 3.3. Không có trong hợp đồng
+### 3.3. Lưu ý
 
-- Không có `risk_level` bốn mức: chỉ `ATTENTION`/`DANGER` qua `WarningSeverity`; kế hoạch bốn mức không được chọn.
-- Không có `LOST` trong `TtcStatus` (track mất thì bị xoá sau 1000 ms).
-- Không có depth từ model: khoảng cách tính từ chiều cao hộp (`d = f × H / h`), không phải đầu ra của detector.
-- Lưu ý: khoảng cách chỉ đo được khi hộp không chạm mép trên/dưới, cao `>= 8` px và `d <= 150` m.
+- Mức cảnh báo chỉ có `ATTENTION`/`DANGER` (`WarningSeverity`).
+- Track mất dấu quá 1000 ms bị xoá; xuất hiện lại thì nhận ID mới, lịch sử khoảng cách và TTC bắt đầu lại.
+- Khoảng cách tính từ chiều cao hộp (`d = f × H / h`), không phải đầu ra của detector; chỉ đo được khi hộp không chạm mép trên/dưới, cao `>= 8` px và `d <= 150` m.

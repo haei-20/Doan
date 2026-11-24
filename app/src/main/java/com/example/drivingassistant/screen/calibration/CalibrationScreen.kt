@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -67,10 +68,6 @@ private const val DEFAULT_KNOWN_DISTANCE_TEXT = "10"
 private const val MIN_VEHICLE_HEIGHT_M = 0.8
 private const val MAX_VEHICLE_HEIGHT_M = 4.5
 
-// Chiều cao camera so với mặt đường (mét); để trống thì không hiệu chỉnh vị trí camera
-private const val MIN_CAMERA_HEIGHT_M = 0.5
-private const val MAX_CAMERA_HEIGHT_M = 3.0
-
 // Cần ít nhất ngần này khung hình của cùng 1 xe mới đủ tin để lấy trung bình
 private const val MIN_CALIBRATION_FRAMES = 3
 
@@ -81,8 +78,9 @@ private val VietnameseLocale = Locale.forLanguageTag("vi")
  * trung bình qua vài khung hình rồi suy ra f = d × h / H và lưu lại. H là chiều cao thật
  * của xe mẫu nếu người dùng nhập, không thì H trung bình của lớp.
  *
- * Nhập thêm chiều cao camera so với mặt đường thì cùng lúc hiệu chỉnh đường chân trời
- * ([CameraGeometry]), để app đo chiều cao thật của từng đối tượng thay H của lớp.
+ * Xe đang chọn ở Trang chủ có chiều cao camera thì cùng lúc hiệu chỉnh đường chân trời
+ * ([CameraGeometry]) và lưu vào hồ sơ xe đó, để app đo chiều cao thật của từng đối tượng
+ * thay H của lớp. Chiều cao camera và khoảng cách tới mũi xe nhập ở Trang chủ, không ở đây.
  * Dùng 1 VehicleAnalyzer riêng (tốc độ xe 0), không chạy nhánh biển báo.
  */
 @Composable
@@ -124,42 +122,7 @@ fun CalibrationScreen(
 
     var distanceText by remember { mutableStateOf(DEFAULT_KNOWN_DISTANCE_TEXT) }
     var vehicleHeightText by remember { mutableStateOf("") }
-    var cameraHeightText by remember {
-        mutableStateOf(
-            AppSettings.cameraGeometry?.let {
-                String.format(VietnameseLocale, "%.2f", it.cameraHeightMeters)
-            } ?: ""
-        )
-    }
     var resultMessage by remember { mutableStateOf<ResultMessage?>(null) }
-
-    var bumperOffsetText by remember {
-        mutableStateOf(String.format(VietnameseLocale, "%.2f", AppSettings.bumperOffsetMeters))
-    }
-    var bumperMessage by remember { mutableStateOf<ResultMessage?>(null) }
-
-    fun saveBumperOffset() {
-        val value = parseMeters(bumperOffsetText)
-
-        if (value == null || value < 0.0 || value > AppSettings.MAX_BUMPER_OFFSET_M) {
-            bumperMessage = ResultMessage(
-                "Nhập từ 0 đến ${metersText(AppSettings.MAX_BUMPER_OFFSET_M)} m",
-                isError = true
-            )
-            return
-        }
-
-        AppSettings.updateBumperOffsetMeters(value)
-
-        bumperMessage = ResultMessage(
-            String.format(
-                VietnameseLocale,
-                "Đã lưu %.2f m: khoảng cách và TTC khi lái tính tới mũi xe",
-                value
-            ),
-            isError = false
-        )
-    }
 
     val averager = remember { BoxHeightAverager() }
 
@@ -238,21 +201,8 @@ fun CalibrationScreen(
             return
         }
 
-        val cameraHeight = parseMeters(cameraHeightText)
-
-        if (
-            cameraHeightText.isNotBlank() &&
-            (cameraHeight == null ||
-                    cameraHeight < MIN_CAMERA_HEIGHT_M ||
-                    cameraHeight > MAX_CAMERA_HEIGHT_M)
-        ) {
-            resultMessage = ResultMessage(
-                "Nhập chiều cao camera từ ${metersText(MIN_CAMERA_HEIGHT_M)} " +
-                        "đến ${metersText(MAX_CAMERA_HEIGHT_M)} m, hoặc để trống",
-                isError = true
-            )
-            return
-        }
+        // Chiều cao camera của xe đang chọn (nhập ở Trang chủ); chưa có thì chỉ hiệu chỉnh tiêu cự
+        val cameraHeight = AppSettings.activeVehicle?.cameraHeightMeters
 
         val frame = vehicleFrame
 
@@ -312,7 +262,8 @@ fun CalibrationScreen(
                 if (cameraHeight != null && geometry == null) {
                     resultMessage = ResultMessage(
                         "Đường chân trời tính ra nằm ngoài khung hình, hãy kiểm tra " +
-                                "chiều cao camera và chiều cao xe. Chưa lưu gì",
+                                "chiều cao camera của xe (sửa ở Trang chủ) và chiều cao xe mẫu. " +
+                                "Chưa lưu gì",
                         isError = true
                     )
                     return
@@ -320,8 +271,8 @@ fun CalibrationScreen(
 
                 AppSettings.updateCalibratedFocalPx(focal)
 
-                // Hiệu chỉnh lại mà không nhập chiều cao camera thì xoá đường chân trời cũ,
-                // vì nó gắn với góc gắn điện thoại lúc trước
+                // Lưu vào xe đang chọn. Xe chưa có chiều cao camera thì xoá đường chân trời
+                // cũ của xe, vì nó gắn với góc gắn điện thoại lúc trước
                 AppSettings.updateCameraGeometry(geometry)
 
                 val heightNote =
@@ -338,7 +289,11 @@ fun CalibrationScreen(
                 val geometryNote =
                     geometry?.horizonY(frame.frameWidth, frame.frameHeight)?.let {
                         String.format(VietnameseLocale, ", đường chân trời y = %.2f", it)
-                    } ?: ", chưa hiệu chỉnh vị trí camera"
+                    } ?: if (AppSettings.activeVehicle == null) {
+                        ", chưa chọn xe nên chưa hiệu chỉnh vị trí camera"
+                    } else {
+                        ", xe chưa có chiều cao camera nên chưa hiệu chỉnh vị trí camera"
+                    }
 
                 resultMessage = ResultMessage(
                     "Đã lưu f = ${focal.roundToInt()} px " +
@@ -352,6 +307,7 @@ fun CalibrationScreen(
 
     val savedFocal = AppSettings.calibratedFocalPx
     val savedGeometry = AppSettings.cameraGeometry
+    val vehicle = AppSettings.activeVehicle
 
     val cameraArea: @Composable (Modifier) -> Unit = { areaModifier ->
         Box(
@@ -394,11 +350,32 @@ fun CalibrationScreen(
                     text = "Gắn điện thoại nằm ngang trên giá, đúng vị trí và góc như khi lái " +
                             "(đổi góc gắn thì hiệu chỉnh lại). Đỗ một xe phía trước ở khoảng " +
                             "cách đã đo, ví dụ 10 m, chờ khung xe hiện rồi nhập khoảng cách. " +
-                            "Đo thêm chiều cao thật của xe mẫu và chiều cao camera so với mặt " +
-                            "đường để app đo được chiều cao từng người, từng xe (trẻ em, xe " +
-                            "cao) thay vì dùng chiều cao trung bình.",
+                            "Nhập thêm chiều cao thật của xe mẫu nếu biết.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = when {
+                        vehicle == null ->
+                            "Chưa chọn xe: chỉ hiệu chỉnh tiêu cự. Thêm xe ở Trang chủ để " +
+                                    "hiệu chỉnh cả vị trí camera."
+
+                        vehicle.cameraHeightMeters == null ->
+                            "Xe \"${vehicle.name}\" chưa có chiều cao camera: chỉ hiệu chỉnh " +
+                                    "tiêu cự. Nhập chiều cao camera ở Trang chủ để đo chiều cao " +
+                                    "từng đối tượng."
+
+                        else ->
+                            String.format(
+                                VietnameseLocale,
+                                "Hiệu chỉnh cho xe \"%s\" (camera cao %.2f m).",
+                                vehicle.name,
+                                vehicle.cameraHeightMeters
+                            )
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
 
@@ -464,18 +441,6 @@ fun CalibrationScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
-                value = cameraHeightText,
-                onValueChange = { cameraHeightText = it },
-                label = { Text("Chiều cao camera so với mặt đường (m)") },
-                supportingText = {
-                    Text("Để trống thì không đo chiều cao từng đối tượng")
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
-            )
-
             resultMessage?.let { message ->
                 Text(
                     text = message.text,
@@ -508,47 +473,6 @@ fun CalibrationScreen(
             ) {
                 Text("Đặt lại mặc định")
             }
-
-            SectionCard(title = "Đầu xe") {
-                Text(
-                    text = "Va chạm xảy ra ở mũi xe, không phải ở camera. Đo theo phương " +
-                            "ngang từ điện thoại tới cản trước (xe con thường 1,8–2,3 m). " +
-                            "Khi lái, khoảng cách và TTC được trừ đi đoạn này. Khoảng cách " +
-                            "ở mục Trạng thái phía trên vẫn tính từ camera.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                OutlinedTextField(
-                    value = bumperOffsetText,
-                    onValueChange = { bumperOffsetText = it },
-                    label = { Text("Camera → mũi xe (m)") },
-                    supportingText = {
-                        Text(
-                            "Mặc định ${metersText(AppSettings.DEFAULT_BUMPER_OFFSET_M)} m; " +
-                                    "0 = tính từ camera"
-                        )
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                bumperMessage?.let { message ->
-                    Text(
-                        text = message.text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (message.isError) StatusDanger else StatusGood
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = ::saveBumperOffset,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Lưu khoảng cách đầu xe")
-                }
-            }
         }
     }
 
@@ -557,6 +481,7 @@ fun CalibrationScreen(
     ) {
         ScreenHeader(
             title = "Hiệu chỉnh khoảng cách",
+            subtitle = vehicle?.let { "Xe: ${it.name}" },
             onBack = onBack
         )
 

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.model.GpsData
 import com.example.drivingassistant.network.RetrofitClient
@@ -93,6 +94,7 @@ fun HomeScreen(
     onOpenHistory: () -> Unit,
     onOpenTrip: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenCalibration: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -260,8 +262,16 @@ fun HomeScreen(
             StartCard(
                 isStartingTrip = isStartingTrip,
                 errorMessage = errorMessage,
+                vehicleName = AppSettings.activeVehicle?.name,
                 onStart = ::onStartClick,
                 modifier = heroModifier
+            )
+        }
+
+        val vehicles: @Composable (Modifier) -> Unit = { vehiclesModifier ->
+            VehicleSection(
+                onCalibrate = onOpenCalibration,
+                modifier = vehiclesModifier
             )
         }
 
@@ -290,11 +300,15 @@ fun HomeScreen(
                         .padding(top = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    hero(
-                        Modifier
+                    Column(
+                        modifier = Modifier
                             .weight(1f)
-                            .verticalScroll(rememberScrollState())
-                    )
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(24.dp)
+                    ) {
+                        hero(Modifier.fillMaxWidth())
+                        vehicles(Modifier.fillMaxWidth())
+                    }
 
                     recent(
                         Modifier
@@ -319,6 +333,7 @@ fun HomeScreen(
                 ) {
                     HomeHeader(onOpenSettings = onOpenSettings)
                     hero(Modifier.fillMaxWidth())
+                    vehicles(Modifier.fillMaxWidth())
                     recent(Modifier.fillMaxWidth())
                 }
             }
@@ -376,6 +391,7 @@ private fun HomeHeader(
 private fun StartCard(
     isStartingTrip: Boolean,
     errorMessage: String?,
+    vehicleName: String?,
     onStart: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -408,6 +424,17 @@ private fun StartCard(
                     text = "Đặt điện thoại cố định trên giá, camera sau hướng về phía trước xe.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.85f)
+                )
+
+                Text(
+                    text = if (vehicleName != null) {
+                        "Xe: $vehicleName"
+                    } else {
+                        "Chưa chọn xe, đang dùng thông số mặc định"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
                 )
             }
 

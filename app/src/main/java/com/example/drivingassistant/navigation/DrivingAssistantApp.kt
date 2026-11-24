@@ -172,6 +172,12 @@ fun DrivingAssistantApp() {
                         navController.navigate(Routes.SETTINGS)
                     },
 
+                    onOpenCalibration = {
+                        navController.navigate(Routes.CALIBRATION) {
+                            launchSingleTop = true
+                        }
+                    },
+
                     modifier = screenModifier
                 )
             }

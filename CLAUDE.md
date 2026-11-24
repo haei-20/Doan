@@ -35,17 +35,17 @@ Chạy ở thư mục gốc repo (Windows; trong Git Bash dùng `./gradlew`).
 
 ## Kiến trúc tổng thể
 
-Gồm app Android một module (`:app`, package `com.example.drivingassistant`, Compose + CameraX, minSdk 26, KSP cho Room) và backend FastAPI trong `backend/`.
+Gồm app Android một module (`:app`, package mã `com.example.drivingassistant`, `applicationId` `vn.edu.ptit.drivingassistant`, Compose + CameraX, minSdk 26, targetSdk 37, KSP cho Room) và backend FastAPI trong `backend/`.
 
 Luồng một khung hình khi lái xe (`screen/driving/DrivingScreen.kt` ghép các thành phần):
 
-1. CameraX đưa khung hình cho `detection/VehicleAnalyzer.kt`. Analyzer chạy model biển báo/đèn (`SignLightDetector`, `TrafficSceneTracker`) và model xe (`VehicleDetector`, luồng riêng, đang bận thì bỏ khung). Cả hai chạy trên LiteRT và dùng chung tiền xử lý ở `YoloImage.kt` và `TfliteModels.kt`.
+1. CameraX đưa khung hình cho `detection/SignLightAnalyzer.kt` (model biển báo/đèn `SignLightDetector` + `TrafficSceneTracker`); cùng bitmap được chuyển cho `detection/VehicleAnalyzer.kt` (model xe `VehicleDetector`, luồng riêng, đang bận thì bỏ khung). Cả hai chạy trên LiteRT và dùng chung tiền xử lý ở `YoloImage.kt` và `TfliteModels.kt`.
 2. Kết quả phát hiện xe chuyển thành `collision/VehicleFrame` rồi đi qua `CollisionPipeline` (được tạo trong `VehicleAnalyzer`). Pipeline lần lượt gọi tracker, ước lượng khoảng cách (`DistanceEstimator`, `TrackHeightEstimator`, `CameraGeometry` từ `AppSettings`), `DistanceHistory`, `FrontZone` và `CollisionRiskEvaluator`. Đầu ra là `CollisionSceneState`, dùng để vẽ HUD (`widget/DetectionOverlay.kt`) và sinh cảnh báo (`CollisionWarnings.kt`).
 3. Cảnh báo đi tới `service/WarningNotifier.kt` (giọng nói và rung) và `network/WarningSender.kt` (`POST /trips/{id}/warnings`). Gửi lỗi thì cảnh báo vào hàng đợi Room (`data/local/PendingWarning*`), sau đó `worker/WarningSyncWorker.kt` gửi lại.
 4. Hành trình: `network/TripSession.kt` bắt đầu và kết thúc trip (`PATCH /trips/{id}/end`). Thống kê trip lấy từ `service/TripStatsTracker.kt`, GPS và tốc độ từ `service/LocationTracker.kt`.
 
-Hiệu chỉnh (`screen/calibration/`, `collision/CalibrationMeasurement.kt`) ghi `calibratedFocalPx` và `cameraGeometry` vào `AppSettings` (SharedPreferences). Pipeline đọc lại hai giá trị này khi chạy.
+Hồ sơ xe (`data/local/VehicleProfile.kt`, nhập ở `screen/home/VehicleSection.kt`) lưu chiều cao camera, khoảng cách camera → mũi xe và đường chân trời của từng xe trong `AppSettings` (SharedPreferences, JSON ở khóa `vehicles`). Hiệu chỉnh (`screen/calibration/`, `collision/CalibrationMeasurement.kt`) ghi `calibratedFocalPx` (chung cho điện thoại) và đường chân trời của xe đang chọn. Pipeline đọc `AppSettings.calibratedFocalPx`, `cameraGeometry`, `bumperOffsetMeters` (hai giá trị sau lấy từ xe đang chọn) khi chạy.
 
 Backend gồm `main.py` (route), `models.py` (SQLAlchemy), `schemas.py` (Pydantic) và `auth.py`/`mailer.py` (đăng nhập email, đặt lại mật khẩu). Schema thay đổi bằng file SQL đánh số trong `backend/sql/`, không dùng Alembic. Hợp đồng dữ liệu giữa app và backend ở `docs/ai-output-interface.md`. Thêm trường thì sửa cả `network/*ApiModels.kt` lẫn `schemas.py`.
 
-Các tài liệu khác trong `docs/`: `handoff-nhanh-va-cham.md` (bàn giao nhánh va chạm), `test-checklist.md`, `demo-scenarios.md`, `sign-model-retrain-notes.md`.
+Các tài liệu khác trong `docs/`: `handoff-nhanh-va-cham.md` (bàn giao nhánh va chạm), `test-checklist.md`, `demo-scenarios.md`, `sign-model-retrain-notes.md` (model biển báo), `privacy-policy.md` (chính sách quyền riêng tư).

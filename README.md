@@ -1,30 +1,29 @@
 ﻿# Hệ thống cảnh báo va chạm và nhận diện biển báo cho ô tô dựa trên camera hành trình
 
-Đồ án xây dựng hệ thống hỗ trợ lái xe từ một camera RGB phía trước: phát hiện phương tiện/người đi bộ, ước lượng khoảng cách bằng mô hình camera lỗ kim, theo dõi vật thể, cảnh báo khoảng cách an toàn và Time-To-Collision (TTC), đếm phương tiện theo hành trình. Nhánh nhận diện biển báo Việt Nam và đèn giao thông hoạt động song song.
+Đồ án xây dựng hệ thống hỗ trợ lái xe từ một camera RGB phía trước: phát hiện phương tiện/người đi bộ, ước lượng khoảng cách bằng mô hình camera lỗ kim, theo dõi vật thể, cảnh báo khoảng cách an toàn và Time-To-Collision (TTC). Nhánh nhận diện biển báo Việt Nam và đèn giao thông hoạt động song song.
 
 ## Trạng thái và phạm vi
 
 Repository hiện gồm:
 
 - **Ứng dụng Android** (Kotlin, Jetpack Compose, CameraX): các màn hình home, driving, summary, history, trip detail và settings; camera preview; GPS và tốc độ thời gian thực trên HUD; cảnh báo bằng giọng nói tiếng Việt và rung với hai mức `ATTENTION`, `DANGER`; đồng bộ bắt đầu/kết thúc hành trình và lịch sử với backend; hàng đợi cảnh báo offline (Room + WorkManager).
-- **Backend** `backend/` (FastAPI, SQLAlchemy, PostgreSQL): API `/health`, quản lý hành trình (`/trips`, `/trips/{trip_id}`, `/trips/{trip_id}/end`), sự kiện cảnh báo (`/trips/{trip_id}/warnings`), thống kê (`/stats/warnings`, `/stats/vehicles`); hai bảng `trips`, `warning_events`.
+- **Backend** `backend/` (FastAPI, SQLAlchemy, PostgreSQL): API `/health`, quản lý hành trình (`/trips`, `/trips/{trip_id}`, `/trips/{trip_id}/end`), sự kiện cảnh báo (`/trips/{trip_id}/warnings`), thống kê (`/stats/warnings`); hai bảng `trips`, `warning_events`.
 
 **Nhánh biển báo/đèn giao thông (đã tích hợp):** model YOLO11n `sign_light_v3.tflite` (64 lớp, gồm `DP.127`/`DP.135`; lớp `sign_other` bị bỏ qua) chạy bằng LiteRT trên khung hình CameraX, vẽ bbox, hiển thị biển đang thấy và trạng thái đèn trên HUD, đọc tên biển mới bằng giọng nói. App không cảnh báo vượt đèn đỏ hay quá tốc độ: hai chức năng này nằm ngoài phạm vi đồ án vì cần thêm nhiều yếu tố (hướng đi, vạch dừng/giao lộ, hiệu lực biển theo đoạn đường) mới xác định đúng. Mã nằm trong `app/src/main/java/.../detection/`.
 
-**Nhánh va chạm (đã cài trong mã, chưa kiểm chứng trên thiết bị):** thay cho phương án YOLO11-dist/PHENIKAA đã bỏ, nhánh này dùng YOLO11n COCO + tracking IoU + khoảng cách lỗ kim + cảnh báo khoảng cách 2 giây + cảnh báo TTC + đếm xe. Logic thuần Kotlin nằm trong `app/src/main/java/.../collision/`, detector ở `detection/VehicleDetector.kt` và `detection/VehicleAnalyzer.kt`.
+**Nhánh va chạm (đã cài trong mã, chưa kiểm chứng trên thiết bị):** thay cho phương án YOLO11-dist/PHENIKAA đã bỏ, nhánh này dùng YOLO11n COCO + tracking IoU + khoảng cách lỗ kim + cảnh báo khoảng cách 2 giây + cảnh báo TTC. Chức năng đếm và phân loại phương tiện trong đề cương đã bỏ (2026-11-24) vì chỉ phục vụ thống kê, không giúp người lái. Logic thuần Kotlin nằm trong `app/src/main/java/.../collision/`, detector ở `detection/VehicleDetector.kt` và `detection/VehicleAnalyzer.kt`.
 
 Tình trạng kiểm chứng (2026-11-10):
 
 | Hạng mục | Trạng thái |
 | --- | --- |
-| Unit test JVM: 83 test (60 cho `collision/`, trong đó 16 cho chiều cao đo theo track; 4 cho màn lịch sử; 19 cũ) | Đã qua (`gradlew :app:testDebugUnitTest`) |
+| Unit test JVM: 79 test (sau khi bỏ đếm xe 2026-11-24) | Đã qua (`gradlew :app:testDebugUnitTest`) |
 | Chạy trên điện thoại thật | **Chưa** |
 | File model `vehicle_yolo11n.tflite` | Đã có trong repo: Ultralytics 8.4.208, xuất LiteRT trên Kaggle 2026-11-10, input `[1,3,640,640]` và output `[1,84,8400]` float32, sha256 `5d5e7f57…bca066e8`. APK debug build được kèm model |
 | Sai số khoảng cách so với đo thật | **Chưa đo** |
-| Migration `backend/sql/003_trip_vehicle_counts.sql` | **Chưa chạy** |
 | Mọi ngưỡng trong mã | Giá trị khởi đầu, **chưa hiệu chỉnh** |
 
-## Pipeline va chạm (7 bước)
+## Pipeline va chạm (6 bước)
 
 ```text
 Camera hành trình phía trước (mỗi khung hình đưa cho cả hai model)
@@ -34,21 +33,19 @@ Camera hành trình phía trước (mỗi khung hình đưa cho cả hai model)
         │       ↓
         │   3. Khoảng cách d = f × H / h (f hiệu chỉnh 1 lần), làm mượt EMA
         │       ├── 4. Cảnh báo khoảng cách: d < v × 2 s (v từ GPS)
-        │       ├── 5. Tốc độ tiếp cận → TTC → cảnh báo va chạm
-        │       └── 6. Đếm xe theo hành trình
+        │       └── 5. Tốc độ tiếp cận → TTC → cảnh báo va chạm
         │               ↓
-        │   7. Backend: cảnh báo COLLISION/DISTANCE, vehicle_counts, /stats/vehicles
+        │   6. Backend: cảnh báo COLLISION/DISTANCE
         │
-        └── Model biển báo/đèn → cảnh báo biển báo, đèn đỏ, quá tốc độ
+        └── Model biển báo/đèn → hiển thị và đọc tên biển, trạng thái đèn
 ```
 
-1. **Phát hiện** (`detection/VehicleDetector.kt`): YOLO11n pretrained COCO của Ultralytics, giữ 6 lớp: person 0, bicycle 1, car 2, motorcycle 3, bus 5, truck 7. Tự nhận input NCHW hoặc NHWC (bắt buộc float32), output `[1,84,N]` hoặc `[1,N,84]`; ngưỡng confidence 0.4, NMS theo lớp IoU 0.5, thêm một lượt gộp box cùng nhóm (ô tô/tải/buýt hoặc đạp/máy) IoU > 0.7. Model xe chạy trên luồng riêng, bỏ khung nếu đang bận. Timestamp khung hình là timestamp cảm biến camera, không dùng FPS danh nghĩa. Thiếu model: app báo "Chưa có model phát hiện xe (vehicle_yolo11n.tflite), cảnh báo va chạm đang tắt"; nhánh biển báo vẫn chạy và không gửi số đếm (`vehicle_counts = null`).
+1. **Phát hiện** (`detection/VehicleDetector.kt`): YOLO11n pretrained COCO của Ultralytics, giữ 6 lớp: person 0, bicycle 1, car 2, motorcycle 3, bus 5, truck 7. Tự nhận input NCHW hoặc NHWC (bắt buộc float32), output `[1,84,N]` hoặc `[1,N,84]`; ngưỡng confidence 0.4, NMS theo lớp IoU 0.5, thêm một lượt gộp box cùng nhóm (ô tô/tải/buýt hoặc đạp/máy) IoU > 0.7. Model xe chạy trên luồng riêng, bỏ khung nếu đang bận. Timestamp khung hình là timestamp cảm biến camera, không dùng FPS danh nghĩa. Thiếu model: app báo "Chưa có model phát hiện xe (vehicle_yolo11n.tflite), cảnh báo va chạm đang tắt"; nhánh biển báo vẫn chạy.
 2. **Tracking** (`collision/VehicleTracker.kt`): ghép tham lam theo IoU giảm dần, IoU ≥ 0.25, chỉ trong cùng nhóm lớp {người}, {xe đạp, xe máy}, {ô tô, xe buýt, xe tải}. Track ID tăng dần, không dùng lại; xác nhận sau 3 lần thấy; xoá khi mất > 1000 ms. Lớp của track là lớp có tổng confidence cao nhất qua các lần thấy.
 3. **Khoảng cách** (`collision/DistanceEstimator.kt`, `DistanceHistory.kt`): `d = f × H / h`, trong đó `h` là chiều cao hộp (pixel) trên khung hình đưa vào model, `H` là chiều cao thực của đối tượng, `f` là tiêu cự pixel. Khi đã hiệu chỉnh vị trí camera, `H` đo riêng cho từng track từ hình học mặt đường (`collision/TrackHeightEstimator.kt`), nên trẻ em hay xe cao không bị đo lệch theo chiều cao trung bình; chưa hiệu chỉnh hoặc chưa đủ mẫu thì dùng `H` trung bình theo lớp (bảng trong `.claude/project-context.md`). Không đo khi hộp chạm mép trên/dưới, cao < 8 px hoặc d > 150 m. Làm mượt EMA α = 0.4 theo từng track; mẫu lệch > 50% so với giá trị mượt bị bỏ, lệch 3 lần liên tiếp thì bắt đầu lại chuỗi.
 4. **Cảnh báo khoảng cách** (`collision/CollisionRiskEvaluator.kt`, `FrontZone.kt`): xe phía trước là phương tiện (không tính người) gần nhất trong vùng làn trước mặt (hình thang cố định, giả định điện thoại gắn giữa kính). `d_an_toàn = v × 2 s`, chỉ xét khi GPS ≥ 10 km/h. `d < d_an_toàn` → `DISTANCE`, `ATTENTION`, cooldown 10 s, chỉ khi không có cảnh báo va chạm cùng lúc.
 5. **TTC**: tốc độ tiếp cận là độ dốc bình phương tối thiểu của khoảng cách theo timestamp trong cửa sổ 1.5 s (cần ≥ 4 mẫu và ≥ 0.5 s; mất mẫu > 0.7 s thì xoá lịch sử). `TTC = d_mượt / v`, chỉ khi v > 0.5 m/s. Xét mọi lớp trong vùng (kể cả người), lấy TTC nhỏ nhất: < 1.5 s → `COLLISION` `DANGER` (cooldown 4 s); < 3 s → `COLLISION` `ATTENTION` (cooldown 6 s). **Không phụ thuộc tốc độ GPS.** Tối đa 1 cảnh báo nhánh va chạm mỗi khung hình, va chạm ưu tiên trước khoảng cách.
-6. **Đếm** (`collision/VehicleCounter.kt`): đếm khi track được xác nhận, mỗi ID một lần: xe máy, ô tô, xe tải, xe buýt, xe đạp (không đếm người). Giới hạn đã biết: xe mất dấu > 1 s rồi xuất hiện lại bị đếm thêm.
-7. **Backend**: xem mục dưới.
+6. **Backend**: xem mục dưới.
 
 Mọi ngưỡng ở trên (0.4, IoU 0.25, 3 lần thấy, 1 s, EMA 0.4, cửa sổ 1.5 s, 0.5 m/s, 1.5 s/3 s, 2 s, 10 km/h, vùng làn) và bảng `H` là **giá trị khởi đầu, chưa hiệu chỉnh** trên dữ liệu có nhãn.
 
@@ -68,16 +65,11 @@ Ultralytics từ 8.4.83 lưu thẳng `yolo11n.tflite` (bản cũ hơn: `yolo11n_
 
 Chưa hiệu chỉnh thì app dùng `f = 0.75 × cạnh dài ảnh camera` (ước lượng cho camera ~26 mm quy đổi) và HUD ghi "chưa hiệu chỉnh"; sai số theo từng máy. Hiệu chỉnh một lần ở **Cài đặt → Hiệu chỉnh khoảng cách**: đặt một xe ở khoảng cách đã biết (2–50 m), nhập khoảng cách; app tự chọn xe phía trước (không có thì phương tiện có hộp cao nhất), lấy trung bình chiều cao hộp của track đó trong tối đa 10 khung gần nhất (ít nhất 3 khung, không khung nào chạm mép trên/dưới) và tính `f = d × h / H`, lưu vào `AppSettings.calibratedFocalPx`. Nhập thêm chiều cao thật của xe mẫu (để trống thì dùng `H` của lớp) và chiều cao camera so với mặt đường thì app hiệu chỉnh luôn đường chân trời (`AppSettings.cameraGeometry`) để đo `H` theo từng đối tượng. Quy trình chi tiết: `.claude/workflow.md`.
 
-## Backend: trường và endpoint mới
+## Backend: cảnh báo nhánh va chạm
 
-Cần chạy migration trước khi dùng (**chưa chạy**): `python -m app.migrate` trong `backend/` (áp dụng `backend/sql/003_trip_vehicle_counts.sql`).
-
-- `PATCH /trips/{id}/end` nhận thêm `vehicle_counts: {motorcycle, car, truck, bus, bicycle}` (mỗi giá trị ≥ 0). Bỏ trống = `NULL` (không đếm), khác với 0 xe.
-- Bảng `trips` thêm 5 cột INTEGER NULL: `motorcycle_count`, `car_count`, `truck_count`, `bus_count`, `bicycle_count`.
-- `GET /trips`, `GET /trips/{id}` trả `vehicle_counts` (null nếu không đếm).
-- `GET /stats/vehicles` → `{counted_trips, totals{...}}`.
 - `POST /trips/{id}/warnings` thêm `warning_type` `COLLISION` và `DISTANCE`; trường `details` xem `docs/ai-output-interface.md`.
-- App hiển thị số xe ở màn Tổng kết, Chi tiết hành trình và thẻ "Thống kê" ở màn Lịch sử (dùng `/stats/warnings` + `/stats/vehicles`).
+- Thẻ "Thống kê" ở màn Lịch sử dùng `/stats/warnings`.
+- Chức năng đếm xe (`vehicle_counts`, `/stats/vehicles`, migration 003) đã gỡ ngày 2026-11-24. Migration 003 chưa từng chạy nên không cần dọn DB; DB nào đã lỡ chạy thì 5 cột `*_count` thừa lại vô hại.
 
 ## Cấu trúc hiện có và hướng dẫn làm việc
 

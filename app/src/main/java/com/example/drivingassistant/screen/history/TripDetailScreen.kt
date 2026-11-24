@@ -180,7 +180,6 @@ private fun TripDetailContent(
                 ) {
                     TripOverview(trip = trip)
                     WarningSummary(trip = trip)
-                    VehicleCountsCard(counts = trip.vehicleCounts)
                 }
 
                 LazyColumn(
@@ -205,7 +204,6 @@ private fun TripDetailContent(
             ) {
                 item { TripOverview(trip = trip) }
                 item { WarningSummary(trip = trip) }
-                item { VehicleCountsCard(counts = trip.vehicleCounts) }
                 warningItems(warnings)
             }
         }

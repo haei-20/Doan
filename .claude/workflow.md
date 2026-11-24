@@ -9,8 +9,7 @@ Trạng thái (2026-11-10): mã `collision/` đã có và qua unit test JVM; fil
 1. Trên Kaggle (hoặc máy có Python): `pip install ultralytics`, rồi `YOLO("yolo11n.pt").export(format="tflite", imgsz=640)`.
 2. Ultralytics từ 8.4.83 xuất qua LiteRT và lưu thẳng `yolo11n.tflite` (đã thử với 8.4.208 trên Kaggle: input `(1, 3, 640, 640)`, output `(1, 84, 8400)`, 10.3 MB); bản cũ hơn lưu `yolo11n_saved_model/yolo11n_float32.tflite`. Đổi tên file đó thành `vehicle_yolo11n.tflite`, chép vào `app/src/main/assets/`. Phải là float32; detector tự nhận input NCHW `[1,3,S,S]` hoặc NHWC `[1,S,S,3]`, output `[1,84,N]` hoặc `[1,N,84]`.
 3. File model `.tflite` của app được commit vào Git giống model biển báo (người dùng chọn 2026-11-10). Bản hiện tại: Ultralytics 8.4.208, sha256 `5d5e7f57104133773e59d5e5197600d3847426f3260d349fd6c63e83bca066e8`. Xuất lại thì cập nhật hai thông tin này.
-4. Build lại app. Kiểm tra: không còn thông báo "Chưa có model phát hiện xe (vehicle_yolo11n.tflite), cảnh báo va chạm đang tắt", và hộp xe xuất hiện trên overlay. Thiếu model thì nhánh biển báo vẫn chạy và app không gửi số đếm.
-5. Chạy migration backend: `python -m app.migrate` trong `backend/` (áp dụng `003_trip_vehicle_counts.sql`). Trạng thái hiện tại: **chưa chạy**.
+4. Build lại app. Kiểm tra: không còn thông báo "Chưa có model phát hiện xe (vehicle_yolo11n.tflite), cảnh báo va chạm đang tắt", và hộp xe xuất hiện trên overlay. Thiếu model thì nhánh biển báo vẫn chạy.
 
 ## B. Hiệu chỉnh tiêu cự và vị trí camera
 

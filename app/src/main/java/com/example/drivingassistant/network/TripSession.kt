@@ -11,9 +11,7 @@ import java.util.UUID
  */
 data class TripSummary(
     val stats: TripStats,
-    val warningCount: Int,
-    // null: model xe không chạy trong hành trình này
-    val vehicleCounts: VehicleCountsDto? = null
+    val warningCount: Int
 )
 
 /**

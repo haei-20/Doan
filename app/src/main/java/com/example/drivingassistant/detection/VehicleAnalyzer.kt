@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - Bitmap dùng chung với nhánh biển báo: chỉ đọc, không sửa, không recycle.
  * - Model nạp ở luồng nền ngay khung hình đầu tiên. Thiếu file model hoặc model sai định dạng
  *   thì báo lỗi 1 lần và nhánh va chạm tắt, nhánh biển báo vẫn chạy bình thường.
- * - 1 analyzer = 1 hành trình: track ID và số đếm xe bắt đầu lại từ đầu.
+ * - 1 analyzer = 1 hành trình: track ID bắt đầu lại từ đầu.
  */
 class VehicleAnalyzer(
     context: Context,

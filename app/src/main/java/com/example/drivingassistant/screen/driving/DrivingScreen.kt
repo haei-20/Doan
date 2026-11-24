@@ -77,7 +77,6 @@ import com.example.drivingassistant.detection.TrafficSignCatalog
 import com.example.drivingassistant.detection.VehicleAnalyzer
 import com.example.drivingassistant.model.GpsStatus
 import com.example.drivingassistant.model.WarningSeverity
-import com.example.drivingassistant.network.VehicleCountsDto
 import com.example.drivingassistant.network.WarningSender
 import com.example.drivingassistant.service.TripTracking
 import com.example.drivingassistant.service.WarningNotifier
@@ -208,7 +207,7 @@ fun DrivingScreen(
     }
 
     // Kết quả nhánh va chạm (model xe). vehicleProcessed = đã xử lý ít nhất 1 khung hình,
-    // tức model xe thực sự chạy; chưa có thì số xe gửi backend là null, không phải 0
+    // tức model xe thực sự chạy; chưa có thì không vẽ hộp xe và HUD va chạm
     var vehicleFrame by remember {
         mutableStateOf<VehicleFrame?>(null)
     }
@@ -225,20 +224,12 @@ fun DrivingScreen(
         mutableStateOf<String?>(null)
     }
 
-    // null: model xe không chạy trong hành trình này (khác với 0 xe)
-    fun vehicleCountsOrNull(): VehicleCountsDto? =
-        if (vehicleProcessed) {
-            VehicleCountsDto.from(collisionState.vehicleCounts)
-        } else {
-            null
-        }
-
     DisposableEffect(Unit) {
         onDispose {
             // Rời màn lái xe vì bị đăng xuất (phiên hết hạn): kết thúc hành trình,
             // gửi lên máy chủ khi đăng nhập lại
             if (TripTracking.isRunning && !AuthSession.isLoggedIn) {
-                TripTracking.finish(context, warningCount, vehicleCountsOrNull())
+                TripTracking.finish(context, warningCount)
                 TripSync.schedule(context)
             }
         }
@@ -369,7 +360,7 @@ fun DrivingScreen(
             try {
                 // Kết thúc trên máy trước (không cần mạng),
                 // rồi thử gửi máy chủ; mất mạng thì tự gửi lại khi có mạng
-                TripTracking.finish(context, warningCount, vehicleCountsOrNull())
+                TripTracking.finish(context, warningCount)
 
                 TripSync.syncNowOrLater(context)
 

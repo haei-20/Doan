@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.drivingassistant.network.TripSession
 import com.example.drivingassistant.network.TripSummary
-import com.example.drivingassistant.screen.history.VehicleCountsCard
 import com.example.drivingassistant.ui.components.StatTile
 import com.example.drivingassistant.ui.formatDecimal
 import com.example.drivingassistant.ui.formatDuration
@@ -92,13 +91,6 @@ fun TripSummaryScreen(
         if (summary != null) {
             TripSummaryStats(
                 summary = summary,
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-            )
-
-            VehicleCountsCard(
-                counts = summary.vehicleCounts,
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .fillMaxWidth()

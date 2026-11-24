@@ -1,9 +1,5 @@
 package com.example.drivingassistant.screen.driving
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -82,6 +78,8 @@ import com.example.drivingassistant.service.TripTracking
 import com.example.drivingassistant.service.WarningNotifier
 import com.example.drivingassistant.worker.TripSync
 import kotlinx.coroutines.CancellationException
+import com.example.drivingassistant.ui.LockLandscapeOrientation
+import com.example.drivingassistant.ui.findActivity
 import com.example.drivingassistant.ui.theme.StatusDanger
 import com.example.drivingassistant.widget.CameraPreview
 import com.example.drivingassistant.widget.DetectionOverlay
@@ -136,21 +134,9 @@ fun DrivingScreen(
     }
 
     // Lái xe dùng màn hình ngang: camera nhìn được rộng hơn, khung hình
-    // đưa vào model ít bị cắt; rời màn lái xe thì trả lại như cũ
-    val activity = remember(context) { context.findActivity() }
-
-    DisposableEffect(activity) {
-        val previousOrientation = activity?.requestedOrientation
-
-        activity?.requestedOrientation =
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-
-        onDispose {
-            if (previousOrientation != null) {
-                activity.requestedOrientation = previousOrientation
-            }
-        }
-    }
+    // đưa vào model ít bị cắt; rời màn lái xe thì trả lại như cũ.
+    // Màn hiệu chỉnh khoá cùng hướng này
+    LockLandscapeOrientation()
 
     // Nút Back của hệ thống: hỏi kết thúc hành trình thay vì thoát ngang
     BackHandler(enabled = !isEndingTrip) {
@@ -685,9 +671,3 @@ private fun gpsNoticeText(
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? =
-    when (this) {
-        is Activity -> this
-        is ContextWrapper -> baseContext.findActivity()
-        else -> null
-    }

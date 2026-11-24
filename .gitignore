@@ -14,8 +14,10 @@
 .cxx
 local.properties
 
-# Trạng thái phiên Claude Code (máy cục bộ)
-.claude/session-state/
+# File của Claude Code chỉ để trên máy, không đưa lên Git
+CLAUDE.md
+.claude/
+Claude outputs/
 
 # Khoá ký bản release (xem app/build.gradle.kts)
 keystore.properties

@@ -46,6 +46,7 @@ import com.example.drivingassistant.collision.VehicleFrame
 import com.example.drivingassistant.collision.selectCalibrationTarget
 import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.detection.VehicleAnalyzer
+import com.example.drivingassistant.ui.LockLandscapeOrientation
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
 import com.example.drivingassistant.ui.components.isWideLayout
@@ -90,6 +91,10 @@ fun CalibrationScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+
+    // Cùng hướng ngang với màn lái xe: hiệu chỉnh vị trí camera lưu kèm hướng khung hình,
+    // hiệu chỉnh lúc máy dọc thì khi lái (máy ngang) không dùng được
+    LockLandscapeOrientation()
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -386,7 +391,8 @@ fun CalibrationScreen(
         ) {
             SectionCard(title = "Cách hiệu chỉnh") {
                 Text(
-                    text = "Gắn điện thoại đúng vị trí khi lái. Đỗ một xe phía trước ở khoảng " +
+                    text = "Gắn điện thoại nằm ngang trên giá, đúng vị trí và góc như khi lái " +
+                            "(đổi góc gắn thì hiệu chỉnh lại). Đỗ một xe phía trước ở khoảng " +
                             "cách đã đo, ví dụ 10 m, chờ khung xe hiện rồi nhập khoảng cách. " +
                             "Đo thêm chiều cao thật của xe mẫu và chiều cao camera so với mặt " +
                             "đường để app đo được chiều cao từng người, từng xe (trẻ em, xe " +
@@ -629,8 +635,17 @@ private fun geometryText(saved: CameraGeometry?, applied: Boolean): String =
                 saved.cameraHeightMeters
             )
 
+        // Bản cũ chưa khoá hướng: có thể đã hiệu chỉnh lúc máy dọc
+        !saved.landscape ->
+            "Vị trí camera đã lưu lúc máy dọc, không dùng được khi lái (máy ngang): " +
+                    "hãy hiệu chỉnh lại"
+
         else ->
-            "Đã hiệu chỉnh vị trí camera nhưng khung hình đang khác hướng lúc hiệu chỉnh"
+            String.format(
+                VietnameseLocale,
+                "Đã lưu vị trí camera (cao %.2f m), chờ khung hình để áp dụng",
+                saved.cameraHeightMeters
+            )
     }
 
 private fun focalText(saved: Double?, current: Double?): String =

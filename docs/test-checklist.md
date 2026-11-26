@@ -43,6 +43,7 @@
 | V2 | Khoảng cách | Hiệu chỉnh với xe ở khoảng cách đã biết; sau đó đặt xe ở vài khoảng cách đo bằng thước (ví dụ 10/20/30 m) | HUD hết "chưa hiệu chỉnh"; ghi `d_thật`, `d_đo` từng điểm và tính MAE/RMSE/MRE theo `.claude/workflow.md` mục C (không điền số trước khi đo) | | |
 | V3 | Cảnh báo khoảng cách | GPS `>= 10` km/h (xe chạy thật hoặc giả lập vị trí), xe phía trước trong vùng làn gần hơn `v × 2 s` | `DISTANCE` `ATTENTION`, cooldown 10 s, `details` có `distance_m` (tới mũi xe), `safe_distance_m`, `bumper_offset_m`. Đứng yên trong nhà (GPS < 10 km/h): không cảnh báo | | |
 | V4 | TTC | Cho vật trong vùng làn tiến lại gần camera (không cần GPS) | `COLLISION` `ATTENTION` khi TTC `< 3 s`, `DANGER` khi `< 2.0 s` (TTC tính tới mũi xe, `details.bumper_offset_m` đúng giá trị của xe đang chọn); vật đứng yên/đi xa: không có TTC. Ghi độ trễ và cảnh báo sai/bỏ sót | | |
+| V5 | Xe ngược chiều | Đường 2 chiều không dải phân cách, xe mình `>= 10` km/h, GPS tốt; xe ngược chiều đi tới ở làn bên trái | Không có `COLLISION` cho xe ngược chiều, ô "Xe trước" không lấy xe ngược chiều. Xe cùng chiều phía trước phanh: vẫn cảnh báo. Mất GPS hoặc xe mình đứng yên: cảnh báo như trước (không lọc) | | |
 
 ## Ghi chú kết quả đã biết
 

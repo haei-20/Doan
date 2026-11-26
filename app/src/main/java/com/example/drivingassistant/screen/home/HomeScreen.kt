@@ -168,13 +168,18 @@ fun HomeScreen(
 
             val startedAt = OffsetDateTime.now().toString()
 
+            // Hành trình ghi lại của xe đang chọn, để Lịch sử lọc theo xe
+            val vehicle = AppSettings.activeVehicle
+
             try {
                 val trip =
                     RetrofitClient.api.createTrip(
                         TripCreateRequest(
                             startedAt = startedAt,
                             startLatitude = gpsData.latitude,
-                            startLongitude = gpsData.longitude
+                            startLongitude = gpsData.longitude,
+                            vehicleId = vehicle?.id,
+                            vehicleName = vehicle?.name
                         )
                     )
 
@@ -182,7 +187,9 @@ fun HomeScreen(
                     serverId = trip.id,
                     startedAt = startedAt,
                     startLatitude = gpsData.latitude,
-                    startLongitude = gpsData.longitude
+                    startLongitude = gpsData.longitude,
+                    vehicleId = vehicle?.id,
+                    vehicleName = vehicle?.name
                 )
 
                 onStartTrip()
@@ -198,7 +205,9 @@ fun HomeScreen(
                     serverId = null,
                     startedAt = startedAt,
                     startLatitude = gpsData.latitude,
-                    startLongitude = gpsData.longitude
+                    startLongitude = gpsData.longitude,
+                    vehicleId = vehicle?.id,
+                    vehicleName = vehicle?.name
                 )
 
                 onStartTrip()

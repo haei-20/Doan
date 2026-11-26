@@ -7,6 +7,7 @@ import retrofit2.http.HTTP
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface ApiService {
 
@@ -70,8 +71,11 @@ interface ApiService {
         @Body request: WarningCreateRequest
     ): WarningResponse
 
+    /** vehicleId = null: hành trình của tất cả xe. */
     @GET("trips")
-    suspend fun getTrips(): List<TripResponse>
+    suspend fun getTrips(
+        @Query("vehicle_id") vehicleId: String? = null
+    ): List<TripResponse>
 
 
     @GET("trips/{tripId}")
@@ -87,6 +91,9 @@ interface ApiService {
 
     // ----- Thống kê -----
 
+    /** vehicleId = null: thống kê tất cả xe. */
     @GET("stats/warnings")
-    suspend fun getWarningStats(): WarningStatsResponse
-}
+    suspend fun getWarningStats(
+        @Query("vehicle_id") vehicleId: String? = null
+    ): WarningStatsResponse
+}

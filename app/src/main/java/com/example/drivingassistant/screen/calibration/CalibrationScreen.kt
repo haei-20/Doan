@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -50,7 +49,6 @@ import com.example.drivingassistant.detection.VehicleAnalyzer
 import com.example.drivingassistant.ui.LockLandscapeOrientation
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
-import com.example.drivingassistant.ui.components.isWideLayout
 import com.example.drivingassistant.ui.theme.StatusDanger
 import com.example.drivingassistant.ui.theme.StatusGood
 import com.example.drivingassistant.widget.CameraPreview
@@ -342,7 +340,7 @@ fun CalibrationScreen(
         Column(
             modifier = controlsModifier
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SectionCard(title = "Cách hiệu chỉnh") {
@@ -476,48 +474,37 @@ fun CalibrationScreen(
         }
     }
 
-    Column(
+    // Màn luôn nằm ngang (khoá hướng ở trên), kể cả điện thoại nhỏ chiều ngang < 600 dp:
+    // camera chiếm trọn chiều cao bên trái, bảng điều khiển (có tiêu đề) cuộn được bên phải.
+    // Không xếp dọc vì máy ngang chỉ cao ~360 dp, xếp dọc sẽ tràn khỏi màn hình
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize()
     ) {
-        ScreenHeader(
-            title = "Hiệu chỉnh khoảng cách",
-            subtitle = vehicle?.let { "Xe: ${it.name}" },
-            onBack = onBack
-        )
+        val panelWidth = (maxWidth * 0.42f).coerceIn(260.dp, 380.dp)
 
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            if (isWideLayout(maxWidth, maxHeight)) {
-                Row(modifier = Modifier.fillMaxSize()) {
-                    cameraArea(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
+        Row(modifier = Modifier.fillMaxSize()) {
+            cameraArea(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
 
-                    controls(
-                        Modifier
-                            .width(360.dp)
-                            .fillMaxHeight()
-                    )
-                }
-            } else {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    cameraArea(
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                    )
+            Column(
+                modifier = Modifier
+                    .width(panelWidth)
+                    .fillMaxHeight()
+            ) {
+                ScreenHeader(
+                    title = "Hiệu chỉnh",
+                    subtitle = vehicle?.let { "Xe: ${it.name}" },
+                    onBack = onBack
+                )
 
-                    controls(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp)
-                    )
-                }
+                controls(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
             }
         }
     }

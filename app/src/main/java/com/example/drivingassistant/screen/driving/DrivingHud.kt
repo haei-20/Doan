@@ -102,7 +102,7 @@ internal fun TrafficLightIndicator(
 private val VietnameseLocale = Locale.forLanguageTag("vi")
 
 /**
- * Xe phía trước: khoảng cách và TTC (khi đang lại gần).
+ * Xe phía trước: khoảng cách và TTC (khi đang lại gần); không có xe phía trước thì không hiện.
  * Viền và chữ khoảng cách đổi màu theo mức nguy cơ: đỏ (va chạm nguy hiểm),
  * hổ phách (va chạm mức chú ý hoặc thiếu khoảng cách an toàn), trắng (bình thường).
  */
@@ -113,7 +113,9 @@ internal fun LeadVehiclePanel(
     modifier: Modifier = Modifier
 ) {
     val lead = scene.leadVehicle
-    val distance = lead?.motion?.distanceMeters
+
+    // Chưa thấy xe phía trước thì ẩn hẳn thẻ, không hiện chữ báo
+    val distance = lead?.motion?.distanceMeters ?: return
 
     val accent =
         when {
@@ -122,16 +124,11 @@ internal fun LeadVehiclePanel(
             else -> Color.White
         }
 
-    val leadText =
-        if (distance != null) {
-            String.format(VietnameseLocale, "Xe trước %.0f m", distance)
-        } else {
-            "Chưa thấy xe phía trước"
-        }
+    val leadText = String.format(VietnameseLocale, "Xe trước %.0f m", distance)
 
     val ttcSeconds =
-        lead?.motion
-            ?.takeIf { it.ttcStatus == TtcStatus.VALID }
+        lead.motion
+            .takeIf { it.ttcStatus == TtcStatus.VALID }
             ?.ttcSeconds
 
     Column(

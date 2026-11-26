@@ -7,14 +7,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drivingassistant.collision.CollisionSceneState
-import com.example.drivingassistant.collision.FrontZone
 import com.example.drivingassistant.collision.HeightSource
 import com.example.drivingassistant.collision.TrackedObject
 import com.example.drivingassistant.collision.TtcStatus
@@ -37,8 +35,8 @@ private val VietnameseLocale = Locale.forLanguageTag("vi")
  * Vẽ khung các đối tượng nhận diện được lên trên CameraPreview.
  * Tính toạ độ theo cùng kiểu FILL_CENTER của PreviewView.
  *
- * result: biển báo / đèn. vehicleFrame + scene: các xe đang được theo dõi
- * và vùng làn trước mặt (vẽ để người dùng chỉnh góc gắn điện thoại).
+ * result: biển báo / đèn. vehicleFrame + scene: các xe đang được theo dõi.
+ * Vùng làn trước mặt vẫn dùng để chọn xe phía trước nhưng không vẽ ra.
  */
 @Composable
 fun DetectionOverlay(
@@ -67,7 +65,7 @@ fun DetectionOverlay(
             vehicleFrame != null && scene != null &&
             vehicleFrame.frameWidth > 0 && vehicleFrame.frameHeight > 0
         ) {
-            drawVehicles(vehicleFrame, scene, scene.frontZone, labelPaint, labelBackground)
+            drawVehicles(vehicleFrame, scene, labelPaint, labelBackground)
         }
     }
 }
@@ -121,7 +119,6 @@ private fun DrawScope.drawSigns(
 private fun DrawScope.drawVehicles(
     frame: VehicleFrame,
     scene: CollisionSceneState,
-    frontZone: FrontZone,
     labelPaint: android.graphics.Paint,
     labelBackground: android.graphics.Paint
 ) {
@@ -136,27 +133,6 @@ private fun DrawScope.drawVehicles(
 
     fun screenX(normalized: Float) = offsetX + normalized * frame.frameWidth * scale
     fun screenY(normalized: Float) = offsetY + normalized * frame.frameHeight * scale
-
-    // Vùng làn trước mặt: đường viền mảnh, mờ
-    val corners = frontZone.corners()
-
-    val zonePath =
-        Path().apply {
-            corners.forEachIndexed { index, (x, y) ->
-                if (index == 0) {
-                    moveTo(screenX(x), screenY(y))
-                } else {
-                    lineTo(screenX(x), screenY(y))
-                }
-            }
-            close()
-        }
-
-    drawPath(
-        path = zonePath,
-        color = Color.White.copy(alpha = 0.35f),
-        style = Stroke(width = 1.dp.toPx())
-    )
 
     scene.objects.forEach { obj ->
 

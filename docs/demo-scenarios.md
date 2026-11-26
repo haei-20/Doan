@@ -36,7 +36,7 @@ Mỗi kịch bản gồm thao tác và kết quả mong đợi theo mã hiện c
 **Lưu ý trong nhà / GPS đứng yên:**
 - Cảnh báo khoảng cách `DISTANCE` (quy tắc 2 giây) chỉ chạy khi tốc độ GPS `>= 10` km/h; trong phòng GPS cho tốc độ 0 nên cảnh báo này không kích hoạt.
 - TTC (`COLLISION`) không phụ thuộc GPS, nên demo được trong nhà bằng vật tiến lại gần camera.
-- Vùng làn trước mặt là hình thang giữa khung hình; đặt vật gần giữa khung, đáy hộp dưới đường chân trời, nếu không vật không tính vào cảnh báo.
+- Vùng làn trước mặt là hình thang giữa khung hình (không vẽ trên màn hình); đặt vật gần giữa khung, đáy hộp dưới đường chân trời, nếu không vật không tính vào cảnh báo.
 
 ## Kịch bản dự phòng
 

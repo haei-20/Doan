@@ -33,6 +33,8 @@ class VehicleAnalyzer(
     private val cameraGeometry: () -> CameraGeometry?,
     // Khoảng cách camera → mũi xe (m); 0 = đo từ camera (màn hiệu chỉnh)
     private val bumperOffsetMeters: () -> Double = { 0.0 },
+    // Tốc độ GPS mới và tốt để lọc xe ngược chiều; null = không lọc (màn hiệu chỉnh)
+    private val trustedEgoSpeedKmh: () -> Float? = { null },
     private val onResult: (VehicleFrame, CollisionSceneState) -> Unit,
     private val onError: (String) -> Unit = {}
 ) {
@@ -105,7 +107,8 @@ class VehicleAnalyzer(
                 calibratedFocalPx = calibratedFocalPx(),
                 egoSpeedKmh = egoSpeedKmh(),
                 geometry = cameraGeometry(),
-                bumperOffsetMeters = bumperOffsetMeters()
+                bumperOffsetMeters = bumperOffsetMeters(),
+                trustedEgoSpeedKmh = trustedEgoSpeedKmh()
             )
 
         mainExecutor.execute {

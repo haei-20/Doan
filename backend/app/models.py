@@ -153,6 +153,18 @@ class Trip(Base):
         nullable=True
     )
 
+    # Xe lưu trên điện thoại: mã xe do app tạo + tên xe lúc bắt đầu.
+    # NULL = hành trình tạo trước khi có hồ sơ xe
+    vehicle_id: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True
+    )
+
+    vehicle_name: Mapped[str | None] = mapped_column(
+        String(40),
+        nullable=True
+    )
+
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False

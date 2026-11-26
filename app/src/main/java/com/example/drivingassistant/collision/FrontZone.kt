@@ -10,8 +10,8 @@ import kotlin.math.abs
  * Một đối tượng ở trong vùng khi đáy hộp (điểm chạm mặt đường) nằm dưới
  * [horizonY] và tâm ngang của hộp nằm trong bề rộng hình thang ở độ cao đó.
  *
- * Các thông số là giá trị khởi đầu, chưa hiệu chỉnh; overlay vẽ vùng này
- * để người dùng chỉnh góc gắn điện thoại cho khớp làn xe.
+ * Các thông số là giá trị khởi đầu, chưa hiệu chỉnh. Vùng chỉ dùng để chọn xe
+ * phía trước, không vẽ lên màn hình.
  */
 class FrontZone(
     val horizonY: Float = 0.40f,
@@ -42,15 +42,6 @@ class FrontZone(
 
         return abs(box.centerX - CENTER_X) <= halfWidthAt(bottom)
     }
-
-    /** 4 đỉnh hình thang (x, y) theo chiều kim đồng hồ từ trên trái, để vẽ overlay. */
-    fun corners(): List<Pair<Float, Float>> =
-        listOf(
-            CENTER_X - farHalfWidth to horizonY,
-            CENTER_X + farHalfWidth to horizonY,
-            CENTER_X + nearHalfWidth to 1f,
-            CENTER_X - nearHalfWidth to 1f
-        )
 
     private companion object {
         const val CENTER_X = 0.5f

@@ -107,7 +107,9 @@ object CollisionWarnings {
             "track_id" to target.trackId,
             "class" to target.vehicleClass.name.lowercase(),
             "focal_calibrated" to calibrated,
-            "bumper_offset_m" to round(bumperOffsetMeters, 2)
+            "bumper_offset_m" to round(bumperOffsetMeters, 2),
+            // Tâm ngang hộp (0 = mép trái), để đối chiếu bộ lọc xe ngược chiều
+            "center_x" to round(target.box.centerX.toDouble(), 3)
         )
 
         target.motion.distanceMeters?.let {

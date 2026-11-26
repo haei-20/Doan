@@ -1,5 +1,6 @@
 package com.example.drivingassistant.screen.driving
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -286,6 +287,9 @@ fun DrivingScreen(
 
             // Cảnh báo và HUD tính tới mũi xe, không phải tới camera
             bumperOffsetMeters = { AppSettings.bumperOffsetMeters },
+
+            // Lọc xe ngược chiều chỉ khi tốc độ GPS mới và tốt
+            trustedEgoSpeedKmh = { gpsData.trustedSpeedKmh(SystemClock.elapsedRealtime()) },
 
             onResult = { frame, state ->
                 vehicleFrame = frame

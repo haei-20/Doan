@@ -27,13 +27,15 @@ class CollisionPipeline(
      * geometry: vị trí camera đã hiệu chỉnh, null nếu chưa hiệu chỉnh.
      * bumperOffsetMeters: khoảng cách ngang từ camera tới mũi xe mình; 0 = đo từ camera
      * (màn hiệu chỉnh dùng 0 vì người dùng đo khoảng cách xe mẫu từ camera).
+     * trustedEgoSpeedKmh: tốc độ GPS mới và tốt để lọc xe ngược chiều; null = không lọc.
      */
     fun process(
         frame: VehicleFrame,
         calibratedFocalPx: Double?,
         egoSpeedKmh: Float,
         geometry: CameraGeometry? = null,
-        bumperOffsetMeters: Double = 0.0
+        bumperOffsetMeters: Double = 0.0,
+        trustedEgoSpeedKmh: Float? = null
     ): CollisionSceneState {
 
         val offset = bumperOffsetMeters.coerceAtLeast(0.0)
@@ -92,7 +94,8 @@ class CollisionPipeline(
                     box = track.box,
                     inFrontZone = zone.contains(track.box),
                     motion = motion,
-                    height = height
+                    height = height,
+                    oncoming = evaluator.isOncoming(vehicleClass, track.box, motion, trustedEgoSpeedKmh)
                 )
             }
                 .filter { (track, _) -> track.confirmed }

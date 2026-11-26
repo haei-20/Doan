@@ -85,7 +85,9 @@ class LocationTracker(
                         longitude = location.longitude,
                         speedKmh = speedKmh.coerceAtLeast(0f),
                         accuracyMeters = accuracy,
-                        status = status
+                        status = status,
+                        fixElapsedMs = location.elapsedRealtimeNanos / 1_000_000L,
+                        hasSpeed = location.hasSpeed()
                     )
                 )
             }

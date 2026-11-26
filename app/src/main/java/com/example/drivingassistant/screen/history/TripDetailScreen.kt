@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.TripDetailResponse
 import com.example.drivingassistant.network.WarningResponse
@@ -223,6 +224,25 @@ private fun TripOverview(
     SectionCard(
         title = "Tổng quan"
     ) {
+        // Hành trình của xe nào (tên hiện tại nếu xe còn, không thì tên lúc ghi)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Xe",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Text(
+                text = tripVehicleName(trip.vehicleId, trip.vehicleName, AppSettings.vehicles),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {

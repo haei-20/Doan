@@ -8,6 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class TripCreate(BaseModel):
     started_at: datetime
 
+    # Xe của người dùng (chỉ lưu trên điện thoại); để trống = không gán xe
+    vehicle_id: str | None = Field(default=None, min_length=1, max_length=64)
+    vehicle_name: str | None = Field(default=None, min_length=1, max_length=40)
+
     start_latitude: float | None = None
     start_longitude: float | None = None
 
@@ -32,6 +36,9 @@ class TripResponse(BaseModel):
     id: int
     started_at: datetime
     ended_at: datetime | None
+
+    vehicle_id: str | None = None
+    vehicle_name: str | None = None
 
     start_latitude: float | None
     start_longitude: float | None

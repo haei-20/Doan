@@ -20,6 +20,10 @@ data class StoredTrip(
     val startLatitude: Double?,
     val startLongitude: Double?,
 
+    // Xe đang chọn lúc bắt đầu, gửi kèm khi tạo hành trình trên máy chủ sau (lúc mất mạng)
+    val vehicleId: String? = null,
+    val vehicleName: String? = null,
+
     // Số liệu gần nhất, dùng để kết thúc hộ hành trình khi app bị tắt giữa chừng
     val distanceKm: Double = 0.0,
     val averageSpeedKmh: Double? = null,

@@ -413,6 +413,8 @@ def create_trip(
 ):
     trip = Trip(
         user_id=current_user.id,
+        vehicle_id=trip_data.vehicle_id,
+        vehicle_name=trip_data.vehicle_name,
         started_at=trip_data.started_at,
         start_latitude=trip_data.start_latitude,
         start_longitude=trip_data.start_longitude,
@@ -431,14 +433,19 @@ def create_trip(
     response_model=list[TripResponse]
 )
 def get_trips(
+    vehicle_id: str | None = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    """vehicle_id: chỉ lấy hành trình của 1 xe; bỏ trống = tất cả xe."""
     statement = (
         select(Trip)
         .where(Trip.user_id == current_user.id)
         .order_by(Trip.started_at.desc())
     )
+
+    if vehicle_id is not None:
+        statement = statement.where(Trip.vehicle_id == vehicle_id)
 
     trips = db.scalars(statement).all()
 
@@ -621,16 +628,23 @@ def get_trip_detail(
     response_model=WarningStatsResponse
 )
 def get_warning_stats(
+    vehicle_id: str | None = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     Thống kê cảnh báo theo loại trên các hành trình của người dùng
     (COLLISION, DISTANCE, ...), kèm số mức chú ý / nguy hiểm.
+    vehicle_id: chỉ tính hành trình của 1 xe; bỏ trống = tất cả xe.
     """
+    trip_filter = [Trip.user_id == current_user.id]
+
+    if vehicle_id is not None:
+        trip_filter.append(Trip.vehicle_id == vehicle_id)
+
     total_trips = db.scalar(
         select(func.count(Trip.id))
-        .where(Trip.user_id == current_user.id)
+        .where(*trip_filter)
     ) or 0
 
     rows = db.execute(
@@ -651,7 +665,7 @@ def get_warning_stats(
             )
         )
         .join(Trip, Trip.id == WarningEvent.trip_id)
-        .where(Trip.user_id == current_user.id)
+        .where(*trip_filter)
         .group_by(
             WarningEvent.warning_type
         )

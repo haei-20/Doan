@@ -75,7 +75,7 @@ Với `COLLISION`/`DISTANCE`, `confidence` là confidence của đối tượng 
 
 Các ngưỡng 10 km/h, 2 s, 2.0 s, 3 s, các cooldown và `bumper_offset_m` mặc định 2.0 m là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
 
-Thống kê: `GET /trips/{trip_id}` trả thêm `warnings_by_type`; `GET /stats/warnings` trả số cảnh báo theo loại trên toàn bộ hành trình. App chỉ hiển thị các loại trong `ACTIVE_WARNING_TYPES` (`COLLISION`, `DISTANCE`, `network/StatsApiModels.kt`).
+Thống kê: `GET /trips/{trip_id}` trả thêm `warnings_by_type`; `GET /stats/warnings` trả số cảnh báo theo loại trên toàn bộ hành trình (thêm `?vehicle_id=` để chỉ tính 1 xe; `GET /trips` cũng nhận tham số này). Hành trình lưu `vehicle_id`, `vehicle_name` của xe đang chọn lúc bắt đầu (`sql/003_trip_vehicle.sql`). App chỉ hiển thị các loại trong `ACTIVE_WARNING_TYPES` (`COLLISION`, `DISTANCE`, `network/StatsApiModels.kt`).
 
 ## 3. Nhánh va chạm
 

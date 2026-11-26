@@ -39,8 +39,3 @@ data class WarningTypeStat(
     val attention: Int,
     val danger: Int
 )
-
-/** Thống kê tổng hợp của màn lịch sử; lỗi thì null, không làm hỏng danh sách. */
-data class HistoryStats(
-    val warnings: WarningStatsResponse?
-)

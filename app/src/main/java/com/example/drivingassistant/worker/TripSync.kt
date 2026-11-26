@@ -56,7 +56,9 @@ object TripSync {
                             TripCreateRequest(
                                 startedAt = trip.startedAt,
                                 startLatitude = trip.startLatitude,
-                                startLongitude = trip.startLongitude
+                                startLongitude = trip.startLongitude,
+                                vehicleId = trip.vehicleId,
+                                vehicleName = trip.vehicleName
                             )
                         ).id
 

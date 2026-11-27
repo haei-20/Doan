@@ -30,7 +30,7 @@ class CollisionWarningsTest {
     ) = CollisionSceneState(
         collisionRisk = collision,
         distanceRisk = distance,
-        focal = FocalLength(500.0, calibrated)
+        focal = FocalLength(500.0, if (calibrated) FocalSource.DEVICE else FocalSource.ESTIMATED)
     )
 
     @Test

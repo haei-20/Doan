@@ -134,12 +134,13 @@ class VehicleDetector(
 
     /**
      * bitmap: khung hình đã xoay đúng chiều. Chỉ đọc, không sửa, không recycle.
-     * sourceLongSidePx: cạnh dài ảnh camera trước khi cắt, chuyển tiếp vào [VehicleFrame].
+     * sourceLongSidePx, deviceFocalPx: chuyển tiếp vào [VehicleFrame].
      */
     fun detect(
         bitmap: Bitmap,
         timestampMs: Long,
-        sourceLongSidePx: Int
+        sourceLongSidePx: Int,
+        deviceFocalPx: Double? = null
     ): VehicleFrame {
 
         val startTime = SystemClock.elapsedRealtime()
@@ -163,6 +164,7 @@ class VehicleDetector(
             frameWidth = bitmap.width,
             frameHeight = bitmap.height,
             sourceLongSidePx = sourceLongSidePx,
+            deviceFocalPx = deviceFocalPx,
             timestampMs = timestampMs,
             inferenceTimeMs = SystemClock.elapsedRealtime() - startTime
         )

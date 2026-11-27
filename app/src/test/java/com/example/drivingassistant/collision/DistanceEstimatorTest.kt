@@ -56,13 +56,23 @@ class DistanceEstimatorTest {
 
     @Test
     fun defaultFocalIsMarkedUncalibrated() {
-        val default = DistanceEstimator.focal(null, 640)
-        val calibrated = DistanceEstimator.focal(512.0, 640)
+        val default = DistanceEstimator.focal(null, null, 640)
+        val calibrated = DistanceEstimator.focal(null, 512.0, 640)
 
         assertFalse(default.calibrated)
+        assertEquals(FocalSource.ESTIMATED, default.source)
         assertEquals(480.0, default.pixels, 1e-9)
         assertTrue(calibrated.calibrated)
+        assertEquals(FocalSource.CALIBRATED, calibrated.source)
         assertEquals(512.0, calibrated.pixels, 1e-9)
+    }
+
+    @Test
+    fun deviceFocalTakesPriorityOverCalibration() {
+        val focal = DistanceEstimator.focal(530.0, 3000.0, 640)
+
+        assertEquals(FocalSource.DEVICE, focal.source)
+        assertEquals(530.0, focal.pixels, 1e-9)
     }
 
     @Test(expected = IllegalArgumentException::class)

@@ -22,7 +22,8 @@ class CollisionPipeline(
 ) {
 
     /**
-     * calibratedFocalPx: tiêu cự đã hiệu chỉnh (pixel), null nếu chưa hiệu chỉnh.
+     * calibratedFocalPx: tiêu cự đã hiệu chỉnh (pixel), null nếu chưa hiệu chỉnh; chỉ dùng
+     * khi khung hình không có tiêu cự máy báo ([VehicleFrame.deviceFocalPx]).
      * egoSpeedKmh: tốc độ GPS hiện tại của xe.
      * geometry: vị trí camera đã hiệu chỉnh, null nếu chưa hiệu chỉnh.
      * bumperOffsetMeters: khoảng cách ngang từ camera tới mũi xe mình; 0 = đo từ camera
@@ -41,7 +42,11 @@ class CollisionPipeline(
         val offset = bumperOffsetMeters.coerceAtLeast(0.0)
 
         val focal =
-            DistanceEstimator.focal(calibratedFocalPx, frame.sourceLongSidePx)
+            DistanceEstimator.focal(
+                devicePixels = frame.deviceFocalPx,
+                calibratedPixels = calibratedFocalPx,
+                sourceLongSidePx = frame.sourceLongSidePx
+            )
 
         // null khi chưa hiệu chỉnh hoặc khung hình khác hướng lúc hiệu chỉnh
         val horizonY = geometry?.horizonY(frame.frameWidth, frame.frameHeight)

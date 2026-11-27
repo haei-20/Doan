@@ -1,13 +1,27 @@
 package com.example.drivingassistant.collision
 
+/** Nguồn của tiêu cự đang dùng. */
+enum class FocalSource {
+    // Tính từ thông số ống kính / cảm biến điện thoại báo ([CameraIntrinsics])
+    DEVICE,
+
+    // Hiệu chỉnh bằng xe ở khoảng cách đã biết (chỉ dùng khi máy không báo thông số)
+    CALIBRATED,
+
+    // Ước lượng chung [DistanceEstimator.DEFAULT_FOCAL_TO_LONG_SIDE], sai số theo từng máy
+    ESTIMATED
+}
+
 /**
  * Tiêu cự camera theo pixel của khung hình đưa vào model.
- * calibrated = false: giá trị ước lượng mặc định, chưa hiệu chỉnh bằng xe ở khoảng cách đã biết.
  */
 data class FocalLength(
     val pixels: Double,
-    val calibrated: Boolean
-)
+    val source: FocalSource
+) {
+    /** false = tiêu cự ước lượng chung, không lấy từ máy cũng không hiệu chỉnh. */
+    val calibrated: Boolean get() = source != FocalSource.ESTIMATED
+}
 
 /**
  * Ước lượng khoảng cách bằng mô hình camera lỗ kim: d = f × H / h.
@@ -23,7 +37,7 @@ object DistanceEstimator {
     /**
      * Tỉ lệ f / cạnh dài ảnh của camera chính điện thoại phổ biến
      * (khoảng 26 mm quy đổi 35 mm, cảm biến 4:3: 26 / 34,6 ≈ 0,75).
-     * Chỉ dùng khi chưa hiệu chỉnh; sai số theo từng máy.
+     * Chỉ dùng khi máy không báo thông số và chưa hiệu chỉnh; sai số theo từng máy.
      */
     const val DEFAULT_FOCAL_TO_LONG_SIDE = 0.75
 
@@ -38,15 +52,22 @@ object DistanceEstimator {
     fun defaultFocal(sourceLongSidePx: Int): FocalLength =
         FocalLength(
             pixels = DEFAULT_FOCAL_TO_LONG_SIDE * sourceLongSidePx,
-            calibrated = false
+            source = FocalSource.ESTIMATED
         )
 
-    /** Tiêu cự đã hiệu chỉnh nếu có, không thì giá trị mặc định (đánh dấu chưa hiệu chỉnh). */
-    fun focal(calibratedPixels: Double?, sourceLongSidePx: Int): FocalLength =
-        if (calibratedPixels != null) {
-            FocalLength(calibratedPixels, calibrated = true)
-        } else {
-            defaultFocal(sourceLongSidePx)
+    /**
+     * Ưu tiên tiêu cự máy báo (cố định theo ống kính, không phụ thuộc người dùng nhập),
+     * rồi tới tiêu cự đã hiệu chỉnh, cuối cùng là ước lượng chung.
+     */
+    fun focal(
+        devicePixels: Double?,
+        calibratedPixels: Double?,
+        sourceLongSidePx: Int
+    ): FocalLength =
+        when {
+            devicePixels != null -> FocalLength(devicePixels, FocalSource.DEVICE)
+            calibratedPixels != null -> FocalLength(calibratedPixels, FocalSource.CALIBRATED)
+            else -> defaultFocal(sourceLongSidePx)
         }
 
     /**

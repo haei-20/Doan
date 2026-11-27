@@ -96,7 +96,8 @@ class VehicleAnalyzer(
             vehicleDetector.detect(
                 bitmap = frame.bitmap,
                 timestampMs = frame.timestampMs,
-                sourceLongSidePx = frame.sourceLongSidePx
+                sourceLongSidePx = frame.sourceLongSidePx,
+                deviceFocalPx = frame.deviceFocalPx
             )
 
         logPerformance(vehicleFrame.inferenceTimeMs)

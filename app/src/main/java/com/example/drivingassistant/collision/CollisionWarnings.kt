@@ -39,7 +39,7 @@ object CollisionWarnings {
 
     fun decide(state: CollisionSceneState, egoSpeedKmh: Float): CollisionWarning? {
 
-        val calibrated = state.focal?.calibrated ?: false
+        val focalSource = state.focal?.source ?: FocalSource.ESTIMATED
 
         state.collisionRisk?.let { risk ->
 
@@ -48,7 +48,7 @@ object CollisionWarnings {
             val danger = risk.severity == WarningSeverity.DANGER
 
             val details =
-                baseDetails(target, calibrated, state.bumperOffsetMeters) + mapOf<String, Any>(
+                baseDetails(target, focalSource, state.bumperOffsetMeters) + mapOf<String, Any>(
                     "ttc_s" to round(risk.ttcSeconds, 2),
                     "closing_speed_mps" to round(target.motion.closingSpeedMps ?: 0.0, 2)
                 )
@@ -76,7 +76,7 @@ object CollisionWarnings {
 
             // distance_m lấy theo khoảng cách của nguy cơ (đúng giá trị đã so với d an toàn)
             val details =
-                baseDetails(target, calibrated, state.bumperOffsetMeters) + mapOf<String, Any>(
+                baseDetails(target, focalSource, state.bumperOffsetMeters) + mapOf<String, Any>(
                     "distance_m" to round(risk.distanceMeters, 1),
                     "safe_distance_m" to round(risk.safeDistanceMeters, 1),
                     "speed_kmh" to round(egoSpeedKmh.toDouble(), 1)
@@ -99,14 +99,15 @@ object CollisionWarnings {
     // distance_m và ttc_s tính tới mũi xe; bumper_offset_m là đoạn camera → mũi xe đã trừ
     private fun baseDetails(
         target: TrackedObject,
-        calibrated: Boolean,
+        focalSource: FocalSource,
         bumperOffsetMeters: Double
     ): Map<String, Any> {
 
         val details = mutableMapOf<String, Any>(
             "track_id" to target.trackId,
             "class" to target.vehicleClass.name.lowercase(),
-            "focal_calibrated" to calibrated,
+            "focal_calibrated" to (focalSource != FocalSource.ESTIMATED),
+            "focal_source" to focalSource.name.lowercase(),
             "bumper_offset_m" to round(bumperOffsetMeters, 2),
             // Tâm ngang hộp (0 = mép trái), để đối chiếu bộ lọc xe ngược chiều
             "center_x" to round(target.box.centerX.toDouble(), 3)

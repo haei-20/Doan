@@ -38,13 +38,15 @@ data class VehicleDetection(
  * dùng để tính Δt thật giữa các khung hình, không dùng FPS danh nghĩa.
  * frameWidth / frameHeight: kích thước khung hình đưa vào model (pixel).
  * sourceLongSidePx: cạnh dài của ảnh camera trước khi cắt theo vùng preview,
- * dùng để ước lượng tiêu cự mặc định khi chưa hiệu chỉnh.
+ * dùng để ước lượng tiêu cự mặc định khi máy không báo thông số và chưa hiệu chỉnh.
+ * deviceFocalPx: tiêu cự (pixel) tính từ thông số máy báo ([CameraIntrinsics]); null = không có.
  */
 data class VehicleFrame(
     val detections: List<VehicleDetection>,
     val frameWidth: Int,
     val frameHeight: Int,
     val sourceLongSidePx: Int,
+    val deviceFocalPx: Double? = null,
     val timestampMs: Long,
     val inferenceTimeMs: Long
 )

@@ -52,17 +52,17 @@ class TrafficSceneTrackerTest {
     }
 
     @Test
-    fun keepsSpeedLimitLongerThanOtherSigns() {
-        val tracker = TrafficSceneTracker(signHoldMs = 3000L, speedLimitHoldMs = 60_000L)
+    fun speedLimitClearsLikeOtherSigns() {
+        val tracker = TrafficSceneTracker(signHoldMs = 3000L)
 
         tracker.feed("P.127*60", "P.102")
         tracker.feed("P.127*60", "P.102")
 
-        now += 10_000
-        val later = tracker.feed()
-        assertEquals(listOf("P.127*60"), later.currentSigns.map { it.label })
+        now += 2_000
+        val held = tracker.feed()
+        assertEquals(2, held.currentSigns.size)
 
-        now += 60_000
+        now += 2_000
         assertTrue(tracker.feed().currentSigns.isEmpty())
     }
 

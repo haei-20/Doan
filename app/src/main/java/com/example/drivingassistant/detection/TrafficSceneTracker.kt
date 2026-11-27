@@ -27,11 +27,9 @@ data class TrafficSceneState(
  */
 class TrafficSceneTracker(
     private val confirmFrames: Int = 2,
+    // Mọi biển (kể cả biển giới hạn tốc độ) được giữ cùng một thời gian sau khi khuất;
+    // thấy biển tốc độ khác hoặc biển hết hạn chế (DP.127 / DP.135) thì thay ngay
     private val signHoldMs: Long = 3000L,
-    // Biển giới hạn tốc độ có hiệu lực cả đoạn đường nên giữ thẻ lâu hơn,
-    // để người lái liếc xuống sau vài giây vẫn thấy; thấy biển tốc độ khác
-    // hoặc biển hết hạn chế (DP.127 / DP.135) thì thay ngay
-    private val speedLimitHoldMs: Long = 60_000L,
     private val lightHoldMs: Long = 1500L
 ) {
 
@@ -92,14 +90,7 @@ class TrafficSceneTracker(
                 // Mất dấu: biển chưa xác nhận thì bỏ, đã xác nhận thì giữ thêm một lúc
                 track.consecutiveFrames = 0
 
-                val holdMs =
-                    if (TrafficSignCatalog.speedLimitKmh(label) != null) {
-                        speedLimitHoldMs
-                    } else {
-                        signHoldMs
-                    }
-
-                if (!track.confirmed || nowMs - track.lastSeenAt > holdMs) {
+                if (!track.confirmed || nowMs - track.lastSeenAt > signHoldMs) {
                     iterator.remove()
                 }
                 continue

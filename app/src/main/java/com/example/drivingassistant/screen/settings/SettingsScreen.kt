@@ -86,7 +86,7 @@ fun SettingsScreen(
                     Column {
                         SwitchRow(
                             title = "Đọc cảnh báo bằng giọng nói",
-                            description = "Đọc tên biển báo và các cảnh báo va chạm, khoảng cách.",
+                            description = "Đọc tên biển báo, màu đèn tín hiệu và các cảnh báo va chạm, khoảng cách.",
                             checked = AppSettings.voiceAlerts,
                             onCheckedChange = AppSettings::updateVoiceAlerts
                         )

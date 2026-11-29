@@ -52,6 +52,21 @@ class TrafficSceneTrackerTest {
     }
 
     @Test
+    fun announcesLightOnlyWhenColorChanges() {
+        val tracker = TrafficSceneTracker(lightHoldMs = 1500L)
+
+        assertNull(tracker.feed("light_red").newLightColor)
+        assertEquals(TrafficLightColor.RED, tracker.feed("light_red").newLightColor)
+
+        // Vẫn đỏ: không báo lại
+        assertNull(tracker.feed("light_red").newLightColor)
+
+        tracker.feed("light_green")
+        assertEquals(TrafficLightColor.GREEN, tracker.feed("light_green").newLightColor)
+        assertNull(tracker.feed("light_green").newLightColor)
+    }
+
+    @Test
     fun speedLimitClearsLikeOtherSigns() {
         val tracker = TrafficSceneTracker(signHoldMs = 3000L)
 

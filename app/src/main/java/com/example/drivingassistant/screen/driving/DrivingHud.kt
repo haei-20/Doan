@@ -165,7 +165,7 @@ internal fun LeadVehiclePanel(
 
         if (scene.focal?.calibrated == false) {
             Text(
-                text = "chưa hiệu chỉnh",
+                text = "ước lượng thô",
                 color = Color.White.copy(alpha = 0.6f),
                 fontSize = (11 * scale).sp
             )

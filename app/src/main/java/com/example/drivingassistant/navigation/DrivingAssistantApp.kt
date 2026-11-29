@@ -20,7 +20,6 @@ import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.screen.auth.ForgotPasswordScreen
 import com.example.drivingassistant.screen.auth.LoginScreen
 import com.example.drivingassistant.screen.auth.RegisterScreen
-import com.example.drivingassistant.screen.calibration.CalibrationScreen
 import com.example.drivingassistant.screen.driving.DrivingScreen
 import com.example.drivingassistant.screen.guide.GuideScreen
 import com.example.drivingassistant.screen.history.HistoryScreen
@@ -41,7 +40,6 @@ object Routes {
     const val HISTORY = "history"
     const val TRIP_DETAIL = "trip_detail"
     const val SETTINGS = "settings"
-    const val CALIBRATION = "calibration"
     const val GUIDE = "guide"
 }
 
@@ -174,12 +172,6 @@ fun DrivingAssistantApp() {
                         navController.navigate(Routes.SETTINGS)
                     },
 
-                    onOpenCalibration = {
-                        navController.navigate(Routes.CALIBRATION) {
-                            launchSingleTop = true
-                        }
-                    },
-
                     modifier = screenModifier
                 )
             }
@@ -280,15 +272,6 @@ fun DrivingAssistantApp() {
                 )
             }
 
-            composable(Routes.CALIBRATION) {
-                CalibrationScreen(
-                    onBack = {
-                        navController.popBackStack()
-                    },
-
-                    modifier = screenModifier
-                )
-            }
         }
     }
 }

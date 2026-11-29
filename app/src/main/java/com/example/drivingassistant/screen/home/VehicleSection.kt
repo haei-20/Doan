@@ -336,7 +336,7 @@ private fun VehicleDialog(
                     onValueChange = { cameraHeightText = it; error = null },
                     label = { Text("Chiều cao camera (m)") },
                     supportingText = {
-                        Text("Từ mặt đường tới điện thoại trên giá, thường 1,1–1,4 m")
+                        Text("Đo từ mặt đường lên tới điện thoại đặt trên giá")
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
@@ -351,7 +351,7 @@ private fun VehicleDialog(
                     onValueChange = { bumperText = it; error = null },
                     label = { Text("Camera → mũi xe (m)") },
                     supportingText = {
-                        Text("Đo ngang từ điện thoại tới cản trước, xe con thường 1,8–2,3 m")
+                        Text("Đo ngang từ điện thoại tới cản trước của xe")
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
@@ -374,7 +374,7 @@ private fun VehicleDialog(
                     onValueChange = { referenceHeightText = it; error = null },
                     label = { Text("Chiều cao xe mẫu (m)") },
                     supportingText = {
-                        Text("Ô tô đỗ phía trước khi hiệu chỉnh, từ mặt đường tới nóc")
+                        Text("Chiều cao của ô tô đỗ phía trước lúc hiệu chỉnh, đo từ mặt đường tới nóc; để trống nếu không biết")
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(

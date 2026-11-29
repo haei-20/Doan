@@ -13,7 +13,11 @@ data class TrafficSceneState(
 
     // Các biển vừa được xác nhận lần đầu ở khung hình này (để đọc thông báo),
     // xếp theo mức ưu tiên
-    val newSigns: List<Detection> = emptyList()
+    val newSigns: List<Detection> = emptyList(),
+
+    // Màu đèn vừa đổi ở khung hình này (thấy đèn mới hoặc đèn chuyển màu), để đọc thông báo;
+    // null khi màu không đổi hoặc không thấy đèn
+    val newLightColor: TrafficLightColor? = null
 )
 
 /**
@@ -155,7 +159,8 @@ class TrafficSceneTracker(
         state = TrafficSceneState(
             currentSigns = currentSigns,
             lightColor = lightColor,
-            newSigns = newSigns.sortedWith(signOrder)
+            newSigns = newSigns.sortedWith(signOrder),
+            newLightColor = lightColor?.takeIf { it != state.lightColor }
         )
 
         return state

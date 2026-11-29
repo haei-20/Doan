@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -41,7 +40,6 @@ import com.example.drivingassistant.collision.BoxHeightAverager
 import com.example.drivingassistant.collision.CameraGeometry
 import com.example.drivingassistant.collision.CollisionSceneState
 import com.example.drivingassistant.collision.DistanceEstimator
-import com.example.drivingassistant.collision.FocalLength
 import com.example.drivingassistant.collision.FocalSource
 import com.example.drivingassistant.collision.HeightMeasurement
 import com.example.drivingassistant.collision.VehicleFrame
@@ -50,7 +48,6 @@ import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.detection.VehicleAnalyzer
 import com.example.drivingassistant.ui.LockLandscapeOrientation
 import com.example.drivingassistant.ui.components.ScreenHeader
-import com.example.drivingassistant.ui.components.SectionCard
 import com.example.drivingassistant.ui.theme.StatusDanger
 import com.example.drivingassistant.ui.theme.StatusGood
 import com.example.drivingassistant.widget.CameraPreview
@@ -294,38 +291,13 @@ fun CalibrationScreen(
                 // cũ của xe, vì nó gắn với góc gắn điện thoại lúc trước
                 AppSettings.updateCameraGeometry(geometry)
 
-                val heightNote =
-                    if (vehicleHeight != null) {
-                        String.format(VietnameseLocale, "xe cao %.2f m", vehicleHeight)
-                    } else {
-                        String.format(
-                            VietnameseLocale,
-                            "H mặc định %.2f m",
-                            target.vehicleClass.realHeightMeters
-                        )
-                    }
-
-                val geometryNote =
-                    geometry?.horizonY(frame.frameWidth, frame.frameHeight)?.let {
-                        String.format(VietnameseLocale, ", đường chân trời y = %.2f", it)
-                    } ?: if (AppSettings.activeVehicle == null) {
-                        ", chưa chọn xe nên chưa hiệu chỉnh vị trí camera"
-                    } else {
-                        ", xe chưa có chiều cao camera nên chưa hiệu chỉnh vị trí camera"
-                    }
-
-                val focalNote =
-                    if (focal != null) {
-                        "Đã lưu f = ${focal.roundToInt()} px"
-                    } else {
-                        "Dùng tiêu cự máy f = ${scene.focal?.pixels?.roundToInt()} px"
-                    }
-
                 resultMessage = ResultMessage(
-                    "$focalNote " +
-                            "(${target.vehicleClass.displayName}, $heightNote, " +
-                            "đo trên ${measurement.frames} khung hình)$geometryNote",
-                    isError = false
+                    if (geometry != null) {
+                        "Đã hiệu chỉnh xong"
+                    } else {
+                        "Đã lưu tiêu cự. Nhập chiều cao camera của xe để hiệu chỉnh vị trí camera"
+                    },
+                    isError = geometry == null
                 )
             }
         }
@@ -371,81 +343,33 @@ fun CalibrationScreen(
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SectionCard(title = "Cách hiệu chỉnh") {
-                Text(
-                    text =
-                        if (deviceFocalInUse) {
-                            "Gắn điện thoại nằm ngang trên giá, đúng vị trí và góc như khi lái " +
-                                    "(đổi góc gắn thì hiệu chỉnh lại). Tiêu cự đã lấy từ máy nên " +
-                                    "không cần đo khoảng cách: đỗ một xe phía trước (xe nằm trọn " +
-                                    "trong khung), nhập chiều cao thật của xe mẫu rồi bấm Hiệu chỉnh " +
-                                    "để tìm đường chân trời."
-                        } else {
-                            "Gắn điện thoại nằm ngang trên giá, đúng vị trí và góc như khi lái " +
-                                    "(đổi góc gắn thì hiệu chỉnh lại). Máy không báo tiêu cự nên cần " +
-                                    "đỗ một xe phía trước ở khoảng cách đã đo, ví dụ 10 m, chờ khung " +
-                                    "xe hiện rồi nhập khoảng cách. Nhập thêm chiều cao thật của xe " +
-                                    "mẫu nếu biết."
-                        },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Text(
-                    text = when {
-                        vehicle == null ->
-                            "Chưa chọn xe: chỉ hiệu chỉnh tiêu cự. Thêm xe ở Trang chủ để " +
-                                    "hiệu chỉnh cả vị trí camera."
-
-                        vehicle.cameraHeightMeters == null ->
-                            "Xe \"${vehicle.name}\" chưa có chiều cao camera: chỉ hiệu chỉnh " +
-                                    "tiêu cự. Nhập chiều cao camera ở Trang chủ để đo chiều cao " +
-                                    "từng đối tượng."
-
-                        else ->
-                            String.format(
-                                VietnameseLocale,
-                                "Hiệu chỉnh cho xe \"%s\" (camera cao %.2f m).",
-                                vehicle.name,
-                                vehicle.cameraHeightMeters
-                            )
+            Text(
+                text =
+                    if (deviceFocalInUse) {
+                        "Đỗ một ô tô phía trước, nằm trọn trong khung hình, rồi nhập chiều " +
+                                "cao xe đó."
+                    } else {
+                        "Đỗ một ô tô phía trước, nằm trọn trong khung hình, rồi nhập khoảng " +
+                                "cách và chiều cao xe đó."
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
-            SectionCard(title = "Trạng thái") {
-                val error = modelError
-
-                if (error != null) {
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = StatusDanger
-                    )
+            // Chỉ hiện khi có vấn đề
+            val warning =
+                modelError ?: when {
+                    vehicle == null -> "Chưa chọn xe. Thêm xe ở Trang chủ."
+                    vehicle.cameraHeightMeters == null ->
+                        "Xe chưa có chiều cao camera. Nhập ở Trang chủ."
+                    else -> null
                 }
 
+            if (warning != null) {
                 Text(
-                    text = targetText(target?.trackId, target?.vehicleClass?.displayName),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-
-                Text(
-                    text = distanceText(target?.motion?.distanceMeters),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-
-                Text(
-                    text = focalText(scene.focal),
+                    text = warning,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Text(
-                    text = geometryText(savedGeometry, scene.geometryApplied),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = StatusDanger
                 )
             }
 
@@ -454,13 +378,7 @@ fun CalibrationScreen(
                 value = distanceText,
                 onValueChange = { distanceText = it },
                 label = { Text("Khoảng cách đã đo (m)") },
-                supportingText = {
-                    Text(
-                        "Đo từ điện thoại (camera) tới đuôi xe mẫu, từ " +
-                                "${MIN_KNOWN_DISTANCE_M.roundToInt()} " +
-                                "đến ${MAX_KNOWN_DISTANCE_M.roundToInt()} m"
-                    )
-                },
+                supportingText = { Text("Từ điện thoại tới đuôi xe") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
@@ -470,9 +388,7 @@ fun CalibrationScreen(
                 value = vehicleHeightText,
                 onValueChange = { vehicleHeightText = it },
                 label = { Text("Chiều cao xe mẫu (m)") },
-                supportingText = {
-                    Text("Đo từ mặt đường tới nóc xe; để trống thì dùng H mặc định của lớp")
-                },
+                supportingText = { Text("Từ mặt đường tới nóc xe") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
@@ -501,7 +417,7 @@ fun CalibrationScreen(
                     AppSettings.updateCameraGeometry(null)
 
                     resultMessage = ResultMessage(
-                        "Đã xoá hiệu chỉnh (f hiệu chỉnh và vị trí camera)",
+                        "Đã xoá hiệu chỉnh",
                         isError = false
                     )
                 },
@@ -554,62 +470,8 @@ private data class ResultMessage(
     val isError: Boolean
 )
 
-private fun targetText(trackId: Int?, className: String?): String =
-    if (trackId != null && className != null) {
-        "Xe đang đo: #$trackId $className"
-    } else {
-        "Chưa thấy xe trong khung hình"
-    }
-
-private fun distanceText(distanceMeters: Double?): String =
-    if (distanceMeters != null) {
-        String.format(VietnameseLocale, "Khoảng cách ước lượng: %.1f m", distanceMeters)
-    } else {
-        "Khoảng cách ước lượng: chưa đo được"
-    }
-
 private fun parseMeters(text: String): Double? =
     text.trim().replace(',', '.').toDoubleOrNull()
 
 private fun metersText(value: Double): String =
     String.format(VietnameseLocale, "%.1f", value)
-
-private fun geometryText(saved: CameraGeometry?, applied: Boolean): String =
-    when {
-        saved == null ->
-            "Chưa hiệu chỉnh vị trí camera, dùng chiều cao trung bình theo lớp"
-
-        applied ->
-            String.format(
-                VietnameseLocale,
-                "Camera cao %.2f m, đang đo chiều cao từng đối tượng",
-                saved.cameraHeightMeters
-            )
-
-        // Bản cũ chưa khoá hướng: có thể đã hiệu chỉnh lúc máy dọc
-        !saved.landscape ->
-            "Vị trí camera đã lưu lúc máy dọc, không dùng được khi lái (máy ngang): " +
-                    "hãy hiệu chỉnh lại"
-
-        else ->
-            String.format(
-                VietnameseLocale,
-                "Đã lưu vị trí camera (cao %.2f m), chờ khung hình để áp dụng",
-                saved.cameraHeightMeters
-            )
-    }
-
-private fun focalText(focal: FocalLength?): String =
-    when (focal?.source) {
-        FocalSource.DEVICE ->
-            "Đang dùng tiêu cự máy báo: f = ${focal.pixels.roundToInt()} px"
-
-        FocalSource.CALIBRATED ->
-            "Máy không báo tiêu cự, đang dùng f đã hiệu chỉnh: ${focal.pixels.roundToInt()} px"
-
-        FocalSource.ESTIMATED ->
-            "Máy không báo tiêu cự, chưa hiệu chỉnh: đang dùng f ước lượng ≈ " +
-                    "${focal.pixels.roundToInt()} px"
-
-        null -> "Đang chờ khung hình camera"
-    }

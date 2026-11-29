@@ -22,10 +22,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.drivingassistant.data.local.AppSettings
@@ -38,20 +36,9 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenCalibration: () -> Unit,
+    onOpenGuide: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-
-    val versionName = remember {
-        try {
-            context.packageManager
-                .getPackageInfo(context.packageName, 0)
-                .versionName
-        } catch (e: Exception) {
-            null
-        } ?: "1.0"
-    }
-
     Column(
         modifier = modifier.fillMaxSize()
     ) {
@@ -155,16 +142,14 @@ fun SettingsScreen(
                 }
 
                 SectionCard(
-                    title = "Thông tin ứng dụng"
+                    title = "Trợ giúp",
+                    contentPadding = 8.dp
                 ) {
-                    InfoRow(label = "Phiên bản", value = versionName)
-
-                    Text(
-                        text = "Driving Assistant hỗ trợ người lái nhận diện biển báo giao thông Việt Nam " +
-                                "và đèn tín hiệu qua camera điện thoại, đọc tên biển báo " +
-                                "và lưu lại lịch sử hành trình.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    NavigationRow(
+                        title = "Hướng dẫn sử dụng",
+                        description = "Ứng dụng làm gì, cách gắn điện thoại, hiệu chỉnh và ý nghĩa " +
+                                "các cảnh báo.",
+                        onClick = onOpenGuide
                     )
                 }
             }
@@ -288,26 +273,3 @@ private fun NavigationRow(
     }
 }
 
-
-@Composable
-private fun InfoRow(
-    label: String,
-    value: String
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
-        )
-
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}

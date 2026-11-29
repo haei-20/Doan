@@ -282,8 +282,6 @@ fun DrivingScreen(
 
             egoSpeedKmh = { gpsData.speedKmh },
 
-            calibratedFocalPx = { AppSettings.calibratedFocalPx },
-            cameraGeometry = { AppSettings.cameraGeometry },
 
             // Cảnh báo và HUD tính tới mũi xe, không phải tới camera
             bumperOffsetMeters = { AppSettings.bumperOffsetMeters },

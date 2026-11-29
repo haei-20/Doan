@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.example.drivingassistant.collision.CameraGeometry
 import com.example.drivingassistant.collision.CollisionPipeline
 import com.example.drivingassistant.collision.CollisionSceneState
 import com.example.drivingassistant.collision.VehicleFrame
@@ -29,8 +28,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 class VehicleAnalyzer(
     context: Context,
     private val egoSpeedKmh: () -> Float,
-    private val calibratedFocalPx: () -> Double?,
-    private val cameraGeometry: () -> CameraGeometry?,
     // Khoảng cách camera → mũi xe (m); 0 = đo từ camera (màn hiệu chỉnh)
     private val bumperOffsetMeters: () -> Double = { 0.0 },
     // Tốc độ GPS mới và tốt để lọc xe ngược chiều; null = không lọc (màn hiệu chỉnh)
@@ -105,9 +102,9 @@ class VehicleAnalyzer(
         val state =
             pipeline.process(
                 frame = vehicleFrame,
-                calibratedFocalPx = calibratedFocalPx(),
+                // Tiêu cự lấy từ máy (VehicleFrame.deviceFocalPx), không hiệu chỉnh
+                calibratedFocalPx = null,
                 egoSpeedKmh = egoSpeedKmh(),
-                geometry = cameraGeometry(),
                 bumperOffsetMeters = bumperOffsetMeters(),
                 trustedEgoSpeedKmh = trustedEgoSpeedKmh()
             )

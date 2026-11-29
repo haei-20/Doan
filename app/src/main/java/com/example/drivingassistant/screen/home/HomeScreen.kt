@@ -94,7 +94,6 @@ fun HomeScreen(
     onOpenHistory: () -> Unit,
     onOpenTrip: (Long) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenCalibration: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -279,7 +278,6 @@ fun HomeScreen(
 
         val vehicles: @Composable (Modifier) -> Unit = { vehiclesModifier ->
             VehicleSection(
-                onCalibrate = onOpenCalibration,
                 modifier = vehiclesModifier
             )
         }

@@ -441,25 +441,17 @@ fun DrivingScreen(
                             scale = scale
                         )
                     }
-
-                    // Xe phía trước chỉ hiện khi model xe đang chạy
-                    if (vehicleProcessed) {
-                        LeadVehiclePanel(
-                            scene = collisionState,
-                            scale = scale
-                        )
-                    }
                 }
 
                 // ----- Giữa phía trên: cảnh báo và thông báo -----
-                // Chừa chỗ cho cột đèn giao thông / xe phía trước ở góc trên phải
+                // Chừa chỗ cho đèn giao thông ở góc trên phải
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(
-                            top = if (isLandscape) 0.dp else ((if (vehicleProcessed) 170 else 56) * scale).dp,
-                            start = if (isLandscape) ((if (vehicleProcessed) 220 else 150) * scale).dp else 0.dp,
-                            end = if (isLandscape) ((if (vehicleProcessed) 220 else 150) * scale).dp else 0.dp
+                            top = if (isLandscape) 0.dp else (56 * scale).dp,
+                            start = if (isLandscape) (150 * scale).dp else 0.dp,
+                            end = if (isLandscape) (150 * scale).dp else 0.dp
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy((8 * scale).dp)

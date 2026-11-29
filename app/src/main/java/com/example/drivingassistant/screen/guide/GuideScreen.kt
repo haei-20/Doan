@@ -67,8 +67,8 @@ private val GuideSections = listOf(
             "Biển báo vừa nhận ra hiện thành thẻ trên màn hình và được đọc tên. Thẻ tự ẩn sau " +
                     "vài giây khi không còn thấy biển.",
             "Màu đèn tín hiệu phía trước hiện ở góc trên bên phải màn hình.",
-            "\"Xe trước … m\" là khoảng cách ước lượng tới xe phía trước, kèm thời gian dự kiến " +
-                    "tới va chạm (TTC) nếu bạn đang tiến lại gần.",
+            "Khung quanh xe hoặc người phía trước ghi khoảng cách ước lượng và thời gian dự " +
+                    "kiến tới va chạm (TTC) khi bạn đang tiến lại gần.",
             "Cảnh báo va chạm: \"Chú ý\" khi có thể chạm xe/người phía trước trong khoảng " +
                     "3 giây, \"Nguy hiểm\" khi dưới 2 giây.",
             "Nhắc giữ khoảng cách khi bạn chạy từ 10 km/h và bám xe trước gần hơn quãng đường " +

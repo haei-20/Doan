@@ -53,8 +53,9 @@ private val CardShape = RoundedCornerShape(20.dp)
 
 /**
  * Mục "Xe của tôi" ở Trang chủ: chọn xe sẽ lái, thêm/sửa/xoá xe.
- * Thông số mỗi xe (chiều cao camera, khoảng cách camera → mũi xe) nhập 1 lần ở đây;
- * màn lái xe tự dùng thông số của xe đang chọn, không hỏi lại.
+ * Thông số mỗi xe (chiều cao camera, khoảng cách camera → mũi xe) nhập 1 lần ở đây, và
+ * hiệu chỉnh camera (đường chân trời, lưu riêng theo xe) cũng mở từ đây; màn lái xe tự dùng
+ * thông số của xe đang chọn, không hỏi lại.
  */
 @Composable
 internal fun VehicleSection(
@@ -136,7 +137,9 @@ internal fun VehicleSection(
     if (editing != null) {
         VehicleDialog(
             vehicle = vehicles.firstOrNull { it.id == editing },
-            onDismiss = { editingId = null }
+            onDismiss = { editingId = null },
+            // Lưu xong xe đó đã được chọn, màn hiệu chỉnh dùng xe đang chọn
+            onCalibrate = onCalibrate
         )
     }
 }
@@ -255,7 +258,8 @@ private fun CalibrationStatus(
 @Composable
 private fun VehicleDialog(
     vehicle: VehicleProfile?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onCalibrate: () -> Unit
 ) {
     var name by remember { mutableStateOf(vehicle?.name ?: "") }
 
@@ -272,7 +276,8 @@ private fun VehicleDialog(
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    fun save() {
+    /** Lưu và chọn xe; trả về false khi dữ liệu nhập chưa hợp lệ. */
+    fun save(): Boolean {
         val cameraHeight = VehicleProfile.parseMeters(cameraHeightText)
         val bumper = VehicleProfile.parseMeters(bumperText)
 
@@ -284,7 +289,7 @@ private fun VehicleDialog(
         )
 
         if (error != null || bumper == null) {
-            return
+            return false
         }
 
         if (vehicle == null) {
@@ -295,6 +300,7 @@ private fun VehicleDialog(
         }
 
         onDismiss()
+        return true
     }
 
     val heightChanged =
@@ -354,6 +360,41 @@ private fun VehicleDialog(
                     )
                 }
 
+                // Hiệu chỉnh tính đường chân trời từ chiều cao camera nên cần nhập trước
+                val canCalibrate = cameraHeightText.isNotBlank()
+
+                OutlinedButton(
+                    onClick = {
+                        if (save()) {
+                            onCalibrate()
+                        }
+                    },
+                    enabled = canCalibrate,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        if (vehicle?.isCalibrated == true && !heightChanged) {
+                            "Lưu và hiệu chỉnh lại camera"
+                        } else {
+                            "Lưu và hiệu chỉnh camera"
+                        }
+                    )
+                }
+
+                Text(
+                    text =
+                        if (canCalibrate) {
+                            "Gắn điện thoại lên giá như khi lái và đỗ một ô tô khác phía trước " +
+                                    "trước khi hiệu chỉnh."
+                        } else {
+                            "Nhập chiều cao camera để hiệu chỉnh camera cho xe này."
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 error?.let {
                     Text(
                         text = it,
@@ -373,7 +414,7 @@ private fun VehicleDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = ::save) {
+            TextButton(onClick = { save() }) {
                 Text("Lưu")
             }
         },

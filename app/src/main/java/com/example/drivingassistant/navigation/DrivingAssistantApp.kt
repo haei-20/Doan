@@ -260,12 +260,6 @@ fun DrivingAssistantApp() {
                         navController.popBackStack()
                     },
 
-                    onOpenCalibration = {
-                        navController.navigate(Routes.CALIBRATION) {
-                            launchSingleTop = true
-                        }
-                    },
-
                     onOpenGuide = {
                         navController.navigate(Routes.GUIDE) {
                             launchSingleTop = true

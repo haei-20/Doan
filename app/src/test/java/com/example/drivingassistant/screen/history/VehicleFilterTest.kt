@@ -7,8 +7,8 @@ import org.junit.Test
 
 class VehicleFilterTest {
 
-    private val car = VehicleProfile("a", "Vios", cameraHeightMeters = null, bumperOffsetMeters = 2.0)
-    private val truck = VehicleProfile("b", "Tải", cameraHeightMeters = null, bumperOffsetMeters = 2.0)
+    private val car = VehicleProfile("a", "Vios", bumperOffsetMeters = 2.0)
+    private val truck = VehicleProfile("b", "Tải", bumperOffsetMeters = 2.0)
 
     private fun trip(id: Long, vehicleId: String?, vehicleName: String?, day: Int = 10) = TripResponse(
         id = id,

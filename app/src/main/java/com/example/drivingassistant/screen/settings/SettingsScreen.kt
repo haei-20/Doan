@@ -86,7 +86,7 @@ fun SettingsScreen(
                     Column {
                         SwitchRow(
                             title = "Đọc cảnh báo bằng giọng nói",
-                            description = "Đọc tên biển báo khi nhận ra.",
+                            description = "Đọc tên biển báo và các cảnh báo va chạm, khoảng cách.",
                             checked = AppSettings.voiceAlerts,
                             onCheckedChange = AppSettings::updateVoiceAlerts
                         )
@@ -98,7 +98,7 @@ fun SettingsScreen(
 
                         SwitchRow(
                             title = "Hiện khung nhận diện",
-                            description = "Vẽ khung quanh biển báo và đèn tín hiệu trên camera.",
+                            description = "Vẽ khung quanh biển báo, đèn tín hiệu và xe phía trước trên camera.",
                             checked = AppSettings.showDetections,
                             onCheckedChange = AppSettings::updateShowDetections
                         )

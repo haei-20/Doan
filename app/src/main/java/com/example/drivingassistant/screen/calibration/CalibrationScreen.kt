@@ -61,10 +61,6 @@ private const val MIN_KNOWN_DISTANCE_M = 2.0
 private const val MAX_KNOWN_DISTANCE_M = 50.0
 private const val DEFAULT_KNOWN_DISTANCE_TEXT = "10"
 
-// Chiều cao thật của xe mẫu (mét); để trống thì dùng H trung bình của lớp
-private const val MIN_VEHICLE_HEIGHT_M = 0.8
-private const val MAX_VEHICLE_HEIGHT_M = 4.5
-
 // Cần ít nhất ngần này khung hình của cùng 1 xe mới đủ tin để lấy trung bình
 private const val MIN_CALIBRATION_FRAMES = 3
 
@@ -118,7 +114,6 @@ fun CalibrationScreen(
     var modelError by remember { mutableStateOf<String?>(null) }
 
     var distanceText by remember { mutableStateOf(DEFAULT_KNOWN_DISTANCE_TEXT) }
-    var vehicleHeightText by remember { mutableStateOf("") }
     var resultMessage by remember { mutableStateOf<ResultMessage?>(null) }
 
     val averager = remember { BoxHeightAverager() }
@@ -186,21 +181,8 @@ fun CalibrationScreen(
             return
         }
 
-        val vehicleHeight = parseMeters(vehicleHeightText)
-
-        if (
-            vehicleHeightText.isNotBlank() &&
-            (vehicleHeight == null ||
-                    vehicleHeight < MIN_VEHICLE_HEIGHT_M ||
-                    vehicleHeight > MAX_VEHICLE_HEIGHT_M)
-        ) {
-            resultMessage = ResultMessage(
-                "Nhập chiều cao xe từ ${metersText(MIN_VEHICLE_HEIGHT_M)} " +
-                        "đến ${metersText(MAX_VEHICLE_HEIGHT_M)} m, hoặc để trống",
-                isError = true
-            )
-            return
-        }
+        // Chiều cao xe mẫu nhập ở hồ sơ xe (Trang chủ); để trống thì dùng H trung bình của lớp
+        val vehicleHeight = AppSettings.activeVehicle?.referenceHeightMeters
 
         // Chiều cao camera của xe đang chọn (nhập ở Trang chủ); chưa có thì chỉ hiệu chỉnh tiêu cự
         val cameraHeight = AppSettings.activeVehicle?.cameraHeightMeters
@@ -346,11 +328,10 @@ fun CalibrationScreen(
             Text(
                 text =
                     if (deviceFocalInUse) {
-                        "Đỗ một ô tô phía trước, nằm trọn trong khung hình, rồi nhập chiều " +
-                                "cao xe đó."
+                        "Đỗ một ô tô phía trước, nằm trọn trong khung hình, rồi bấm Hiệu chỉnh."
                     } else {
-                        "Đỗ một ô tô phía trước, nằm trọn trong khung hình, rồi nhập khoảng " +
-                                "cách và chiều cao xe đó."
+                        "Đỗ một ô tô phía trước, nằm trọn trong khung hình, nhập khoảng cách " +
+                                "tới xe đó rồi bấm Hiệu chỉnh."
                     },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -379,16 +360,6 @@ fun CalibrationScreen(
                 onValueChange = { distanceText = it },
                 label = { Text("Khoảng cách đã đo (m)") },
                 supportingText = { Text("Từ điện thoại tới đuôi xe") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = vehicleHeightText,
-                onValueChange = { vehicleHeightText = it },
-                label = { Text("Chiều cao xe mẫu (m)") },
-                supportingText = { Text("Từ mặt đường tới nóc xe") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
@@ -469,9 +440,3 @@ private data class ResultMessage(
     val text: String,
     val isError: Boolean
 )
-
-private fun parseMeters(text: String): Double? =
-    text.trim().replace(',', '.').toDoubleOrNull()
-
-private fun metersText(value: Double): String =
-    String.format(VietnameseLocale, "%.1f", value)

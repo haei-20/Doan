@@ -129,13 +129,15 @@ object AppSettings {
     fun addVehicle(
         name: String,
         cameraHeightMeters: Double?,
-        bumperOffsetMeters: Double
+        bumperOffsetMeters: Double,
+        referenceHeightMeters: Double? = null
     ): VehicleProfile {
         val vehicle = VehicleProfile(
             id = UUID.randomUUID().toString(),
             name = name.trim(),
             cameraHeightMeters = cameraHeightMeters,
-            bumperOffsetMeters = bumperOffsetMeters
+            bumperOffsetMeters = bumperOffsetMeters,
+            referenceHeightMeters = referenceHeightMeters
         )
 
         vehicles = vehicles + vehicle
@@ -149,11 +151,14 @@ object AppSettings {
         id: String,
         name: String,
         cameraHeightMeters: Double?,
-        bumperOffsetMeters: Double
+        bumperOffsetMeters: Double,
+        referenceHeightMeters: Double?
     ) {
         val vehicle = vehicles.firstOrNull { it.id == id } ?: return
 
-        replaceVehicle(vehicle.edited(name, cameraHeightMeters, bumperOffsetMeters))
+        replaceVehicle(
+            vehicle.edited(name, cameraHeightMeters, bumperOffsetMeters, referenceHeightMeters)
+        )
     }
 
     /** Xoá xe; xoá đúng xe đang chọn thì chọn xe đầu tiên còn lại. */
@@ -287,6 +292,7 @@ object AppSettings {
             put("bumper_offset_m", vehicle.bumperOffsetMeters)
             vehicle.horizonOffsetPx?.let { put("horizon_offset_px", it) }
             vehicle.horizonLandscape?.let { put("horizon_landscape", it) }
+            vehicle.referenceHeightMeters?.let { put("reference_height_m", it) }
         }
 
     private fun vehicleFromJson(json: JSONObject): VehicleProfile? {
@@ -303,7 +309,9 @@ object AppSettings {
             horizonOffsetPx =
                 if (json.has("horizon_offset_px")) json.getDouble("horizon_offset_px") else null,
             horizonLandscape =
-                if (json.has("horizon_landscape")) json.getBoolean("horizon_landscape") else null
+                if (json.has("horizon_landscape")) json.getBoolean("horizon_landscape") else null,
+            referenceHeightMeters =
+                if (json.has("reference_height_m")) json.getDouble("reference_height_m") else null
         )
     }
 

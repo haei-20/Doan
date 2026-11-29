@@ -267,6 +267,10 @@ private fun VehicleDialog(
         mutableStateOf(vehicle?.cameraHeightMeters?.let(::metersText) ?: "")
     }
 
+    var referenceHeightText by remember {
+        mutableStateOf(vehicle?.referenceHeightMeters?.let(::metersText) ?: "")
+    }
+
     var bumperText by remember {
         mutableStateOf(
             metersText(vehicle?.bumperOffsetMeters ?: VehicleProfile.DEFAULT_BUMPER_OFFSET_M)
@@ -280,12 +284,15 @@ private fun VehicleDialog(
     fun save(): Boolean {
         val cameraHeight = VehicleProfile.parseMeters(cameraHeightText)
         val bumper = VehicleProfile.parseMeters(bumperText)
+        val referenceHeight = VehicleProfile.parseMeters(referenceHeightText)
 
         error = VehicleProfile.validate(
             name = name,
             cameraHeightMeters = cameraHeight,
             cameraHeightBlank = cameraHeightText.isBlank(),
-            bumperOffsetMeters = bumper
+            bumperOffsetMeters = bumper,
+            referenceHeightMeters = referenceHeight,
+            referenceHeightBlank = referenceHeightText.isBlank()
         )
 
         if (error != null || bumper == null) {
@@ -293,9 +300,9 @@ private fun VehicleDialog(
         }
 
         if (vehicle == null) {
-            AppSettings.addVehicle(name, cameraHeight, bumper)
+            AppSettings.addVehicle(name, cameraHeight, bumper, referenceHeight)
         } else {
-            AppSettings.updateVehicle(vehicle.id, name, cameraHeight, bumper)
+            AppSettings.updateVehicle(vehicle.id, name, cameraHeight, bumper, referenceHeight)
             AppSettings.selectVehicle(vehicle.id)
         }
 
@@ -305,7 +312,9 @@ private fun VehicleDialog(
 
     val heightChanged =
         vehicle?.isCalibrated == true &&
-                VehicleProfile.parseMeters(cameraHeightText) != vehicle.cameraHeightMeters
+                (VehicleProfile.parseMeters(cameraHeightText) != vehicle.cameraHeightMeters ||
+                        VehicleProfile.parseMeters(referenceHeightText) !=
+                        vehicle.referenceHeightMeters)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -347,18 +356,33 @@ private fun VehicleDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal,
-                        imeAction = ImeAction.Done
+                        imeAction = ImeAction.Next
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 if (heightChanged) {
                     Text(
-                        text = "Đổi chiều cao camera thì cần hiệu chỉnh lại camera cho xe này.",
+                        text = "Đổi chiều cao thì cần hiệu chỉnh lại camera cho xe này.",
                         style = MaterialTheme.typography.bodySmall,
                         color = StatusAttention
                     )
                 }
+
+                OutlinedTextField(
+                    value = referenceHeightText,
+                    onValueChange = { referenceHeightText = it; error = null },
+                    label = { Text("Chiều cao xe mẫu (m)") },
+                    supportingText = {
+                        Text("Ô tô đỗ phía trước khi hiệu chỉnh, từ mặt đường tới nóc")
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 // Hiệu chỉnh tính đường chân trời từ chiều cao camera nên cần nhập trước
                 val canCalibrate = cameraHeightText.isNotBlank()
@@ -383,17 +407,13 @@ private fun VehicleDialog(
                     )
                 }
 
-                Text(
-                    text =
-                        if (canCalibrate) {
-                            "Gắn điện thoại lên giá như khi lái và đỗ một ô tô khác phía trước " +
-                                    "trước khi hiệu chỉnh."
-                        } else {
-                            "Nhập chiều cao camera để hiệu chỉnh camera cho xe này."
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (!canCalibrate) {
+                    Text(
+                        text = "Nhập chiều cao camera để hiệu chỉnh.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 error?.let {
                     Text(

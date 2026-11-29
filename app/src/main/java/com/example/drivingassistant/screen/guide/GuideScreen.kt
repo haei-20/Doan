@@ -70,8 +70,9 @@ private val GuideSections = listOf(
             "Gắn điện thoại lên giá như khi lái, đỗ xe ở chỗ đường bằng phẳng.",
             "Có một ô tô khác đỗ phía trước, nằm trọn trong khung hình (không bị cắt ở mép trên " +
                     "hoặc dưới).",
-            "Ở Trang chủ, bấm biểu tượng sửa của xe rồi chọn \"Lưu và hiệu chỉnh camera\". " +
-                    "Chờ khung xe mẫu hiện, nhập chiều cao thật của xe mẫu rồi bấm Hiệu chỉnh.",
+            "Ở Trang chủ, bấm biểu tượng sửa của xe, nhập chiều cao xe mẫu (để trống nếu không " +
+                    "biết) rồi chọn \"Lưu và hiệu chỉnh camera\". Chờ khung xe mẫu hiện rồi bấm " +
+                    "Hiệu chỉnh.",
             "Tiêu cự camera được ứng dụng tự đọc từ điện thoại. Chỉ khi máy không cung cấp, màn " +
                     "hình mới hỏi thêm khoảng cách đã đo tới xe mẫu."
         )

@@ -112,8 +112,7 @@ fun SettingsScreen(
                 ) {
                     NavigationRow(
                         title = "Hướng dẫn sử dụng",
-                        description = "Ứng dụng làm gì, cách gắn điện thoại, hiệu chỉnh và ý nghĩa " +
-                                "các cảnh báo.",
+                        description = "Ứng dụng làm gì, cách gắn điện thoại và ý nghĩa các cảnh báo.",
                         onClick = onOpenGuide
                     )
                 }

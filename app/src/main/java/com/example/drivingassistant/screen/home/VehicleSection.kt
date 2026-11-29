@@ -351,7 +351,7 @@ private fun VehicleDialog(
                     onValueChange = { bumperText = it; error = null },
                     label = { Text("Camera → mũi xe (m)") },
                     supportingText = {
-                        Text("Đo ngang từ điện thoại tới cản trước của xe")
+                        Text("Đo ngang từ điện thoại tới mũi xe")
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(

@@ -8,6 +8,7 @@ import com.example.drivingassistant.collision.CameraGeometry
 import com.example.drivingassistant.collision.CollisionPipeline
 import com.example.drivingassistant.collision.CollisionSceneState
 import com.example.drivingassistant.collision.VehicleFrame
+import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.widget.CameraFrame
 import java.io.FileNotFoundException
 import java.util.concurrent.ExecutorService
@@ -114,6 +115,9 @@ class VehicleAnalyzer(
 
         mainExecutor.execute {
             if (!closed) {
+                // Để màn Cài đặt hiện tiêu cự máy báo cả khi không mở camera
+                vehicleFrame.deviceFocalPx?.let(AppSettings::updateDeviceFocalPx)
+
                 onResult(vehicleFrame, state)
             }
         }

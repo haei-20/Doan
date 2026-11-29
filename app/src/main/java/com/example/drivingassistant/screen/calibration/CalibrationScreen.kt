@@ -41,6 +41,8 @@ import com.example.drivingassistant.collision.BoxHeightAverager
 import com.example.drivingassistant.collision.CameraGeometry
 import com.example.drivingassistant.collision.CollisionSceneState
 import com.example.drivingassistant.collision.DistanceEstimator
+import com.example.drivingassistant.collision.FocalLength
+import com.example.drivingassistant.collision.FocalSource
 import com.example.drivingassistant.collision.HeightMeasurement
 import com.example.drivingassistant.collision.VehicleFrame
 import com.example.drivingassistant.collision.selectCalibrationTarget
@@ -165,15 +167,19 @@ fun CalibrationScreen(
 
     val target = selectCalibrationTarget(scene)
 
+    // Máy đã báo tiêu cự thì không cần hiệu chỉnh tiêu cự, khoảng cách xe mẫu không dùng tới
+    val deviceFocalInUse = scene.focal?.source == FocalSource.DEVICE
+
     fun calibrate() {
 
         val knownDistance =
             distanceText.trim().replace(',', '.').toDoubleOrNull()
 
         if (
-            knownDistance == null ||
-            knownDistance < MIN_KNOWN_DISTANCE_M ||
-            knownDistance > MAX_KNOWN_DISTANCE_M
+            !deviceFocalInUse &&
+            (knownDistance == null ||
+                    knownDistance < MIN_KNOWN_DISTANCE_M ||
+                    knownDistance > MAX_KNOWN_DISTANCE_M)
         ) {
             resultMessage = ResultMessage(
                 "Nhập khoảng cách từ ${MIN_KNOWN_DISTANCE_M.roundToInt()} " +
@@ -201,6 +207,15 @@ fun CalibrationScreen(
 
         // Chiều cao camera của xe đang chọn (nhập ở Trang chủ); chưa có thì chỉ hiệu chỉnh tiêu cự
         val cameraHeight = AppSettings.activeVehicle?.cameraHeightMeters
+
+        if (deviceFocalInUse && cameraHeight == null) {
+            resultMessage = ResultMessage(
+                "Tiêu cự đã lấy từ máy, chỉ còn hiệu chỉnh vị trí camera: hãy chọn xe và " +
+                        "nhập chiều cao camera ở Trang chủ",
+                isError = true
+            )
+            return
+        }
 
         val frame = vehicleFrame
 
@@ -238,12 +253,17 @@ fun CalibrationScreen(
 
                 val realHeight = vehicleHeight ?: target.vehicleClass.realHeightMeters
 
+                // null: dùng tiêu cự máy báo, không tính tiêu cự từ khoảng cách
                 val focal =
-                    DistanceEstimator.focalFromKnownDistance(
-                        knownDistanceMeters = knownDistance,
-                        boxHeightPx = measurement.averagePx,
-                        realHeightMeters = realHeight
-                    )
+                    if (deviceFocalInUse || knownDistance == null) {
+                        null
+                    } else {
+                        DistanceEstimator.focalFromKnownDistance(
+                            knownDistanceMeters = knownDistance,
+                            boxHeightPx = measurement.averagePx,
+                            realHeightMeters = realHeight
+                        )
+                    }
 
                 val geometry =
                     cameraHeight?.let {
@@ -267,6 +287,7 @@ fun CalibrationScreen(
                     return
                 }
 
+                // Dùng tiêu cự máy thì xoá f hiệu chỉnh cũ, để nó không còn hiện hay được dùng
                 AppSettings.updateCalibratedFocalPx(focal)
 
                 // Lưu vào xe đang chọn. Xe chưa có chiều cao camera thì xoá đường chân trời
@@ -293,8 +314,15 @@ fun CalibrationScreen(
                         ", xe chưa có chiều cao camera nên chưa hiệu chỉnh vị trí camera"
                     }
 
+                val focalNote =
+                    if (focal != null) {
+                        "Đã lưu f = ${focal.roundToInt()} px"
+                    } else {
+                        "Dùng tiêu cự máy f = ${scene.focal?.pixels?.roundToInt()} px"
+                    }
+
                 resultMessage = ResultMessage(
-                    "Đã lưu f = ${focal.roundToInt()} px " +
+                    "$focalNote " +
                             "(${target.vehicleClass.displayName}, $heightNote, " +
                             "đo trên ${measurement.frames} khung hình)$geometryNote",
                     isError = false
@@ -345,10 +373,20 @@ fun CalibrationScreen(
         ) {
             SectionCard(title = "Cách hiệu chỉnh") {
                 Text(
-                    text = "Gắn điện thoại nằm ngang trên giá, đúng vị trí và góc như khi lái " +
-                            "(đổi góc gắn thì hiệu chỉnh lại). Đỗ một xe phía trước ở khoảng " +
-                            "cách đã đo, ví dụ 10 m, chờ khung xe hiện rồi nhập khoảng cách. " +
-                            "Nhập thêm chiều cao thật của xe mẫu nếu biết.",
+                    text =
+                        if (deviceFocalInUse) {
+                            "Gắn điện thoại nằm ngang trên giá, đúng vị trí và góc như khi lái " +
+                                    "(đổi góc gắn thì hiệu chỉnh lại). Tiêu cự đã lấy từ máy nên " +
+                                    "không cần đo khoảng cách: đỗ một xe phía trước (xe nằm trọn " +
+                                    "trong khung), nhập chiều cao thật của xe mẫu rồi bấm Hiệu chỉnh " +
+                                    "để tìm đường chân trời."
+                        } else {
+                            "Gắn điện thoại nằm ngang trên giá, đúng vị trí và góc như khi lái " +
+                                    "(đổi góc gắn thì hiệu chỉnh lại). Máy không báo tiêu cự nên cần " +
+                                    "đỗ một xe phía trước ở khoảng cách đã đo, ví dụ 10 m, chờ khung " +
+                                    "xe hiện rồi nhập khoảng cách. Nhập thêm chiều cao thật của xe " +
+                                    "mẫu nếu biết."
+                        },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -399,7 +437,7 @@ fun CalibrationScreen(
                 )
 
                 Text(
-                    text = focalText(savedFocal, scene.focal?.pixels),
+                    text = focalText(scene.focal),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -411,7 +449,8 @@ fun CalibrationScreen(
                 )
             }
 
-            OutlinedTextField(
+            // Chỉ cần khi máy không báo tiêu cự
+            if (!deviceFocalInUse) OutlinedTextField(
                 value = distanceText,
                 onValueChange = { distanceText = it },
                 label = { Text("Khoảng cách đã đo (m)") },
@@ -462,7 +501,7 @@ fun CalibrationScreen(
                     AppSettings.updateCameraGeometry(null)
 
                     resultMessage = ResultMessage(
-                        "Đã đặt lại, đang dùng ước lượng mặc định",
+                        "Đã xoá hiệu chỉnh (f hiệu chỉnh và vị trí camera)",
                         isError = false
                     )
                 },
@@ -560,12 +599,17 @@ private fun geometryText(saved: CameraGeometry?, applied: Boolean): String =
             )
     }
 
-private fun focalText(saved: Double?, current: Double?): String =
-    when {
-        saved != null -> "f đã lưu: ${saved.roundToInt()} px"
+private fun focalText(focal: FocalLength?): String =
+    when (focal?.source) {
+        FocalSource.DEVICE ->
+            "Đang dùng tiêu cự máy báo: f = ${focal.pixels.roundToInt()} px"
 
-        current != null ->
-            "Chưa hiệu chỉnh, đang dùng f mặc định ≈ ${current.roundToInt()} px"
+        FocalSource.CALIBRATED ->
+            "Máy không báo tiêu cự, đang dùng f đã hiệu chỉnh: ${focal.pixels.roundToInt()} px"
 
-        else -> "Chưa hiệu chỉnh, đang dùng ước lượng mặc định"
+        FocalSource.ESTIMATED ->
+            "Máy không báo tiêu cự, chưa hiệu chỉnh: đang dùng f ước lượng ≈ " +
+                    "${focal.pixels.roundToInt()} px"
+
+        null -> "Đang chờ khung hình camera"
     }

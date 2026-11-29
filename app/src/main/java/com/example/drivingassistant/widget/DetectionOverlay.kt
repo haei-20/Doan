@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drivingassistant.collision.CollisionSceneState
-import com.example.drivingassistant.collision.HeightSource
 import com.example.drivingassistant.collision.TrackedObject
 import com.example.drivingassistant.collision.TtcStatus
 import com.example.drivingassistant.collision.VehicleFrame
@@ -177,15 +176,10 @@ private fun vehicleColor(obj: TrackedObject, scene: CollisionSceneState): Color 
 
 private fun vehicleLabel(obj: TrackedObject): String {
 
-    val builder = StringBuilder("#${obj.trackId} ${obj.vehicleClass.displayName}")
+    val builder = StringBuilder(obj.vehicleClass.displayName)
 
     obj.motion.distanceMeters?.let {
         builder.append(String.format(VietnameseLocale, " %.0f m", it))
-    }
-
-    // Chiều cao đo riêng cho đối tượng này (đã hiệu chỉnh vị trí camera)
-    if (obj.height.source == HeightSource.MEASURED) {
-        builder.append(String.format(VietnameseLocale, " · cao %.1f m", obj.height.meters))
     }
 
     if (obj.motion.ttcStatus == TtcStatus.VALID) {

@@ -123,21 +123,32 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        val focal = AppSettings.calibratedFocalPx
+                        val deviceFocal = AppSettings.deviceFocalPx
+                        val calibratedFocal = AppSettings.calibratedFocalPx
+
+                        // Cùng thứ tự ưu tiên với DistanceEstimator.focal: máy báo → hiệu chỉnh → ước lượng
+                        val focalDescription =
+                            when {
+                                deviceFocal != null ->
+                                    "Tiêu cự lấy từ máy: f = ${deviceFocal.roundToInt()} px"
+
+                                calibratedFocal != null ->
+                                    "Tiêu cự hiệu chỉnh: f = ${calibratedFocal.roundToInt()} px"
+
+                                else ->
+                                    "Chưa đọc được tiêu cự từ máy, đang dùng ước lượng mặc định"
+                            }
+
+                        val geometryDescription =
+                            if (AppSettings.cameraGeometry != null) {
+                                "đã hiệu chỉnh vị trí camera"
+                            } else {
+                                "chưa hiệu chỉnh vị trí camera"
+                            }
 
                         NavigationRow(
                             title = "Hiệu chỉnh khoảng cách",
-                            description =
-                                if (focal != null) {
-                                    "Đã hiệu chỉnh (f = ${focal.roundToInt()} px" +
-                                            (if (AppSettings.cameraGeometry != null) {
-                                                ", đo chiều cao từng đối tượng)"
-                                            } else {
-                                                ")"
-                                            })
-                                } else {
-                                    "Chưa hiệu chỉnh, đang dùng ước lượng mặc định"
-                                },
+                            description = "$focalDescription; $geometryDescription",
                             onClick = onOpenCalibration
                         )
                     }

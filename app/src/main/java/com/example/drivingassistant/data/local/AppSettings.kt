@@ -27,6 +27,7 @@ object AppSettings {
     private const val KEY_VOICE_ALERTS = "voice_alerts"
     private const val KEY_SHOW_DETECTIONS = "show_detections"
     private const val KEY_FOCAL_LENGTH_PX = "focal_length_px"
+    private const val KEY_DEVICE_FOCAL_PX = "device_focal_px"
     private const val KEY_VEHICLES = "vehicles"
     private const val KEY_ACTIVE_VEHICLE_ID = "active_vehicle_id"
 
@@ -46,6 +47,12 @@ object AppSettings {
     // Tiêu cự camera (pixel) đã hiệu chỉnh để ước lượng khoảng cách d = f × H / h.
     // null: chưa hiệu chỉnh, app dùng giá trị mặc định và ghi rõ "chưa hiệu chỉnh"
     var calibratedFocalPx by mutableStateOf<Double?>(null)
+        private set
+
+    // Tiêu cự (pixel) tính từ thông số camera máy báo, ghi lại từ lần mở camera gần nhất
+    // để màn Cài đặt hiện được khi không mở camera. Lúc chạy, khoảng cách dùng giá trị
+    // của chính khung hình, không dùng giá trị lưu này. null: chưa đọc được hoặc máy không báo
+    var deviceFocalPx by mutableStateOf<Double?>(null)
         private set
 
     // Các xe của người dùng, mỗi xe một bộ thông số (chiều cao camera, mũi xe, đường chân trời)
@@ -108,7 +115,30 @@ object AppSettings {
                 null
             }
 
+        deviceFocalPx =
+            if (preferences.contains(KEY_DEVICE_FOCAL_PX)) {
+                preferences.getFloat(KEY_DEVICE_FOCAL_PX, 0f).toDouble()
+            } else {
+                null
+            }
+
         loadVehicles(preferences)
+    }
+
+    /** Ghi tiêu cự máy báo; chỉ ghi khi đổi quá 0,5 px để không ghi mỗi khung hình. */
+    fun updateDeviceFocalPx(value: Double) {
+        if (value <= 0.0) {
+            return
+        }
+
+        val current = deviceFocalPx
+
+        if (current != null && kotlin.math.abs(current - value) < 0.5) {
+            return
+        }
+
+        deviceFocalPx = value
+        prefs?.edit()?.putFloat(KEY_DEVICE_FOCAL_PX, value.toFloat())?.apply()
     }
 
     /**

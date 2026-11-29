@@ -70,6 +70,7 @@ import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.detection.DetectionResult
 import com.example.drivingassistant.detection.SignLightAnalyzer
 import com.example.drivingassistant.detection.TrafficSceneState
+import com.example.drivingassistant.detection.TrafficLightColor
 import com.example.drivingassistant.detection.TrafficSignCatalog
 import com.example.drivingassistant.detection.VehicleAnalyzer
 import com.example.drivingassistant.model.GpsStatus
@@ -648,7 +649,25 @@ private fun announceNewSigns(
             cooldownMs = 15_000L
         )
     }
+
+    // Đọc màu đèn khi thấy đèn mới hoặc đèn chuyển màu. Cooldown theo từng màu để đèn
+    // chập chờn (mất rồi thấy lại cùng màu) không bị đọc lặp
+    state.newLightColor?.let { color ->
+        warningNotifier.notifyWarning(
+            warningKey = "light_${color.name}",
+            message = lightName(color),
+            severity = WarningSeverity.ATTENTION,
+            cooldownMs = 10_000L
+        )
+    }
 }
+
+private fun lightName(color: TrafficLightColor): String =
+    when (color) {
+        TrafficLightColor.RED -> "Đèn đỏ"
+        TrafficLightColor.YELLOW -> "Đèn vàng"
+        TrafficLightColor.GREEN -> "Đèn xanh"
+    }
 
 
 /**

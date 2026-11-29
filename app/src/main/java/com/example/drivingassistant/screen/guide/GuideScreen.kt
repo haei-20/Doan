@@ -66,7 +66,8 @@ private val GuideSections = listOf(
             "Bấm \"Bắt đầu hành trình\" ở Trang chủ. Chờ có tín hiệu GPS để đo tốc độ.",
             "Biển báo vừa nhận ra hiện thành thẻ trên màn hình và được đọc tên. Thẻ tự ẩn sau " +
                     "vài giây khi không còn thấy biển.",
-            "Màu đèn tín hiệu phía trước hiện ở góc trên bên phải màn hình.",
+            "Khi thấy đèn tín hiệu hoặc đèn chuyển màu, ứng dụng đọc màu đèn (đỏ, vàng, xanh) và " +
+                    "hiện ở góc trên bên phải màn hình.",
             "Khung quanh xe hoặc người phía trước ghi khoảng cách ước lượng và thời gian dự " +
                     "kiến tới va chạm (TTC) khi bạn đang tiến lại gần.",
             "Cảnh báo va chạm: \"Chú ý\" khi có thể chạm xe/người phía trước trong khoảng " +

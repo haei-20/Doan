@@ -30,12 +30,10 @@ import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.data.local.ThemeMode
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
-import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onOpenCalibration: () -> Unit,
     onOpenGuide: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -105,39 +103,6 @@ fun SettingsScreen(
                             onCheckedChange = AppSettings::updateShowDetections
                         )
 
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-
-                        val deviceFocal = AppSettings.deviceFocalPx
-                        val calibratedFocal = AppSettings.calibratedFocalPx
-
-                        // Cùng thứ tự ưu tiên với DistanceEstimator.focal: máy báo → hiệu chỉnh → ước lượng
-                        val focalDescription =
-                            when {
-                                deviceFocal != null ->
-                                    "Tiêu cự lấy từ máy: f = ${deviceFocal.roundToInt()} px"
-
-                                calibratedFocal != null ->
-                                    "Tiêu cự hiệu chỉnh: f = ${calibratedFocal.roundToInt()} px"
-
-                                else ->
-                                    "Chưa đọc được tiêu cự từ máy, đang dùng ước lượng mặc định"
-                            }
-
-                        val geometryDescription =
-                            if (AppSettings.cameraGeometry != null) {
-                                "đã hiệu chỉnh vị trí camera"
-                            } else {
-                                "chưa hiệu chỉnh vị trí camera"
-                            }
-
-                        NavigationRow(
-                            title = "Hiệu chỉnh khoảng cách",
-                            description = "$focalDescription; $geometryDescription",
-                            onClick = onOpenCalibration
-                        )
                     }
                 }
 

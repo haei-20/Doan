@@ -76,6 +76,28 @@ class VehicleProfileTest {
     }
 
     @Test
+    fun editingReferenceHeightClearsHorizon() {
+        // Đường chân trời tính từ chiều cao xe mẫu lúc hiệu chỉnh
+        val withReference = calibrated.copy(referenceHeightMeters = 1.5)
+
+        assertTrue(withReference.edited("Vios", 1.3, 2.1, 1.5).isCalibrated)
+
+        val edited = withReference.edited("Vios", 1.3, 2.1, 1.45)
+        assertEquals(1.45, edited.referenceHeightMeters!!, 1e-9)
+        assertFalse(edited.isCalibrated)
+    }
+
+    @Test
+    fun validateReferenceHeight() {
+        assertNull(VehicleProfile.validate("Vios", 1.3, false, 2.0, null, true))
+        assertNull(VehicleProfile.validate("Vios", 1.3, false, 2.0, 1.5, false))
+
+        assertNotNull(VehicleProfile.validate("Vios", 1.3, false, 2.0, null, false)) // nhập chữ
+        assertNotNull(VehicleProfile.validate("Vios", 1.3, false, 2.0, 0.3, false))
+        assertNotNull(VehicleProfile.validate("Vios", 1.3, false, 2.0, 6.0, false))
+    }
+
+    @Test
     fun parseMetersAcceptsComma() {
         assertEquals(1.3, VehicleProfile.parseMeters(" 1,3 ")!!, 1e-9)
         assertEquals(2.0, VehicleProfile.parseMeters("2")!!, 1e-9)

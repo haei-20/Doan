@@ -6,20 +6,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.screen.auth.ForgotPasswordScreen
 import com.example.drivingassistant.screen.auth.LoginScreen
 import com.example.drivingassistant.screen.auth.RegisterScreen
+import com.example.drivingassistant.screen.calibration.CalibrationScreen
 import com.example.drivingassistant.screen.driving.DrivingScreen
 import com.example.drivingassistant.screen.guide.GuideScreen
 import com.example.drivingassistant.screen.history.HistoryScreen
@@ -41,10 +39,13 @@ object Routes {
     const val TRIP_DETAIL = "trip_detail"
     const val SETTINGS = "settings"
     const val GUIDE = "guide"
+    const val CALIBRATION = "calibration"
 }
 
 @Composable
-fun DrivingAssistantApp() {
+fun DrivingAssistantApp(
+    appViewModel: AppViewModel = viewModel { AppViewModel() }
+) {
     val navController = rememberNavController()
 
     // Các màn thường chừa chỗ cho thanh trạng thái / điều hướng;
@@ -53,10 +54,10 @@ fun DrivingAssistantApp() {
 
     // Chỉ tính 1 lần lúc mở app: đã đăng nhập thì vào thẳng màn chính
     val startDestination = remember {
-        if (AuthSession.isLoggedIn) Routes.HOME else Routes.LOGIN
+        if (appViewModel.isLoggedIn) Routes.HOME else Routes.LOGIN
     }
 
-    val isLoggedIn = AuthSession.isLoggedIn
+    val isLoggedIn = appViewModel.isLoggedIn
 
     // Đăng xuất hoặc phiên hết hạn (backend trả 401) -> về màn Đăng nhập, xoá back stack
     LaunchedEffect(isLoggedIn) {
@@ -72,16 +73,19 @@ fun DrivingAssistantApp() {
         }
     }
 
-    // Thông báo hiện ở màn Đăng nhập, ví dụ sau khi đặt lại mật khẩu
-    var loginNotice by remember { mutableStateOf<String?>(null) }
-
     fun goHomeAfterLogin() {
-        loginNotice = null
+        appViewModel.loginNotice = null
 
         navController.navigate(Routes.HOME) {
             popUpTo(navController.graph.id) {
                 inclusive = true
             }
+            launchSingleTop = true
+        }
+    }
+
+    fun openCalibration() {
+        navController.navigate(Routes.CALIBRATION) {
             launchSingleTop = true
         }
     }
@@ -103,20 +107,20 @@ fun DrivingAssistantApp() {
                     onLoggedIn = ::goHomeAfterLogin,
 
                     onOpenRegister = {
-                        loginNotice = null
+                        appViewModel.loginNotice = null
                         navController.navigate(Routes.REGISTER) {
                             launchSingleTop = true
                         }
                     },
 
                     onForgotPassword = {
-                        loginNotice = null
+                        appViewModel.loginNotice = null
                         navController.navigate(Routes.FORGOT_PASSWORD) {
                             launchSingleTop = true
                         }
                     },
 
-                    notice = loginNotice,
+                    notice = appViewModel.loginNotice,
 
                     modifier = screenModifier
                 )
@@ -125,7 +129,7 @@ fun DrivingAssistantApp() {
             composable(Routes.FORGOT_PASSWORD) {
                 ForgotPasswordScreen(
                     onPasswordReset = {
-                        loginNotice = "Đã đặt lại mật khẩu, hãy đăng nhập bằng mật khẩu mới"
+                        appViewModel.loginNotice = "Đã đặt lại mật khẩu, hãy đăng nhập bằng mật khẩu mới"
                         navController.popBackStack(Routes.LOGIN, false)
                     },
 
@@ -171,6 +175,8 @@ fun DrivingAssistantApp() {
                     onOpenSettings = {
                         navController.navigate(Routes.SETTINGS)
                     },
+
+                    onOpenCalibration = ::openCalibration,
 
                     modifier = screenModifier
                 )
@@ -258,12 +264,28 @@ fun DrivingAssistantApp() {
                         }
                     },
 
+                    onOpenCalibration = ::openCalibration,
+
+                    onOpenHome = {
+                        navController.popBackStack(Routes.HOME, false)
+                    },
+
                     modifier = screenModifier
                 )
             }
 
             composable(Routes.GUIDE) {
                 GuideScreen(
+                    onBack = {
+                        navController.popBackStack()
+                    },
+
+                    modifier = screenModifier
+                )
+            }
+
+            composable(Routes.CALIBRATION) {
+                CalibrationScreen(
                     onBack = {
                         navController.popBackStack()
                     },

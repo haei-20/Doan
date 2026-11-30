@@ -1,7 +1,7 @@
 package com.example.drivingassistant.collision
 
 /**
- * Vị trí camera so với mặt đường, hiệu chỉnh cùng lúc với tiêu cự.
+ * Vị trí camera so với mặt đường, hiệu chỉnh bằng một ô tô mẫu đỗ phía trước.
  * Dùng để đo chiều cao thật của từng đối tượng ([TrackHeightEstimator]) và đặt
  * đường chân trời cho [FrontZone].
  *

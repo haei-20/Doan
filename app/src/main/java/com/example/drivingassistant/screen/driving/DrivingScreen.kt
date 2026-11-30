@@ -1,6 +1,5 @@
 package com.example.drivingassistant.screen.driving
 
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -39,14 +38,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,41 +58,21 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.example.drivingassistant.collision.CollisionSceneState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.drivingassistant.collision.CollisionWarnings
-import com.example.drivingassistant.collision.VehicleFrame
-import com.example.drivingassistant.data.local.AppSettings
-import com.example.drivingassistant.data.local.AuthSession
-import com.example.drivingassistant.detection.DetectionResult
-import com.example.drivingassistant.detection.SignLightAnalyzer
-import com.example.drivingassistant.detection.TrafficSceneState
 import com.example.drivingassistant.detection.TrafficLightColor
 import com.example.drivingassistant.detection.TrafficSignCatalog
-import com.example.drivingassistant.detection.VehicleAnalyzer
 import com.example.drivingassistant.model.GpsStatus
-import com.example.drivingassistant.model.WarningSeverity
-import com.example.drivingassistant.network.WarningSender
-import com.example.drivingassistant.service.TripTracking
-import com.example.drivingassistant.service.WarningNotifier
-import com.example.drivingassistant.worker.TripSync
-import kotlinx.coroutines.CancellationException
+import com.example.drivingassistant.preview.LandscapePreview
+import com.example.drivingassistant.preview.PreviewApp
+import com.example.drivingassistant.preview.PreviewDriving
+import com.example.drivingassistant.preview.PreviewRoad
 import com.example.drivingassistant.ui.LockLandscapeOrientation
 import com.example.drivingassistant.ui.findActivity
 import com.example.drivingassistant.ui.theme.StatusDanger
 import com.example.drivingassistant.widget.CameraPreview
 import com.example.drivingassistant.widget.DetectionOverlay
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-
-/**
- * Cảnh báo đang hiện trên banner.
- * id tăng dần để cùng 1 nội dung phát lại vẫn hẹn giờ ẩn lại từ đầu.
- */
-private data class ActiveAlert(
-    val id: Long,
-    val message: String,
-    val severity: WarningSeverity
-)
 
 @Composable
 fun DrivingScreen(
@@ -105,34 +81,24 @@ fun DrivingScreen(
 ) {
     val context = LocalContext.current
 
-    // GPS + quãng đường nằm ở TripTracking (chạy kèm dịch vụ nền),
-    // không mất khi giao diện dựng lại hay khi chuyển sang app khác
-    val gpsData by TripTracking.gpsData.collectAsState()
+    val viewModel = viewModel { DrivingViewModel.create(context) }
 
-    val coroutineScope = rememberCoroutineScope()
+    // Trạng thái đổi theo từng khung hình: không đọc trực tiếp ở đây mà qua derivedStateOf
+    // hoặc trong lambda, để mỗi khung hình chỉ vẽ lại khung nhận diện
+    val uiState = viewModel.uiState.collectAsStateWithLifecycle()
 
-    var isEndingTrip by remember {
-        mutableStateOf(false)
-    }
-
-    var endTripError by remember {
-        mutableStateOf<String?>(null)
-    }
+    val hud = remember(uiState) { derivedStateOf { uiState.value.hud } }
+    val isEndingTrip by remember(uiState) { derivedStateOf { uiState.value.hud.isEndingTrip } }
+    val isTripEnded by remember(uiState) { derivedStateOf { uiState.value.isTripEnded } }
 
     var showEndTripDialog by remember {
         mutableStateOf(false)
     }
 
-    // Số cảnh báo đã phát trong hành trình này
-    var warningCount by remember {
-        mutableIntStateOf(0)
-    }
-
-    // Kết thúc hành trình khi bị đăng xuất: xem DisposableEffect sau phần nhánh va chạm
-    DisposableEffect(Unit) {
-        TripTracking.start(context)
-
-        onDispose { }
+    LaunchedEffect(isTripEnded) {
+        if (isTripEnded) {
+            onEndTrip()
+        }
     }
 
     // Lái xe dùng màn hình ngang: camera nhìn được rộng hơn, khung hình
@@ -168,209 +134,74 @@ fun DrivingScreen(
         }
     }
 
-    val warningNotifier = remember {
-        WarningNotifier(context.applicationContext)
-    }
-
-    // Bật / tắt giọng đọc theo Cài đặt
-    SideEffect {
-        warningNotifier.voiceEnabled = AppSettings.voiceAlerts
-    }
-
-    // Kết quả AI nhận diện biển báo + đèn giao thông
-    var detectionResult by remember {
-        mutableStateOf<DetectionResult?>(null)
-    }
-
-    var sceneState by remember {
-        mutableStateOf(TrafficSceneState())
-    }
-
-    var detectionError by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    var activeAlert by remember {
-        mutableStateOf<ActiveAlert?>(null)
-    }
-
-    // Kết quả nhánh va chạm (model xe). vehicleProcessed = đã xử lý ít nhất 1 khung hình,
-    // tức model xe thực sự chạy; chưa có thì không vẽ hộp xe và HUD va chạm
-    var vehicleFrame by remember {
-        mutableStateOf<VehicleFrame?>(null)
-    }
-
-    var collisionState by remember {
-        mutableStateOf(CollisionSceneState())
-    }
-
-    var vehicleProcessed by remember {
-        mutableStateOf(false)
-    }
-
-    var vehicleError by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            // Rời màn lái xe vì bị đăng xuất (phiên hết hạn): kết thúc hành trình,
-            // gửi lên máy chủ khi đăng nhập lại
-            if (TripTracking.isRunning && !AuthSession.isLoggedIn) {
-                TripTracking.finish(context, warningCount)
-                TripSync.schedule(context)
-            }
-        }
-    }
-
-    // Hiện banner + gửi backend, dùng chung cho nhánh biển báo và nhánh va chạm
-    val onAlertShown = { message: String, severity: WarningSeverity ->
-        warningCount++
-
-        activeAlert = ActiveAlert(
-            id = (activeAlert?.id ?: 0L) + 1,
-            message = message,
-            severity = severity
+    DrivingContent(
+        state = { hud.value },
+        onEndClick = { showEndTripDialog = true },
+        modifier = modifier
+    ) {
+        // Camera chiếm toàn bộ màn hình, mỗi khung hình được đưa vào model
+        CameraPreview(
+            modifier = Modifier.fillMaxSize(),
+            analysisExecutor = viewModel.frameExecutor,
+            onFrame = viewModel::onFrame
         )
-    }
 
-    val onSendWarning = {
-            warningType: String,
-            severity: WarningSeverity,
-            message: String,
-            confidence: Float?,
-            details: Map<String, Any> ->
+        // Khung các biển báo / đèn nhận diện được (tắt được trong Cài đặt)
+        if (viewModel.showDetections) {
+            val current = uiState.value
 
-        coroutineScope.launch {
-            WarningSender.sendWarning(
-                context = context.applicationContext,
-                warningType = warningType,
-                severity = severity.name,
-                message = message,
-                speedKmh = gpsData.speedKmh.toDouble(),
-                latitude = gpsData.latitude,
-                longitude = gpsData.longitude,
-                confidence = confidence?.toDouble(),
-                details = details
+            DetectionOverlay(
+                result = current.detection,
+                vehicleFrame = current.vehicleFrame,
+                scene = current.collision,
+                modifier = Modifier.fillMaxSize()
             )
         }
-        Unit
     }
 
-    val signLightAnalyzer = remember {
-        SignLightAnalyzer(
-            context = context.applicationContext,
-
-            onResult = { result, state ->
-                detectionResult = result
-                sceneState = state
-
-                announceNewSigns(
-                    state = state,
-                    warningNotifier = warningNotifier
-                )
-            },
-
-            onError = { message ->
-                detectionError = message
-            }
-        )
-    }
-
-    val vehicleAnalyzer = remember {
-        VehicleAnalyzer(
-            context = context.applicationContext,
-
-            egoSpeedKmh = { gpsData.speedKmh },
-
-
-            // Cảnh báo và HUD tính tới mũi xe, không phải tới camera
-            bumperOffsetMeters = { AppSettings.bumperOffsetMeters },
-
-            // Lọc xe ngược chiều chỉ khi tốc độ GPS mới và tốt
-            trustedEgoSpeedKmh = { gpsData.trustedSpeedKmh(SystemClock.elapsedRealtime()) },
-
-            onResult = { frame, state ->
-                vehicleFrame = frame
-                collisionState = state
-                vehicleProcessed = true
-
-                val warning =
-                    CollisionWarnings.decide(state, gpsData.speedKmh)
-
-                if (warning != null) {
-                    val played =
-                        warningNotifier.notifyWarning(
-                            warningKey = warning.key,
-                            message = warning.message,
-                            severity = warning.severity,
-                            cooldownMs = warning.cooldownMs
-                        )
-
-                    if (played) {
-                        onAlertShown(warning.message, warning.severity)
-
-                        onSendWarning(
-                            warning.warningType,
-                            warning.severity,
-                            warning.message,
-                            warning.confidence,
-                            warning.details
-                        )
-                    }
+    // Hỏi lại trước khi kết thúc để tránh bấm nhầm khi đang lái
+    if (showEndTripDialog) {
+        AlertDialog(
+            onDismissRequest = { showEndTripDialog = false },
+            title = { Text("Kết thúc hành trình?") },
+            text = { Text("Dữ liệu hành trình sẽ được lưu lại trên hệ thống.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showEndTripDialog = false
+                        viewModel.endTrip()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StatusDanger,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Kết thúc")
                 }
             },
-
-            onError = { message ->
-                vehicleError = message
+            dismissButton = {
+                TextButton(
+                    onClick = { showEndTripDialog = false }
+                ) {
+                    Text("Tiếp tục lái")
+                }
             }
         )
     }
+}
 
-    DisposableEffect(signLightAnalyzer, vehicleAnalyzer) {
-        onDispose {
-            signLightAnalyzer.close()
-            vehicleAnalyzer.close()
-            warningNotifier.release()
-        }
-    }
 
-    // Banner cảnh báo tự ẩn sau vài giây
-    LaunchedEffect(activeAlert?.id) {
-        if (activeAlert != null) {
-            delay(ALERT_VISIBLE_MS)
-            activeAlert = null
-        }
-    }
-
-    fun endTrip() {
-        coroutineScope.launch {
-
-            isEndingTrip = true
-            endTripError = null
-
-            try {
-                // Kết thúc trên máy trước (không cần mạng),
-                // rồi thử gửi máy chủ; mất mạng thì tự gửi lại khi có mạng
-                TripTracking.finish(context, warningCount)
-
-                TripSync.syncNowOrLater(context)
-
-                onEndTrip()
-
-            } catch (e: CancellationException) {
-                throw e
-
-            } catch (e: Exception) {
-                endTripError =
-                    "Không thể kết thúc hành trình"
-
-            } finally {
-                isEndingTrip = false
-            }
-        }
-    }
-
+/**
+ * Phần vẽ của màn lái xe: không cần camera hay GPS nên xem được bằng @Preview.
+ * background: camera và khung nhận diện, nằm dưới HUD.
+ */
+@Composable
+private fun DrivingContent(
+    state: () -> DrivingHudState,
+    onEndClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    background: @Composable () -> Unit
+) {
     // HUD có kích thước cố định, không phóng theo cỡ chữ hệ thống,
     // để chữ không tràn / đè lên nhau khi người dùng đặt cỡ chữ lớn
     val density = LocalDensity.current
@@ -396,26 +227,9 @@ fun DrivingScreen(
             val isLandscape = maxWidth > maxHeight
             val edge = (16 * scale).dp
 
-            // Camera chiếm toàn bộ màn hình, mỗi khung hình được đưa vào model
-            CameraPreview(
-                modifier = Modifier.fillMaxSize(),
-                analysisExecutor = signLightAnalyzer.executor,
-                onFrame = { frame ->
-                    // Nhánh va chạm chạy luồng riêng, nhánh biển báo chạy ngay trên luồng này
-                    vehicleAnalyzer.offer(frame)
-                    signLightAnalyzer.analyze(frame.bitmap)
-                }
-            )
+            val hud = state()
 
-            // Khung các biển báo / đèn nhận diện được (tắt được trong Cài đặt)
-            if (AppSettings.showDetections) {
-                DetectionOverlay(
-                    result = detectionResult,
-                    vehicleFrame = vehicleFrame.takeIf { vehicleProcessed },
-                    scene = collisionState.takeIf { vehicleProcessed },
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            background()
 
             // Các khối HUD nằm trong vùng an toàn (tai thỏ, góc bo màn hình)
             Box(
@@ -433,12 +247,12 @@ fun DrivingScreen(
                 ) {
                     // Đèn giao thông chỉ hiện khi thấy đèn
                     AnimatedVisibility(
-                        visible = sceneState.lightColor != null,
+                        visible = hud.lightColor != null,
                         enter = fadeIn(),
                         exit = fadeOut()
                     ) {
                         TrafficLightIndicator(
-                            color = sceneState.lightColor,
+                            color = hud.lightColor,
                             scale = scale
                         )
                     }
@@ -451,18 +265,18 @@ fun DrivingScreen(
                         .align(Alignment.TopCenter)
                         .padding(
                             top = if (isLandscape) 0.dp else (56 * scale).dp,
-                            start = if (isLandscape) (150 * scale).dp else 0.dp,
-                            end = if (isLandscape) (150 * scale).dp else 0.dp
+                            start = if (isLandscape) (152 * scale).dp else 0.dp,
+                            end = if (isLandscape) (152 * scale).dp else 0.dp
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
                 ) {
                     AnimatedVisibility(
-                        visible = activeAlert != null,
+                        visible = hud.alert != null,
                         enter = fadeIn() + slideInVertically { -it },
                         exit = fadeOut() + slideOutVertically { -it }
                     ) {
-                        activeAlert?.let { alert ->
+                        hud.alert?.let { alert ->
                             AlertBanner(
                                 message = alert.message,
                                 severity = alert.severity,
@@ -471,14 +285,14 @@ fun DrivingScreen(
                         }
                     }
 
-                    gpsNoticeText(gpsData.status)?.let { text ->
+                    gpsNoticeText(hud.gpsStatus)?.let { text ->
                         HudNotice(
                             text = text,
                             scale = scale
                         )
                     }
 
-                    detectionError?.let { message ->
+                    hud.detectionError?.let { message ->
                         HudNotice(
                             text = message,
                             scale = scale,
@@ -486,7 +300,14 @@ fun DrivingScreen(
                         )
                     }
 
-                    vehicleError?.let { message ->
+                    hud.vehicleError?.let { message ->
+                        HudNotice(
+                            text = message,
+                            scale = scale
+                        )
+                    }
+
+                    hud.distanceNotice?.let { message ->
                         HudNotice(
                             text = message,
                             scale = scale
@@ -501,7 +322,7 @@ fun DrivingScreen(
                         .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
                 ) {
-                    endTripError?.let { message ->
+                    hud.endTripError?.let { message ->
                         HudNotice(
                             text = message,
                             scale = scale,
@@ -519,7 +340,7 @@ fun DrivingScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             // Giữ danh sách cuối cùng để hiệu ứng mờ dần vẫn còn nội dung
-                            val signs = sceneState.currentSigns.take(MAX_VISIBLE_SIGNS)
+                            val signs = hud.signs.take(MAX_VISIBLE_SIGNS)
                             var shownSigns by remember { mutableStateOf(signs) }
 
                             if (signs.isNotEmpty()) {
@@ -532,7 +353,7 @@ fun DrivingScreen(
                                 exit = fadeOut()
                             ) {
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy((6 * scale).dp)
+                                    verticalArrangement = Arrangement.spacedBy((8 * scale).dp)
                                 ) {
                                     shownSigns.forEach { sign ->
                                         key(sign.label) {
@@ -549,43 +370,43 @@ fun DrivingScreen(
                         }
 
                         Spacer(
-                            modifier = Modifier.width((12 * scale).dp)
+                            modifier = Modifier.width((16 * scale).dp)
                         )
 
                         Button(
-                            onClick = { showEndTripDialog = true },
-                            enabled = !isEndingTrip,
-                            shape = RoundedCornerShape((18 * scale).dp),
+                            onClick = onEndClick,
+                            enabled = !hud.isEndingTrip,
+                            shape = RoundedCornerShape((16 * scale).dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = StatusDanger,
                                 contentColor = Color.White
                             ),
                             contentPadding = PaddingValues(
-                                horizontal = (20 * scale).dp,
+                                horizontal = (24 * scale).dp,
                                 vertical = (12 * scale).dp
                             ),
                             modifier = Modifier.heightIn(min = (56 * scale).dp)
                         ) {
-                            if (isEndingTrip) {
+                            if (hud.isEndingTrip) {
                                 CircularProgressIndicator(
                                     color = Color.White,
                                     strokeWidth = 2.dp,
-                                    modifier = Modifier.size((20 * scale).dp)
+                                    modifier = Modifier.size((24 * scale).dp)
                                 )
                             } else {
                                 Icon(
                                     imageVector = Icons.Filled.Close,
                                     contentDescription = null,
-                                    modifier = Modifier.size((22 * scale).dp)
+                                    modifier = Modifier.size((24 * scale).dp)
                                 )
                             }
 
                             Text(
-                                text = if (isEndingTrip) "Đang lưu..." else "Kết thúc",
+                                text = if (hud.isEndingTrip) "Đang lưu..." else "Kết thúc",
                                 fontSize = (16 * scale).sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
-                                modifier = Modifier.padding(start = (6 * scale).dp)
+                                modifier = Modifier.padding(start = (8 * scale).dp)
                             )
                         }
                     }
@@ -593,82 +414,11 @@ fun DrivingScreen(
             }
         }
     }
-
-    // Hỏi lại trước khi kết thúc để tránh bấm nhầm khi đang lái
-    if (showEndTripDialog) {
-        AlertDialog(
-            onDismissRequest = { showEndTripDialog = false },
-            title = { Text("Kết thúc hành trình?") },
-            text = { Text("Dữ liệu hành trình sẽ được lưu lại trên hệ thống.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showEndTripDialog = false
-                        endTrip()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = StatusDanger,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text("Kết thúc")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showEndTripDialog = false }
-                ) {
-                    Text("Tiếp tục lái")
-                }
-            }
-        )
-    }
 }
 
 
 // Số thẻ biển báo hiện cùng lúc, để không che quá nhiều camera
 private const val MAX_VISIBLE_SIGNS = 3
-
-// Thời gian banner cảnh báo hiện trên màn hình
-private const val ALERT_VISIBLE_MS = 4000L
-
-/**
- * Đọc tên các biển báo vừa xuất hiện, nhiều biển thì đọc lần lượt.
- * Biển chưa có tên trong danh mục thì chỉ hiện thẻ, không đọc.
- * WarningNotifier tự chống lặp theo warningKey + cooldown.
- */
-private fun announceNewSigns(
-    state: TrafficSceneState,
-    warningNotifier: WarningNotifier
-) {
-    state.newSigns.filter { TrafficSignCatalog.hasName(it.label) }.forEach { sign ->
-        warningNotifier.notifyWarning(
-            warningKey = "sign_${sign.label}",
-            message = TrafficSignCatalog.displayName(sign.label),
-            severity = WarningSeverity.ATTENTION,
-            cooldownMs = 15_000L
-        )
-    }
-
-    // Đọc màu đèn khi thấy đèn mới hoặc đèn chuyển màu. Cooldown theo từng màu để đèn
-    // chập chờn (mất rồi thấy lại cùng màu) không bị đọc lặp
-    state.newLightColor?.let { color ->
-        warningNotifier.notifyWarning(
-            warningKey = "light_${color.name}",
-            message = lightName(color),
-            severity = WarningSeverity.ATTENTION,
-            cooldownMs = 10_000L
-        )
-    }
-}
-
-private fun lightName(color: TrafficLightColor): String =
-    when (color) {
-        TrafficLightColor.RED -> "Đèn đỏ"
-        TrafficLightColor.YELLOW -> "Đèn vàng"
-        TrafficLightColor.GREEN -> "Đèn xanh"
-    }
-
 
 /**
  * Thông báo nhỏ khi GPS chưa sẵn sàng; GPS tốt thì không hiện gì.
@@ -684,3 +434,97 @@ private fun gpsNoticeText(
     }
 }
 
+// ----- Xem trước trong Android Studio (bấm Split) -----
+
+// Thử đổi distanceMeters / closingMps rồi xem cảnh báo đổi theo: mức cảnh báo và câu chữ
+// do CollisionRiskEvaluator và CollisionWarnings thật tính ra.
+
+@LandscapePreview
+@Composable
+private fun DrivingNormalPreview() = PreviewApp {
+    DrivingPreviewContent(
+        distanceMeters = 38.0,
+        closingMps = 0.0,
+        hud = DrivingHudState(lightColor = TrafficLightColor.GREEN)
+    )
+}
+
+/** TTC = 18 / 8 = 2,25 s: dưới 3 s nên là ATTENTION. */
+@LandscapePreview
+@Composable
+private fun DrivingAttentionPreview() = PreviewApp {
+    DrivingPreviewContent(distanceMeters = 18.0, closingMps = 8.0)
+}
+
+/** TTC = 12 / 8 = 1,5 s: dưới 2 s nên là DANGER. */
+@LandscapePreview
+@Composable
+private fun DrivingDangerPreview() = PreviewApp {
+    DrivingPreviewContent(
+        distanceMeters = 12.0,
+        closingMps = 8.0,
+        hud = DrivingHudState(lightColor = TrafficLightColor.RED)
+    )
+}
+
+/** Không lại gần, nhưng 15 m < 22 m (quãng đường 2 giây ở 40 km/h): nhắc giữ khoảng cách. */
+@LandscapePreview
+@Composable
+private fun DrivingDistancePreview() = PreviewApp {
+    DrivingPreviewContent(
+        distanceMeters = 15.0,
+        closingMps = 0.0,
+        hud = DrivingHudState(signs = PreviewDriving.signs(listOf("P.127*50")))
+    )
+}
+
+@LandscapePreview
+@Composable
+private fun DrivingWeakGpsPreview() = PreviewApp {
+    DrivingPreviewContent(
+        distanceMeters = 38.0,
+        closingMps = 0.0,
+        hud = DrivingHudState(
+            gpsStatus = GpsStatus.WEAK,
+            signs = PreviewDriving.signs(listOf("W.224", "W.225", "P.102"))
+        )
+    )
+}
+
+@LandscapePreview
+@Composable
+private fun DrivingNotCalibratedPreview() = PreviewApp {
+    DrivingPreviewContent(
+        distanceMeters = 38.0,
+        closingMps = 0.0,
+        hud = DrivingHudState(
+            distanceNotice = "Xe chưa hiệu chỉnh, khoảng cách tính theo loại vật"
+        )
+    )
+}
+
+@Composable
+private fun DrivingPreviewContent(
+    distanceMeters: Double,
+    closingMps: Double,
+    hud: DrivingHudState = DrivingHudState(),
+    speedKmh: Float = 40f
+) {
+    val scene = PreviewDriving.scene(distanceMeters, closingMps, speedKmh)
+    val warning = CollisionWarnings.decide(scene, speedKmh)
+
+    DrivingContent(
+        state = {
+            hud.copy(alert = warning?.let { ActiveAlert(message = it.message, severity = it.severity) })
+        },
+        onEndClick = {}
+    ) {
+        PreviewRoad()
+
+        DetectionOverlay(
+            result = PreviewDriving.result(hud.signs),
+            vehicleFrame = PreviewDriving.vehicleFrame,
+            scene = scene
+        )
+    }
+}

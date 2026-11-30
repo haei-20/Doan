@@ -3,6 +3,7 @@ package com.example.drivingassistant.screen.summary
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,123 +14,185 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.drivingassistant.network.TripSession
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.drivingassistant.network.TripSummary
-import com.example.drivingassistant.ui.components.StatTile
+import com.example.drivingassistant.preview.LandscapePreview
+import com.example.drivingassistant.preview.PortraitPreviews
+import com.example.drivingassistant.preview.PreviewApp
+import com.example.drivingassistant.preview.PreviewData
+import com.example.drivingassistant.ui.components.CardShape
+import com.example.drivingassistant.ui.components.SecondaryButton
+import com.example.drivingassistant.ui.components.Stat
+import com.example.drivingassistant.ui.components.StatRow
+import com.example.drivingassistant.ui.components.isWideLayout
 import com.example.drivingassistant.ui.formatDecimal
 import com.example.drivingassistant.ui.formatDuration
-import com.example.drivingassistant.ui.theme.StatusAttention
-import com.example.drivingassistant.ui.theme.StatusGood
+import com.example.drivingassistant.ui.theme.attention
+import com.example.drivingassistant.ui.theme.good
 import java.time.Duration
 
 @Composable
 fun TripSummaryScreen(
     onBackHome: () -> Unit,
     onOpenHistory: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: TripSummaryViewModel = viewModel { TripSummaryViewModel() }
+) {
+    TripSummaryContent(
+        summary = viewModel.summary,
+        onBackHome = onBackHome,
+        onOpenHistory = onOpenHistory,
+        modifier = modifier
+    )
+}
+
+
+/** Phần vẽ của Tổng kết: xem được bằng @Preview. */
+@Composable
+private fun TripSummaryContent(
+    summary: TripSummary?,
+    onBackHome: () -> Unit,
+    onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Số liệu chuyến vừa kết thúc (null nếu app vừa khởi động lại)
-    val summary = remember { TripSession.lastSummary }
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
 
+        val content =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+
+        if (isWideLayout(maxWidth, maxHeight)) {
+
+            // Trái: lời báo và nút, phải: số liệu, để nút Về trang chủ luôn nằm trong màn hình
+            Row(
+                modifier = content,
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    TripSummaryTitle()
+                    TripSummaryButtons(onBackHome = onBackHome, onOpenHistory = onOpenHistory)
+                }
+
+                if (summary != null) {
+                    TripSummaryStats(
+                        summary = summary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+        } else {
+
+            Column(
+                modifier = content,
+                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                TripSummaryTitle()
+
+                if (summary != null) {
+                    TripSummaryStats(
+                        summary = summary,
+                        modifier = Modifier
+                            .widthIn(max = 520.dp)
+                            .fillMaxWidth()
+                    )
+                }
+
+                TripSummaryButtons(onBackHome = onBackHome, onOpenHistory = onOpenHistory)
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun TripSummaryTitle() {
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-
         Box(
             modifier = Modifier
+                .padding(bottom = 8.dp)
                 .size(88.dp)
-                .background(StatusGood.copy(alpha = 0.15f), CircleShape),
+                .background(MaterialTheme.colorScheme.good.copy(alpha = 0.15f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Filled.CheckCircle,
                 contentDescription = null,
-                tint = StatusGood,
-                modifier = Modifier.size(52.dp)
+                tint = MaterialTheme.colorScheme.good,
+                modifier = Modifier.size(48.dp)
             )
         }
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = "Hoàn thành hành trình",
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center
-            )
+        Text(
+            text = "Hoàn thành hành trình",
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center
+        )
 
-            Text(
-                text = "Hành trình đã được lưu vào lịch sử.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
+        Text(
+            text = "Hành trình đã được lưu vào lịch sử.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}
 
-        if (summary != null) {
-            TripSummaryStats(
-                summary = summary,
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-            )
-        }
 
-        Column(
+@Composable
+private fun TripSummaryButtons(
+    onBackHome: () -> Unit,
+    onOpenHistory: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .widthIn(max = 420.dp)
+            .fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Button(
+            onClick = onBackHome,
+            shape = CardShape,
             modifier = Modifier
-                .widthIn(max = 420.dp)
-                .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
         ) {
-            Button(
-                onClick = onBackHome,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-            ) {
-                Text(
-                    text = "Về trang chủ",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            OutlinedButton(
-                onClick = onOpenHistory,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-            ) {
-                Text(
-                    text = "Xem lịch sử hành trình",
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
+            Text(
+                text = "Về trang chủ",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
         }
+
+        SecondaryButton(
+            text = "Xem lịch sử hành trình",
+            onClick = onOpenHistory,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -143,52 +206,35 @@ private fun TripSummaryStats(
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            StatTile(
-                label = "Quãng đường",
-                value = formatDecimal(stats.distanceKm),
-                unit = "km",
-                modifier = Modifier.weight(1f)
-            )
+        StatRow(
+            Stat("Quãng đường", formatDecimal(stats.distanceKm), "km"),
+            Stat("Thời lượng", formatDuration(Duration.ofMillis(stats.durationMs)))
+        )
 
-            StatTile(
-                label = "Thời lượng",
-                value = formatDuration(Duration.ofMillis(stats.durationMs)),
-                modifier = Modifier.weight(1f)
-            )
-        }
+        StatRow(
+            Stat("Tốc độ TB", formatDecimal(stats.averageSpeedKmh, digits = 0), "km/h"),
+            Stat("Cao nhất", formatDecimal(stats.maxSpeedKmh, digits = 0), "km/h")
+        )
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            StatTile(
-                label = "Tốc độ TB",
-                value = formatDecimal(stats.averageSpeedKmh, digits = 0),
-                unit = "km/h",
-                modifier = Modifier.weight(1f)
-            )
-
-            StatTile(
-                label = "Cao nhất",
-                value = formatDecimal(stats.maxSpeedKmh, digits = 0),
-                unit = "km/h",
-                modifier = Modifier.weight(1f)
-            )
-
-            StatTile(
+        StatRow(
+            Stat(
                 label = "Cảnh báo",
                 value = summary.warningCount.toString(),
-                accent = if (summary.warningCount > 0) {
-                    StatusAttention
-                } else {
-                    StatusGood
-                },
-                modifier = Modifier.weight(1f)
+                accent = MaterialTheme.colorScheme.run {
+                    if (summary.warningCount > 0) attention else good
+                }
             )
-        }
+        )
     }
+}
+
+// ----- Xem trước trong Android Studio (bấm Split) -----
+
+@PortraitPreviews
+@LandscapePreview
+@Composable
+private fun TripSummaryPreview() = PreviewApp {
+    TripSummaryContent(summary = PreviewData.summary, onBackHome = {}, onOpenHistory = {})
 }

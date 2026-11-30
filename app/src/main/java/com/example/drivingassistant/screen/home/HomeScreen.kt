@@ -38,7 +38,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,29 +49,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.example.drivingassistant.data.local.AppSettings
-import com.example.drivingassistant.data.local.AuthSession
-import com.example.drivingassistant.model.GpsData
-import com.example.drivingassistant.network.RetrofitClient
-import com.example.drivingassistant.network.TripCreateRequest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.drivingassistant.network.TripResponse
-import com.example.drivingassistant.network.TripSession
+import com.example.drivingassistant.preview.LandscapePreview
+import com.example.drivingassistant.preview.PortraitPreviews
+import com.example.drivingassistant.preview.PreviewApp
+import com.example.drivingassistant.preview.PreviewData
 import com.example.drivingassistant.screen.history.tripSubtitle
 import com.example.drivingassistant.screen.history.tripTitle
-import com.example.drivingassistant.service.LocationTracker
+import com.example.drivingassistant.ui.components.CardShape
 import com.example.drivingassistant.ui.components.SectionTitle
 import com.example.drivingassistant.ui.components.TripRow
 import com.example.drivingassistant.ui.components.isWideLayout
 import com.example.drivingassistant.ui.theme.BrandBlue
-import com.example.drivingassistant.ui.theme.StatusDanger
-import com.example.drivingassistant.service.TripTracking
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import retrofit2.HttpException
-import java.io.IOException
-import com.example.drivingassistant.network.toUserMessage
 import java.time.LocalTime
-import java.time.OffsetDateTime
 
 // Thông báo (Android 13+) chỉ để hiện "Đang ghi hành trình" khi chạy nền,
 // từ chối vẫn lái được nên không bắt buộc
@@ -94,10 +85,13 @@ fun HomeScreen(
     onOpenHistory: () -> Unit,
     onOpenTrip: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenCalibration: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
+
+    val viewModel = viewModel { HomeViewModel.create(context) }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     fun hasPermissions(): Boolean {
         val camera =
@@ -123,103 +117,28 @@ fun HomeScreen(
         mutableStateOf(hasPermissions())
     }
 
-    // Lấy vị trí sẵn để gửi điểm bắt đầu hành trình
-    val locationTracker = remember {
-        LocationTracker(context.applicationContext)
-    }
-
-    var gpsData by remember {
-        mutableStateOf(GpsData())
-    }
-
-    DisposableEffect(locationTracker, hasAllPermissions) {
+    DisposableEffect(viewModel, hasAllPermissions) {
         if (hasAllPermissions) {
-            locationTracker.start { newGpsData ->
-                gpsData = newGpsData
-            }
+            viewModel.startLocation()
         }
 
         onDispose {
-            locationTracker.stop()
+            viewModel.stopLocation()
         }
     }
 
-    // Hành trình vẫn đang chạy (vd. mở lại app từ thông báo) -> quay lại màn lái xe
-    LaunchedEffect(Unit) {
-        if (TripTracking.isRunning) {
+    DisposableEffect(viewModel) {
+        viewModel.onScreenShown()
+
+        onDispose {
+            viewModel.onScreenHidden()
+        }
+    }
+
+    LaunchedEffect(state.openDriving) {
+        if (state.openDriving) {
+            viewModel.onDrivingOpened()
             onStartTrip()
-        }
-    }
-
-    var isStartingTrip by remember {
-        mutableStateOf(false)
-    }
-
-    var errorMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    fun startTrip() {
-        coroutineScope.launch {
-
-            isStartingTrip = true
-            errorMessage = null
-
-            val startedAt = OffsetDateTime.now().toString()
-
-            // Hành trình ghi lại của xe đang chọn, để Lịch sử lọc theo xe
-            val vehicle = AppSettings.activeVehicle
-
-            try {
-                val trip =
-                    RetrofitClient.api.createTrip(
-                        TripCreateRequest(
-                            startedAt = startedAt,
-                            startLatitude = gpsData.latitude,
-                            startLongitude = gpsData.longitude,
-                            vehicleId = vehicle?.id,
-                            vehicleName = vehicle?.name
-                        )
-                    )
-
-                TripSession.startTrip(
-                    serverId = trip.id,
-                    startedAt = startedAt,
-                    startLatitude = gpsData.latitude,
-                    startLongitude = gpsData.longitude,
-                    vehicleId = vehicle?.id,
-                    vehicleName = vehicle?.name
-                )
-
-                onStartTrip()
-
-            } catch (e: HttpException) {
-                // Máy chủ trả lỗi (401 thì app tự về màn Đăng nhập)
-                errorMessage = e.toUserMessage()
-
-            } catch (e: IOException) {
-                // Mất mạng: vẫn cho lái, hành trình lưu trong máy
-                // và tự gửi lên máy chủ khi có mạng
-                TripSession.startTrip(
-                    serverId = null,
-                    startedAt = startedAt,
-                    startLatitude = gpsData.latitude,
-                    startLongitude = gpsData.longitude,
-                    vehicleId = vehicle?.id,
-                    vehicleName = vehicle?.name
-                )
-
-                onStartTrip()
-
-            } catch (e: CancellationException) {
-                throw e
-
-            } catch (e: Exception) {
-                errorMessage = e.toUserMessage()
-
-            } finally {
-                isStartingTrip = false
-            }
         }
     }
 
@@ -231,60 +150,71 @@ fun HomeScreen(
             hasAllPermissions = hasPermissions()
 
             if (hasAllPermissions) {
-                startTrip()
+                viewModel.startTrip()
             } else {
-                errorMessage =
-                    "Ứng dụng cần quyền Camera và Vị trí để nhận diện biển báo và đo tốc độ."
+                viewModel.onPermissionDenied()
             }
         }
 
     fun onStartClick() {
         if (hasAllPermissions) {
-            startTrip()
+            viewModel.startTrip()
         } else {
             permissionLauncher.launch(requiredPermissions)
         }
     }
 
-    // Hành trình gần đây; lỗi mạng thì ẩn mục này
-    var recentTrips by remember {
-        mutableStateOf<List<TripResponse>?>(null)
+    HomeContent(
+        state = state,
+        userFullName = viewModel.userFullName,
+        vehicleName = viewModel.activeVehicleName,
+        onStart = ::onStartClick,
+        onOpenHistory = onOpenHistory,
+        onOpenTrip = onOpenTrip,
+        onOpenSettings = onOpenSettings,
+        modifier = modifier
+    ) { vehiclesModifier ->
+        VehicleSection(
+            onCalibrate = onOpenCalibration,
+            modifier = vehiclesModifier
+        )
     }
+}
 
-    LaunchedEffect(Unit) {
-        recentTrips = try {
-            RetrofitClient.api
-                .getTrips()
-                .sortedByDescending { it.startedAt }
-                .take(3)
-        } catch (e: Exception) {
-            null
-        }
-    }
 
+/**
+ * Phần vẽ của Trang chủ: không gọi mạng hay GPS nên xem được bằng @Preview.
+ * vehicles: mục "Xe của tôi".
+ */
+@Composable
+private fun HomeContent(
+    state: HomeUiState,
+    userFullName: String?,
+    vehicleName: String?,
+    onStart: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenTrip: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    vehicles: @Composable (Modifier) -> Unit
+) {
     BoxWithConstraints(
         modifier = modifier.fillMaxSize()
     ) {
 
         val hero: @Composable (Modifier) -> Unit = { heroModifier ->
             StartCard(
-                isStartingTrip = isStartingTrip,
-                errorMessage = errorMessage,
-                vehicleName = AppSettings.activeVehicle?.name,
-                onStart = ::onStartClick,
+                isStartingTrip = state.isStartingTrip,
+                errorMessage = state.errorMessage,
+                vehicleName = vehicleName,
+                onStart = onStart,
                 modifier = heroModifier
-            )
-        }
-
-        val vehicles: @Composable (Modifier) -> Unit = { vehiclesModifier ->
-            VehicleSection(
-                modifier = vehiclesModifier
             )
         }
 
         val recent: @Composable (Modifier) -> Unit = { recentModifier ->
             RecentTrips(
-                trips = recentTrips,
+                trips = state.recentTrips,
                 onOpenTrip = onOpenTrip,
                 onOpenHistory = onOpenHistory,
                 modifier = recentModifier
@@ -299,7 +229,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     .padding(horizontal = 24.dp, vertical = 16.dp)
             ) {
-                HomeHeader(onOpenSettings = onOpenSettings)
+                HomeHeader(userFullName = userFullName, onOpenSettings = onOpenSettings)
 
                 Row(
                     modifier = Modifier
@@ -331,14 +261,14 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Column(
                     modifier = Modifier.widthIn(max = 560.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    HomeHeader(onOpenSettings = onOpenSettings)
+                    HomeHeader(userFullName = userFullName, onOpenSettings = onOpenSettings)
                     hero(Modifier.fillMaxWidth())
                     vehicles(Modifier.fillMaxWidth())
                     recent(Modifier.fillMaxWidth())
@@ -351,6 +281,7 @@ fun HomeScreen(
 
 @Composable
 private fun HomeHeader(
+    userFullName: String?,
     onOpenSettings: () -> Unit
 ) {
     Row(
@@ -361,7 +292,7 @@ private fun HomeHeader(
             modifier = Modifier.weight(1f)
         ) {
             val firstName =
-                AuthSession.user?.fullName?.trim()?.split(" ")?.lastOrNull()
+                userFullName?.trim()?.split(" ")?.lastOrNull()
 
             Text(
                 text = if (firstName.isNullOrBlank()) greeting() else "${greeting()}, $firstName",
@@ -379,7 +310,7 @@ private fun HomeHeader(
             onClick = onOpenSettings,
             modifier = Modifier
                 .size(48.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surface)
         ) {
             Icon(
@@ -409,17 +340,17 @@ private fun StartCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
+                .clip(CardShape)
                 .background(
                     Brush.linearGradient(
                         listOf(BrandBlue, Color(0xFF1A4FB0))
                     )
                 )
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = "Sẵn sàng lên đường",
@@ -430,7 +361,7 @@ private fun StartCard(
                 Text(
                     text = "Đặt điện thoại cố định trên giá, camera sau hướng về phía trước xe.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.85f)
+                    color = Color.White.copy(alpha = 0.9f)
                 )
 
                 Text(
@@ -448,7 +379,7 @@ private fun StartCard(
             Button(
                 onClick = onStart,
                 enabled = !isStartingTrip,
-                shape = RoundedCornerShape(18.dp),
+                shape = CardShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White,
                     contentColor = BrandBlue,
@@ -457,19 +388,19 @@ private fun StartCard(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 60.dp)
+                    .heightIn(min = 56.dp)
             ) {
                 if (isStartingTrip) {
                     CircularProgressIndicator(
                         color = BrandBlue,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(22.dp)
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(24.dp)
                     )
                 } else {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
                         contentDescription = null,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
 
@@ -486,7 +417,7 @@ private fun StartCard(
             Text(
                 text = errorMessage,
                 style = MaterialTheme.typography.bodyMedium,
-                color = StatusDanger,
+                color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -504,7 +435,7 @@ private fun RecentTrips(
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -528,9 +459,9 @@ private fun RecentTrips(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(CardShape)
                         .background(MaterialTheme.colorScheme.surface)
-                        .padding(20.dp)
+                        .padding(16.dp)
                 ) {
                     Text(
                         text = "Chưa có hành trình nào. Các chuyến đi sẽ được lưu lại tại đây.",
@@ -563,5 +494,37 @@ private fun greeting(): String {
         in 11..13 -> "Chào buổi trưa"
         in 14..17 -> "Chào buổi chiều"
         else -> "Chào buổi tối"
+    }
+}
+
+// ----- Xem trước trong Android Studio (bấm Split) -----
+
+@PortraitPreviews
+@LandscapePreview
+@Composable
+private fun HomePreview() = PreviewApp {
+    // Khối truyền vào phải dùng biến ở đây: khối không dùng biến nào bị Compose gom chung
+    // với khối của app thật, R8 không bỏ được khỏi bản release
+    val vehicles = PreviewData.vehicles
+
+    HomeContent(
+        state = HomeUiState(recentTrips = PreviewData.trips),
+        userFullName = PreviewData.fullName,
+        vehicleName = vehicles.first().name,
+        onStart = {},
+        onOpenHistory = {},
+        onOpenTrip = {},
+        onOpenSettings = {}
+    ) { vehiclesModifier ->
+        VehicleContent(
+            vehicles = vehicles,
+            activeId = vehicles.first().id,
+            needsCalibration = false,
+            onSelect = {},
+            onSave = { _, _ -> null },
+            onDelete = {},
+            onCalibrate = {},
+            modifier = vehiclesModifier
+        )
     }
 }

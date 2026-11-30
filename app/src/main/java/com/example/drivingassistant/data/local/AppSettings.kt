@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.example.drivingassistant.collision.CameraGeometry
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -25,8 +26,7 @@ object AppSettings {
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_VOICE_ALERTS = "voice_alerts"
     private const val KEY_SHOW_DETECTIONS = "show_detections"
-    // Tiêu cự hiệu chỉnh của bản cũ (màn Hiệu chỉnh đã bỏ); chỉ dùng để xoá giá trị cũ
-    private const val LEGACY_KEY_FOCAL_LENGTH_PX = "focal_length_px"
+    private const val KEY_FOCAL_LENGTH_PX = "focal_length_px"
     private const val KEY_VEHICLES = "vehicles"
     private const val KEY_ACTIVE_VEHICLE_ID = "active_vehicle_id"
 
@@ -43,16 +43,26 @@ object AppSettings {
 
     private var prefs: SharedPreferences? = null
 
-    // Các xe của người dùng, mỗi xe một bộ thông số (chiều cao camera, mũi xe)
+    // Tiêu cự camera (pixel) đã hiệu chỉnh để ước lượng khoảng cách d = f × H / h.
+    // null: chưa hiệu chỉnh, app dùng giá trị mặc định và ghi rõ "chưa hiệu chỉnh"
+    var calibratedFocalPx by mutableStateOf<Double?>(null)
+        private set
+
+    // Các xe của người dùng, mỗi xe một bộ thông số (chiều cao camera, mũi xe, đường chân trời)
     var vehicles by mutableStateOf<List<VehicleProfile>>(emptyList())
         private set
 
-    // Xe đang chọn ở Trang chủ; màn lái xe dùng thông số của xe này
+    // Xe đang chọn ở Trang chủ; màn lái xe và màn hiệu chỉnh dùng thông số của xe này
     var activeVehicleId by mutableStateOf<String?>(null)
         private set
 
     val activeVehicle: VehicleProfile?
         get() = vehicles.firstOrNull { it.id == activeVehicleId }
+
+    // Chiều cao camera và đường chân trời của xe đang chọn, để đo chiều cao thật của từng
+    // đối tượng thay H trung bình của lớp. null: chưa hiệu chỉnh, dùng H của lớp
+    val cameraGeometry: CameraGeometry?
+        get() = activeVehicle?.cameraGeometry
 
     // Khoảng cách ngang từ camera tới mũi xe đang chọn (m). Cảnh báo và HUD tính khoảng
     // cách, TTC tới mũi xe = khoảng cách từ camera − giá trị này
@@ -91,14 +101,27 @@ object AppSettings {
         voiceAlerts = preferences.getBoolean(KEY_VOICE_ALERTS, true)
         showDetections = preferences.getBoolean(KEY_SHOW_DETECTIONS, true)
 
-        // Tiêu cự giờ lấy từ thông số camera của máy, bỏ giá trị hiệu chỉnh cũ
-        if (preferences.contains(LEGACY_KEY_FOCAL_LENGTH_PX)) {
-            preferences.edit().remove(LEGACY_KEY_FOCAL_LENGTH_PX).apply()
-        }
+        calibratedFocalPx =
+            if (preferences.contains(KEY_FOCAL_LENGTH_PX)) {
+                preferences.getFloat(KEY_FOCAL_LENGTH_PX, 0f).toDouble()
+            } else {
+                null
+            }
 
         loadVehicles(preferences)
     }
 
+
+    /**
+     * Lưu kết quả hiệu chỉnh vị trí camera cho xe đang chọn.
+     * value = null: xoá đường chân trời của xe đó, quay về H trung bình của lớp.
+     * Chưa chọn xe thì không có chỗ lưu, bỏ qua.
+     */
+    fun updateCameraGeometry(value: CameraGeometry?) {
+        val vehicle = activeVehicle ?: return
+
+        replaceVehicle(vehicle.withGeometry(value))
+    }
 
     // ---------------- Hồ sơ xe ----------------
 
@@ -106,13 +129,15 @@ object AppSettings {
     fun addVehicle(
         name: String,
         cameraHeightMeters: Double?,
-        bumperOffsetMeters: Double
+        bumperOffsetMeters: Double,
+        referenceHeightMeters: Double? = null
     ): VehicleProfile {
         val vehicle = VehicleProfile(
             id = UUID.randomUUID().toString(),
             name = name.trim(),
             cameraHeightMeters = cameraHeightMeters,
-            bumperOffsetMeters = bumperOffsetMeters
+            bumperOffsetMeters = bumperOffsetMeters,
+            referenceHeightMeters = referenceHeightMeters
         )
 
         vehicles = vehicles + vehicle
@@ -126,11 +151,14 @@ object AppSettings {
         id: String,
         name: String,
         cameraHeightMeters: Double?,
-        bumperOffsetMeters: Double
+        bumperOffsetMeters: Double,
+        referenceHeightMeters: Double?
     ) {
         val vehicle = vehicles.firstOrNull { it.id == id } ?: return
 
-        replaceVehicle(vehicle.edited(name, cameraHeightMeters, bumperOffsetMeters))
+        replaceVehicle(
+            vehicle.edited(name, cameraHeightMeters, bumperOffsetMeters, referenceHeightMeters)
+        )
     }
 
     /** Xoá xe; xoá đúng xe đang chọn thì chọn xe đầu tiên còn lại. */
@@ -185,8 +213,8 @@ object AppSettings {
     }
 
     /**
-     * Bản cũ lưu 1 bộ chiều cao camera, mũi xe chung cho cả app.
-     * Lần đầu mở bản mới: chuyển bộ đó thành xe "Xe của tôi" để không mất thông số.
+     * Bản cũ lưu 1 bộ chiều cao camera, đường chân trời, mũi xe chung cho cả app.
+     * Lần đầu mở bản mới: chuyển bộ đó thành xe "Xe của tôi" để không mất hiệu chỉnh.
      */
     private fun migrateLegacySettings(preferences: SharedPreferences) {
         val hasLegacy =
@@ -194,6 +222,10 @@ object AppSettings {
                     preferences.contains(LEGACY_KEY_BUMPER_OFFSET_M)
 
         if (hasLegacy) {
+            val hasHorizon =
+                preferences.contains(LEGACY_KEY_HORIZON_OFFSET_PX) &&
+                        preferences.contains(LEGACY_KEY_HORIZON_LANDSCAPE)
+
             val vehicle = VehicleProfile(
                 id = UUID.randomUUID().toString(),
                 name = LEGACY_VEHICLE_NAME,
@@ -210,7 +242,19 @@ object AppSettings {
                         DEFAULT_BUMPER_OFFSET_M.toFloat()
                     )
                         .toDouble()
-                        .coerceIn(0.0, MAX_BUMPER_OFFSET_M)
+                        .coerceIn(0.0, MAX_BUMPER_OFFSET_M),
+                horizonOffsetPx =
+                    if (hasHorizon) {
+                        preferences.getFloat(LEGACY_KEY_HORIZON_OFFSET_PX, 0f).toDouble()
+                    } else {
+                        null
+                    },
+                horizonLandscape =
+                    if (hasHorizon) {
+                        preferences.getBoolean(LEGACY_KEY_HORIZON_LANDSCAPE, false)
+                    } else {
+                        null
+                    }
             )
 
             vehicles = listOf(vehicle)
@@ -246,6 +290,9 @@ object AppSettings {
             put("name", vehicle.name)
             vehicle.cameraHeightMeters?.let { put("camera_height_m", it) }
             put("bumper_offset_m", vehicle.bumperOffsetMeters)
+            vehicle.horizonOffsetPx?.let { put("horizon_offset_px", it) }
+            vehicle.horizonLandscape?.let { put("horizon_landscape", it) }
+            vehicle.referenceHeightMeters?.let { put("reference_height_m", it) }
         }
 
     private fun vehicleFromJson(json: JSONObject): VehicleProfile? {
@@ -258,8 +305,29 @@ object AppSettings {
                 if (json.has("camera_height_m")) json.getDouble("camera_height_m") else null,
             bumperOffsetMeters =
                 json.optDouble("bumper_offset_m", DEFAULT_BUMPER_OFFSET_M)
-                    .coerceIn(0.0, MAX_BUMPER_OFFSET_M)
+                    .coerceIn(0.0, MAX_BUMPER_OFFSET_M),
+            horizonOffsetPx =
+                if (json.has("horizon_offset_px")) json.getDouble("horizon_offset_px") else null,
+            horizonLandscape =
+                if (json.has("horizon_landscape")) json.getBoolean("horizon_landscape") else null,
+            referenceHeightMeters =
+                if (json.has("reference_height_m")) json.getDouble("reference_height_m") else null
         )
+    }
+
+    /** value = null: xoá hiệu chỉnh, quay về tiêu cự mặc định. */
+    fun updateCalibratedFocalPx(value: Double?) {
+        require(value == null || value > 0.0) { "Tiêu cự phải lớn hơn 0" }
+
+        calibratedFocalPx = value
+
+        prefs?.edit()?.apply {
+            if (value == null) {
+                remove(KEY_FOCAL_LENGTH_PX)
+            } else {
+                putFloat(KEY_FOCAL_LENGTH_PX, value.toFloat())
+            }
+        }?.apply()
     }
 
     fun updateThemeMode(value: ThemeMode) {

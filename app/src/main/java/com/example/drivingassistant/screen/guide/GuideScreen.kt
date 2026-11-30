@@ -46,8 +46,10 @@ private val GuideSections = listOf(
         points = listOf(
             "Đăng nhập tài khoản, cho phép ứng dụng dùng Camera và Vị trí (để nhận diện và đo " +
                     "tốc độ bằng GPS).",
-            "Ở Trang chủ, thêm xe của bạn và nhập khoảng cách camera → mũi xe: đo ngang từ " +
-                    "điện thoại tới mũi xe. Khoảng cách và cảnh báo được tính tới mũi xe của bạn.",
+            "Ở Trang chủ, thêm xe của bạn và nhập hai thông số:\n" +
+                    "• Chiều cao camera: đo từ mặt đường lên tới điện thoại đặt trên giá.\n" +
+                    "• Camera → mũi xe: đo ngang từ điện thoại tới mũi xe. Khoảng cách và " +
+                    "cảnh báo được tính tới mũi xe của bạn.",
             "Nếu có nhiều xe, chọn đúng xe đang đi trước khi bắt đầu hành trình."
         )
     ),

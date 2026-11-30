@@ -51,7 +51,7 @@ private val CardShape = RoundedCornerShape(20.dp)
 
 /**
  * Mục "Xe của tôi" ở Trang chủ: chọn xe sẽ lái, thêm/sửa/xoá xe.
- * Thông số mỗi xe (khoảng cách camera → mũi xe) nhập 1 lần ở đây;
+ * Thông số mỗi xe (chiều cao camera, khoảng cách camera → mũi xe) nhập 1 lần ở đây;
  * màn lái xe tự dùng thông số của xe đang chọn, không hỏi lại.
  */
 @Composable
@@ -97,8 +97,8 @@ internal fun VehicleSection(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Chưa có xe nào. Thêm xe và nhập khoảng cách từ camera tới mũi xe " +
-                            "để cảnh báo va chạm tính đúng tới mũi xe.",
+                    text = "Chưa có xe nào. Thêm xe và nhập chiều cao camera, khoảng cách " +
+                            "tới mũi xe để cảnh báo va chạm chính xác hơn.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -195,6 +195,8 @@ private fun VehicleCard(
 }
 
 
+
+
 /**
  * Thêm xe (vehicle = null) hoặc sửa xe. Bấm Lưu là lưu và chọn luôn xe đó.
  */
@@ -204,6 +206,10 @@ private fun VehicleDialog(
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf(vehicle?.name ?: "") }
+
+    var cameraHeightText by remember {
+        mutableStateOf(vehicle?.cameraHeightMeters?.let(::metersText) ?: "")
+    }
 
     var bumperText by remember {
         mutableStateOf(
@@ -215,10 +221,13 @@ private fun VehicleDialog(
     var confirmDelete by remember { mutableStateOf(false) }
 
     fun save() {
+        val cameraHeight = VehicleProfile.parseMeters(cameraHeightText)
         val bumper = VehicleProfile.parseMeters(bumperText)
 
         error = VehicleProfile.validate(
             name = name,
+            cameraHeightMeters = cameraHeight,
+            cameraHeightBlank = cameraHeightText.isBlank(),
             bumperOffsetMeters = bumper
         )
 
@@ -227,9 +236,9 @@ private fun VehicleDialog(
         }
 
         if (vehicle == null) {
-            AppSettings.addVehicle(name, bumper)
+            AppSettings.addVehicle(name, cameraHeight, bumper)
         } else {
-            AppSettings.updateVehicle(vehicle.id, name, bumper)
+            AppSettings.updateVehicle(vehicle.id, name, cameraHeight, bumper)
             AppSettings.selectVehicle(vehicle.id)
         }
 
@@ -248,6 +257,21 @@ private fun VehicleDialog(
                     placeholder = { Text("VD: Vios trắng, xe công ty") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = cameraHeightText,
+                    onValueChange = { cameraHeightText = it; error = null },
+                    label = { Text("Chiều cao camera (m)") },
+                    supportingText = {
+                        Text("Đo từ mặt đường lên tới điện thoại đặt trên giá")
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Next
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -322,8 +346,13 @@ private fun VehicleDialog(
 }
 
 
-private fun vehicleSummary(vehicle: VehicleProfile): String =
-    "Camera → mũi xe ${metersText(vehicle.bumperOffsetMeters)} m"
+private fun vehicleSummary(vehicle: VehicleProfile): String {
+    val camera =
+        vehicle.cameraHeightMeters?.let { "Camera cao ${metersText(it)} m" }
+            ?: "Chưa nhập chiều cao camera"
+
+    return "$camera · Mũi xe ${metersText(vehicle.bumperOffsetMeters)} m"
+}
 
 private fun metersText(value: Double): String =
     String.format(VietnameseLocale, "%.2f", value)

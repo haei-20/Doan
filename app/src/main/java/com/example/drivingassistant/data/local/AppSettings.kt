@@ -43,7 +43,7 @@ object AppSettings {
 
     private var prefs: SharedPreferences? = null
 
-    // Các xe của người dùng, mỗi xe một bộ thông số (khoảng cách camera → mũi xe)
+    // Các xe của người dùng, mỗi xe một bộ thông số (chiều cao camera, mũi xe)
     var vehicles by mutableStateOf<List<VehicleProfile>>(emptyList())
         private set
 
@@ -105,11 +105,13 @@ object AppSettings {
     /** Thêm xe mới và chọn luôn xe đó. */
     fun addVehicle(
         name: String,
+        cameraHeightMeters: Double?,
         bumperOffsetMeters: Double
     ): VehicleProfile {
         val vehicle = VehicleProfile(
             id = UUID.randomUUID().toString(),
             name = name.trim(),
+            cameraHeightMeters = cameraHeightMeters,
             bumperOffsetMeters = bumperOffsetMeters
         )
 
@@ -123,11 +125,12 @@ object AppSettings {
     fun updateVehicle(
         id: String,
         name: String,
+        cameraHeightMeters: Double?,
         bumperOffsetMeters: Double
     ) {
         val vehicle = vehicles.firstOrNull { it.id == id } ?: return
 
-        replaceVehicle(vehicle.edited(name, bumperOffsetMeters))
+        replaceVehicle(vehicle.edited(name, cameraHeightMeters, bumperOffsetMeters))
     }
 
     /** Xoá xe; xoá đúng xe đang chọn thì chọn xe đầu tiên còn lại. */
@@ -182,7 +185,7 @@ object AppSettings {
     }
 
     /**
-     * Bản cũ lưu 1 bộ thông số chung cho cả app.
+     * Bản cũ lưu 1 bộ chiều cao camera, mũi xe chung cho cả app.
      * Lần đầu mở bản mới: chuyển bộ đó thành xe "Xe của tôi" để không mất thông số.
      */
     private fun migrateLegacySettings(preferences: SharedPreferences) {
@@ -194,6 +197,13 @@ object AppSettings {
             val vehicle = VehicleProfile(
                 id = UUID.randomUUID().toString(),
                 name = LEGACY_VEHICLE_NAME,
+                cameraHeightMeters =
+                    if (preferences.contains(LEGACY_KEY_CAMERA_HEIGHT_M)) {
+                        preferences.getFloat(LEGACY_KEY_CAMERA_HEIGHT_M, 0f).toDouble()
+                            .takeIf { it > 0.0 }
+                    } else {
+                        null
+                    },
                 bumperOffsetMeters =
                     preferences.getFloat(
                         LEGACY_KEY_BUMPER_OFFSET_M,
@@ -234,6 +244,7 @@ object AppSettings {
         JSONObject().apply {
             put("id", vehicle.id)
             put("name", vehicle.name)
+            vehicle.cameraHeightMeters?.let { put("camera_height_m", it) }
             put("bumper_offset_m", vehicle.bumperOffsetMeters)
         }
 
@@ -243,6 +254,8 @@ object AppSettings {
         return VehicleProfile(
             id = id,
             name = json.optString("name").ifBlank { LEGACY_VEHICLE_NAME },
+            cameraHeightMeters =
+                if (json.has("camera_height_m")) json.getDouble("camera_height_m") else null,
             bumperOffsetMeters =
                 json.optDouble("bumper_offset_m", DEFAULT_BUMPER_OFFSET_M)
                     .coerceIn(0.0, MAX_BUMPER_OFFSET_M)

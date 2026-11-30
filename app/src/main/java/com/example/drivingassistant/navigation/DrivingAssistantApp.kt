@@ -266,6 +266,12 @@ fun DrivingAssistantApp() {
                         }
                     },
 
+                    onOpenCalibration = {
+                        navController.navigate(Routes.CALIBRATION) {
+                            launchSingleTop = true
+                        }
+                    },
+
                     modifier = screenModifier
                 )
             }

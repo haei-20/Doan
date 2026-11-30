@@ -46,10 +46,8 @@ private val GuideSections = listOf(
         points = listOf(
             "Đăng nhập tài khoản, cho phép ứng dụng dùng Camera và Vị trí (để nhận diện và đo " +
                     "tốc độ bằng GPS).",
-            "Ở Trang chủ, thêm xe của bạn và nhập hai thông số:\n" +
-                    "• Chiều cao camera: từ mặt đường tới điện thoại trên giá, thường 1,1–1,4 m.\n" +
-                    "• Camera → mũi xe: đo ngang từ điện thoại tới cản trước, xe con thường " +
-                    "1,8–2,3 m. Khoảng cách và cảnh báo được tính tới mũi xe của bạn.",
+            "Ở Trang chủ, thêm xe của bạn và nhập khoảng cách camera → mũi xe: đo ngang từ " +
+                    "điện thoại tới mũi xe. Khoảng cách và cảnh báo được tính tới mũi xe của bạn.",
             "Nếu có nhiều xe, chọn đúng xe đang đi trước khi bắt đầu hành trình."
         )
     ),
@@ -58,21 +56,33 @@ private val GuideSections = listOf(
         points = listOf(
             "Dùng giá đỡ cố định, đặt điện thoại nằm ngang, camera sau nhìn thẳng ra phía trước.",
             "Không để cần gạt nước, nắp capô, đồ trên taplo hay miếng dán che camera.",
-            "Giữ đúng một vị trí và góc gắn. Nếu đổi giá hoặc đổi góc, hãy hiệu chỉnh lại."
+            "Giữ đúng một vị trí và góc gắn. Nếu dùng cách tính bằng đường chân trời mà đổi " +
+                    "giá hoặc đổi góc, hãy hiệu chỉnh lại."
         )
     ),
     GuideSection(
-        title = "Hiệu chỉnh camera (mỗi xe một lần)",
-        intro = "Hiệu chỉnh giúp ứng dụng biết camera đặt cao bao nhiêu và nhìn theo góc nào, " +
-                "để đo chiều cao từng xe phía trước và tính khoảng cách chính xác hơn. Thông số " +
-                "này lưu riêng cho xe đang chọn.",
+        title = "Cách tính khoảng cách",
+        intro = "Chọn trong Cài đặt → Cách tính khoảng cách. Cả hai cách đều tính khoảng cách " +
+                "từ chiều cao khung xe trên ảnh; khác nhau ở chiều cao thật của xe phía trước.",
+        points = listOf(
+            "Chiều cao trung bình theo loại xe (mặc định): dùng ngay, không cần hiệu chỉnh. Có " +
+                    "thể lệch với xe hoặc người cao, thấp khác mức trung bình.",
+            "Đường chân trời: đo chiều cao riêng của từng xe phía trước nên chính xác hơn, nhưng " +
+                    "cần hiệu chỉnh mỗi xe một lần. Xe chưa hiệu chỉnh thì ứng dụng tạm dùng " +
+                    "chiều cao trung bình."
+        )
+    ),
+    GuideSection(
+        title = "Hiệu chỉnh camera (chỉ cho cách đường chân trời)",
+        intro = "Hiệu chỉnh giúp ứng dụng biết camera đặt cao bao nhiêu và nhìn theo góc nào. " +
+                "Thông số lưu riêng cho từng xe.",
         points = listOf(
             "Gắn điện thoại lên giá như khi lái, đỗ xe ở chỗ đường bằng phẳng.",
             "Có một ô tô khác đỗ phía trước, nằm trọn trong khung hình (không bị cắt ở mép trên " +
                     "hoặc dưới).",
-            "Ở Trang chủ, bấm biểu tượng sửa của xe, nhập chiều cao xe mẫu (để trống nếu không " +
-                    "biết) rồi chọn \"Lưu và hiệu chỉnh camera\". Chờ khung xe mẫu hiện rồi bấm " +
-                    "Hiệu chỉnh.",
+            "Mở màn Hiệu chỉnh từ Cài đặt hoặc từ thẻ xe ở Trang chủ. Nhập chiều cao camera (từ " +
+                    "mặt đường tới điện thoại) và chiều cao xe mẫu (để trống nếu không biết), chờ " +
+                    "khung xe mẫu hiện rồi bấm Hiệu chỉnh.",
             "Tiêu cự camera được ứng dụng tự đọc từ điện thoại. Chỉ khi máy không cung cấp, màn " +
                     "hình mới hỏi thêm khoảng cách đã đo tới xe mẫu."
         )
@@ -117,7 +127,9 @@ private val GuideSections = listOf(
     GuideSection(
         title = "Gặp vấn đề?",
         points = listOf(
-            "Khoảng cách lệch nhiều: kiểm tra chiều cao camera, góc gắn, rồi hiệu chỉnh lại.",
+            "Khoảng cách lệch nhiều: kiểm tra khoảng cách camera → mũi xe, camera nhìn thẳng " +
+                    "ra đường. Dùng cách đường chân trời thì kiểm tra chiều cao camera rồi hiệu " +
+                    "chỉnh lại.",
             "\"Tín hiệu GPS yếu\": đi ra chỗ thoáng, bật Vị trí chính xác cho ứng dụng.",
             "Không nhận biển hay xe: lau camera, kiểm tra camera không bị che và nhìn thẳng " +
                     "ra đường.",

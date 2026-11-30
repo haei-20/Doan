@@ -30,18 +30,8 @@ class VehicleProfileTest {
     }
 
     @Test
-    fun editingCameraHeightClearsHorizon() {
-        // Đường chân trời tính từ chiều cao camera lúc hiệu chỉnh, đổi chiều cao thì không còn đúng
-        val edited = calibrated.edited("Vios", 1.25, 2.1)
-
-        assertEquals(1.25, edited.cameraHeightMeters!!, 1e-9)
-        assertNull(edited.horizonOffsetPx)
-        assertFalse(edited.isCalibrated)
-    }
-
-    @Test
-    fun editingNameOrBumperKeepsHorizon() {
-        val edited = calibrated.edited("  Vios trắng ", 1.3, 2.3)
+    fun editingNameOrBumperKeepsCalibration() {
+        val edited = calibrated.edited("  Vios trắng ", 2.3)
 
         assertEquals("Vios trắng", edited.name)
         assertEquals(2.3, edited.bumperOffsetMeters, 1e-9)
@@ -49,52 +39,49 @@ class VehicleProfileTest {
     }
 
     @Test
-    fun withGeometryStoresAndClearsCalibration() {
-        val fresh = calibrated.copy(horizonOffsetPx = null, horizonLandscape = null)
+    fun calibratedStoresHeightsAndHorizon() {
+        val fresh = VehicleProfile("v2", "Morning", null, 1.9)
+        assertFalse(fresh.isCalibrated)
 
-        val saved = fresh.withGeometry(CameraGeometry(1.3, 12.0, true))
-        assertNotNull(saved.cameraGeometry)
-        assertEquals(12.0, saved.horizonOffsetPx!!, 1e-9)
+        val saved = fresh.calibrated(1.25, 1.5, CameraGeometry(1.25, 12.0, true))
 
-        val cleared = saved.withGeometry(null)
+        assertEquals(CameraGeometry(1.25, 12.0, true), saved.cameraGeometry)
+        assertEquals(1.5, saved.referenceHeightMeters!!, 1e-9)
+        assertEquals(1.9, saved.bumperOffsetMeters, 1e-9)
+    }
+
+    @Test
+    fun withoutCalibrationKeepsEnteredHeights() {
+        val cleared = calibrated.copy(referenceHeightMeters = 1.5).withoutCalibration()
+
         assertNull(cleared.cameraGeometry)
-        // Xoá hiệu chỉnh không xoá chiều cao camera người dùng đã nhập
+        // Giữ số đã nhập để lần hiệu chỉnh sau điền sẵn
         assertEquals(1.3, cleared.cameraHeightMeters!!, 1e-9)
+        assertEquals(1.5, cleared.referenceHeightMeters!!, 1e-9)
     }
 
     @Test
-    fun validateInput() {
-        assertNull(VehicleProfile.validate("Vios", 1.3, false, 2.0))
-        assertNull(VehicleProfile.validate("Vios", null, true, 2.0))
+    fun validateVehicleInput() {
+        assertNull(VehicleProfile.validate("Vios", 2.0))
 
-        assertEquals("Vui lòng nhập tên xe", VehicleProfile.validate("  ", 1.3, false, 2.0))
-        assertNotNull(VehicleProfile.validate("Vios", null, false, 2.0)) // nhập chữ ở ô chiều cao
-        assertNotNull(VehicleProfile.validate("Vios", 0.2, false, 2.0))
-        assertNotNull(VehicleProfile.validate("Vios", 1.3, false, null))
-        assertNotNull(VehicleProfile.validate("Vios", 1.3, false, 6.0))
-        assertNotNull(VehicleProfile.validate("x".repeat(41), 1.3, false, 2.0))
+        assertEquals("Vui lòng nhập tên xe", VehicleProfile.validate("  ", 2.0))
+        assertNotNull(VehicleProfile.validate("Vios", null))
+        assertNotNull(VehicleProfile.validate("Vios", 6.0))
+        assertNotNull(VehicleProfile.validate("x".repeat(41), 2.0))
     }
 
     @Test
-    fun editingReferenceHeightClearsHorizon() {
-        // Đường chân trời tính từ chiều cao xe mẫu lúc hiệu chỉnh
-        val withReference = calibrated.copy(referenceHeightMeters = 1.5)
+    fun validateCalibrationInput() {
+        assertNull(VehicleProfile.validateCalibration(1.3, null, true))
+        assertNull(VehicleProfile.validateCalibration(1.3, 1.5, false))
 
-        assertTrue(withReference.edited("Vios", 1.3, 2.1, 1.5).isCalibrated)
+        // Chiều cao camera bắt buộc
+        assertNotNull(VehicleProfile.validateCalibration(null, null, true))
+        assertNotNull(VehicleProfile.validateCalibration(0.2, null, true))
 
-        val edited = withReference.edited("Vios", 1.3, 2.1, 1.45)
-        assertEquals(1.45, edited.referenceHeightMeters!!, 1e-9)
-        assertFalse(edited.isCalibrated)
-    }
-
-    @Test
-    fun validateReferenceHeight() {
-        assertNull(VehicleProfile.validate("Vios", 1.3, false, 2.0, null, true))
-        assertNull(VehicleProfile.validate("Vios", 1.3, false, 2.0, 1.5, false))
-
-        assertNotNull(VehicleProfile.validate("Vios", 1.3, false, 2.0, null, false)) // nhập chữ
-        assertNotNull(VehicleProfile.validate("Vios", 1.3, false, 2.0, 0.3, false))
-        assertNotNull(VehicleProfile.validate("Vios", 1.3, false, 2.0, 6.0, false))
+        assertNotNull(VehicleProfile.validateCalibration(1.3, null, false)) // nhập chữ
+        assertNotNull(VehicleProfile.validateCalibration(1.3, 0.3, false))
+        assertNotNull(VehicleProfile.validateCalibration(1.3, 6.0, false))
     }
 
     @Test

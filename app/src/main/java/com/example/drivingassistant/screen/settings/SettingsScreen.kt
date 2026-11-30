@@ -15,9 +15,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -27,14 +29,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.drivingassistant.data.local.AppSettings
+import com.example.drivingassistant.data.local.DistanceMethod
 import com.example.drivingassistant.data.local.ThemeMode
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
+import com.example.drivingassistant.ui.theme.StatusAttention
+import com.example.drivingassistant.ui.theme.StatusGood
 
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenGuide: () -> Unit,
+    onOpenCalibration: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -106,6 +112,8 @@ fun SettingsScreen(
                     }
                 }
 
+                DistanceMethodSection(onOpenCalibration = onOpenCalibration)
+
                 SectionCard(
                     title = "Trợ giúp",
                     contentPadding = 8.dp
@@ -118,6 +126,144 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+
+/**
+ * Chọn cách ước lượng khoảng cách. Cách đường chân trời cần hiệu chỉnh cho xe đang chọn,
+ * nên khi chọn cách này hiện luôn trạng thái hiệu chỉnh và nút mở màn Hiệu chỉnh.
+ */
+@Composable
+private fun DistanceMethodSection(
+    onOpenCalibration: () -> Unit
+) {
+    val method = AppSettings.distanceMethod
+    val vehicle = AppSettings.activeVehicle
+
+    SectionCard(
+        title = "Cách tính khoảng cách",
+        contentPadding = 8.dp
+    ) {
+        Column {
+            DescribedOption(
+                title = "Chiều cao trung bình theo loại xe",
+                description = "Mặc định, không cần hiệu chỉnh. Có thể lệch với xe hoặc người " +
+                        "cao, thấp khác mức trung bình.",
+                selected = method == DistanceMethod.CLASS_AVERAGE,
+                onSelect = { AppSettings.updateDistanceMethod(DistanceMethod.CLASS_AVERAGE) }
+            )
+
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            DescribedOption(
+                title = "Đường chân trời (cần hiệu chỉnh)",
+                description = "Đo chiều cao riêng của từng xe phía trước. Cần hiệu chỉnh mỗi " +
+                        "xe một lần với một ô tô đỗ phía trước.",
+                selected = method == DistanceMethod.HORIZON,
+                onSelect = { AppSettings.updateDistanceMethod(DistanceMethod.HORIZON) }
+            )
+
+            if (method == DistanceMethod.HORIZON) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when {
+                        vehicle == null ->
+                            Text(
+                                text = "Chưa có xe. Thêm xe ở Trang chủ rồi quay lại hiệu chỉnh.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = StatusAttention
+                            )
+
+                        vehicle.isCalibrated -> {
+                            Text(
+                                text = "✓ Xe \"${vehicle.name}\" đã hiệu chỉnh.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = StatusGood
+                            )
+
+                            OutlinedButton(
+                                onClick = onOpenCalibration,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Text("Hiệu chỉnh lại")
+                            }
+                        }
+
+                        else -> {
+                            Text(
+                                text = "Xe \"${vehicle.name}\" chưa hiệu chỉnh. Khi lái sẽ tạm " +
+                                        "dùng chiều cao trung bình cho tới khi hiệu chỉnh xong.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = StatusAttention
+                            )
+
+                            Button(
+                                onClick = onOpenCalibration,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Text("Hiệu chỉnh ngay")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun DescribedOption(
+    title: String,
+    description: String,
+    selected: Boolean,
+    onSelect: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .selectable(
+                selected = selected,
+                onClick = onSelect,
+                role = Role.RadioButton
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge
+            )
+
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        RadioButton(
+            selected = selected,
+            onClick = null
+        )
     }
 }
 

@@ -67,6 +67,14 @@ fun formatDecimal(value: Double?, digits: Int = 1): String =
     if (value == null) "--" else String.format(vietnamese, "%.${digits}f", value)
 
 /**
+ * Số mét tới cm, bỏ số 0 thừa: 1,3 · 1,25 · 2.
+ */
+fun formatMeters(value: Double): String =
+    formatDecimal(value, digits = 2)
+        .trimEnd('0')
+        .trimEnd(',')
+
+/**
  * "45 phút", "1 giờ 05 phút", "< 1 phút".
  */
 fun formatDuration(duration: Duration?): String {

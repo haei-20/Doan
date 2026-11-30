@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.example.drivingassistant.collision.CameraGeometry
+import com.example.drivingassistant.collision.DistanceMethod
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -25,7 +27,8 @@ object AppSettings {
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_VOICE_ALERTS = "voice_alerts"
     private const val KEY_SHOW_DETECTIONS = "show_detections"
-    // Tiêu cự hiệu chỉnh của bản cũ (màn Hiệu chỉnh đã bỏ); chỉ dùng để xoá giá trị cũ
+    private const val KEY_DISTANCE_METHOD = "distance_method"
+    // Tiêu cự hiệu chỉnh của bản cũ; chỉ dùng để xoá giá trị cũ
     private const val LEGACY_KEY_FOCAL_LENGTH_PX = "focal_length_px"
     private const val KEY_VEHICLES = "vehicles"
     private const val KEY_ACTIVE_VEHICLE_ID = "active_vehicle_id"
@@ -43,11 +46,11 @@ object AppSettings {
 
     private var prefs: SharedPreferences? = null
 
-    // Các xe của người dùng, mỗi xe một bộ thông số (khoảng cách camera → mũi xe)
+    // Các xe của người dùng, mỗi xe một bộ thông số (mũi xe, hiệu chỉnh camera)
     var vehicles by mutableStateOf<List<VehicleProfile>>(emptyList())
         private set
 
-    // Xe đang chọn ở Trang chủ; màn lái xe dùng thông số của xe này
+    // Xe đang chọn ở Trang chủ; màn lái xe và màn Hiệu chỉnh dùng thông số của xe này
     var activeVehicleId by mutableStateOf<String?>(null)
         private set
 
@@ -58,6 +61,18 @@ object AppSettings {
     // cách, TTC tới mũi xe = khoảng cách từ camera − giá trị này
     val bumperOffsetMeters: Double
         get() = activeVehicle?.bumperOffsetMeters ?: DEFAULT_BUMPER_OFFSET_M
+
+    // Cách tính khoảng cách
+    var distanceMethod by mutableStateOf(DistanceMethod.DEFAULT)
+        private set
+
+    // Vị trí camera dùng khi lái. null: đang chọn cách theo loại vật, hoặc xe đang chọn
+    // chưa hiệu chỉnh nên vẫn phải tính theo loại vật
+    val cameraGeometry: CameraGeometry?
+        get() = when (distanceMethod) {
+            DistanceMethod.CLASS_HEIGHT -> null
+            DistanceMethod.OBJECT_HEIGHT -> activeVehicle?.cameraGeometry
+        }
 
     var themeMode by mutableStateOf(ThemeMode.SYSTEM)
         private set
@@ -91,6 +106,9 @@ object AppSettings {
         voiceAlerts = preferences.getBoolean(KEY_VOICE_ALERTS, true)
         showDetections = preferences.getBoolean(KEY_SHOW_DETECTIONS, true)
 
+        distanceMethod =
+            DistanceMethod.fromName(preferences.getString(KEY_DISTANCE_METHOD, null))
+
         // Tiêu cự giờ lấy từ thông số camera của máy, bỏ giá trị hiệu chỉnh cũ
         if (preferences.contains(LEGACY_KEY_FOCAL_LENGTH_PX)) {
             preferences.edit().remove(LEGACY_KEY_FOCAL_LENGTH_PX).apply()
@@ -105,12 +123,16 @@ object AppSettings {
     /** Thêm xe mới và chọn luôn xe đó. */
     fun addVehicle(
         name: String,
-        bumperOffsetMeters: Double
+        bumperOffsetMeters: Double,
+        cameraHeightMeters: Double? = null,
+        referenceHeightMeters: Double? = null
     ): VehicleProfile {
         val vehicle = VehicleProfile(
             id = UUID.randomUUID().toString(),
             name = name.trim(),
-            bumperOffsetMeters = bumperOffsetMeters
+            bumperOffsetMeters = bumperOffsetMeters,
+            cameraHeightMeters = cameraHeightMeters,
+            referenceHeightMeters = referenceHeightMeters
         )
 
         vehicles = vehicles + vehicle
@@ -123,11 +145,25 @@ object AppSettings {
     fun updateVehicle(
         id: String,
         name: String,
-        bumperOffsetMeters: Double
+        bumperOffsetMeters: Double,
+        cameraHeightMeters: Double?,
+        referenceHeightMeters: Double?
     ) {
         val vehicle = vehicles.firstOrNull { it.id == id } ?: return
 
-        replaceVehicle(vehicle.edited(name, bumperOffsetMeters))
+        replaceVehicle(
+            vehicle.edited(name, bumperOffsetMeters, cameraHeightMeters, referenceHeightMeters)
+        )
+    }
+
+    /**
+     * Lưu kết quả hiệu chỉnh cho xe đang chọn; null = xoá, xe đó quay về tính theo loại vật.
+     * Chưa chọn xe thì không có chỗ lưu, bỏ qua.
+     */
+    fun updateCameraGeometry(value: CameraGeometry?) {
+        val vehicle = activeVehicle ?: return
+
+        replaceVehicle(vehicle.withGeometry(value))
     }
 
     /** Xoá xe; xoá đúng xe đang chọn thì chọn xe đầu tiên còn lại. */
@@ -235,6 +271,10 @@ object AppSettings {
             put("id", vehicle.id)
             put("name", vehicle.name)
             put("bumper_offset_m", vehicle.bumperOffsetMeters)
+            vehicle.cameraHeightMeters?.let { put("camera_height_m", it) }
+            vehicle.referenceHeightMeters?.let { put("reference_height_m", it) }
+            vehicle.horizonOffsetPx?.let { put("horizon_offset_px", it) }
+            vehicle.horizonLandscape?.let { put("horizon_landscape", it) }
         }
 
     private fun vehicleFromJson(json: JSONObject): VehicleProfile? {
@@ -245,8 +285,23 @@ object AppSettings {
             name = json.optString("name").ifBlank { LEGACY_VEHICLE_NAME },
             bumperOffsetMeters =
                 json.optDouble("bumper_offset_m", DEFAULT_BUMPER_OFFSET_M)
-                    .coerceIn(0.0, MAX_BUMPER_OFFSET_M)
+                    .coerceIn(0.0, MAX_BUMPER_OFFSET_M),
+            cameraHeightMeters =
+                json.optDouble("camera_height_m")
+                    .takeIf { it in VehicleProfile.CAMERA_HEIGHT_RANGE_M },
+            referenceHeightMeters =
+                json.optDouble("reference_height_m")
+                    .takeIf { it in VehicleProfile.REFERENCE_HEIGHT_RANGE_M },
+            horizonOffsetPx =
+                json.optDouble("horizon_offset_px").takeIf { it.isFinite() },
+            horizonLandscape =
+                if (json.has("horizon_landscape")) json.optBoolean("horizon_landscape") else null
         )
+    }
+
+    fun updateDistanceMethod(value: DistanceMethod) {
+        distanceMethod = value
+        prefs?.edit()?.putString(KEY_DISTANCE_METHOD, value.name)?.apply()
     }
 
     fun updateThemeMode(value: ThemeMode) {

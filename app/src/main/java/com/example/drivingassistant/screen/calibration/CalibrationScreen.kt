@@ -45,6 +45,7 @@ import com.example.drivingassistant.collision.HeightMeasurement
 import com.example.drivingassistant.collision.VehicleFrame
 import com.example.drivingassistant.collision.selectCalibrationTarget
 import com.example.drivingassistant.data.local.AppSettings
+import com.example.drivingassistant.data.local.VehicleProfile
 import com.example.drivingassistant.detection.VehicleAnalyzer
 import com.example.drivingassistant.ui.LockLandscapeOrientation
 import com.example.drivingassistant.ui.components.ScreenHeader
@@ -67,13 +68,14 @@ private const val MIN_CALIBRATION_FRAMES = 3
 private val VietnameseLocale = Locale.forLanguageTag("vi")
 
 /**
- * Hiệu chỉnh tiêu cự camera: đỗ 1 xe ở khoảng cách đã đo, app lấy chiều cao hộp của xe
- * trung bình qua vài khung hình rồi suy ra f = d × h / H và lưu lại. H là chiều cao thật
- * của xe mẫu nếu người dùng nhập, không thì H trung bình của lớp.
+ * Hiệu chỉnh cho cách tính khoảng cách bằng đường chân trời
+ * ([com.example.drivingassistant.data.local.DistanceMethod.HORIZON]), cho xe đang chọn.
  *
- * Xe đang chọn ở Trang chủ có chiều cao camera thì cùng lúc hiệu chỉnh đường chân trời
- * ([CameraGeometry]) và lưu vào hồ sơ xe đó, để app đo chiều cao thật của từng đối tượng
- * thay H của lớp. Chiều cao camera và khoảng cách tới mũi xe nhập ở Trang chủ, không ở đây.
+ * Người dùng nhập chiều cao camera (bắt buộc) và chiều cao xe mẫu (để trống thì dùng H
+ * trung bình của loại xe), đỗ 1 ô tô phía trước rồi bấm Hiệu chỉnh. App lấy chiều cao và
+ * đáy hộp của xe mẫu trung bình qua vài khung hình, tính đường chân trời ([CameraGeometry])
+ * và lưu vào hồ sơ xe. Máy không báo tiêu cự thì hỏi thêm khoảng cách đã đo tới xe mẫu để
+ * suy ra f = d × h / H.
  * Dùng 1 VehicleAnalyzer riêng (tốc độ xe 0), không chạy nhánh biển báo.
  */
 @Composable
@@ -114,6 +116,15 @@ fun CalibrationScreen(
     var modelError by remember { mutableStateOf<String?>(null) }
 
     var distanceText by remember { mutableStateOf(DEFAULT_KNOWN_DISTANCE_TEXT) }
+
+    // Điền sẵn số đã dùng ở lần hiệu chỉnh trước của xe này
+    var cameraHeightText by remember {
+        mutableStateOf(AppSettings.activeVehicle?.cameraHeightMeters?.let(::metersText) ?: "")
+    }
+
+    var referenceHeightText by remember {
+        mutableStateOf(AppSettings.activeVehicle?.referenceHeightMeters?.let(::metersText) ?: "")
+    }
     var resultMessage by remember { mutableStateOf<ResultMessage?>(null) }
 
     val averager = remember { BoxHeightAverager() }
@@ -126,7 +137,8 @@ fun CalibrationScreen(
 
             egoSpeedKmh = { 0f },
 
-            // Đọc giá trị đã lưu để khoảng cách trực tiếp đổi ngay sau khi hiệu chỉnh
+            // Luôn dùng hiệu chỉnh đã lưu (bất kể cách tính đang chọn) để khoảng cách trên
+            // khung xe đổi ngay sau khi hiệu chỉnh, người dùng tự kiểm tra được
             calibratedFocalPx = { AppSettings.calibratedFocalPx },
 
             cameraGeometry = { AppSettings.cameraGeometry },
@@ -164,8 +176,27 @@ fun CalibrationScreen(
 
     fun calibrate() {
 
-        val knownDistance =
-            distanceText.trim().replace(',', '.').toDoubleOrNull()
+        if (AppSettings.activeVehicle == null) {
+            resultMessage = ResultMessage("Chưa chọn xe. Thêm xe ở Trang chủ.", isError = true)
+            return
+        }
+
+        val cameraHeight = VehicleProfile.parseMeters(cameraHeightText)
+        val referenceHeight = VehicleProfile.parseMeters(referenceHeightText)
+
+        val inputError =
+            VehicleProfile.validateCalibration(
+                cameraHeightMeters = cameraHeight,
+                referenceHeightMeters = referenceHeight,
+                referenceHeightBlank = referenceHeightText.isBlank()
+            )
+
+        if (inputError != null || cameraHeight == null) {
+            resultMessage = ResultMessage(inputError ?: "Nhập chiều cao camera", isError = true)
+            return
+        }
+
+        val knownDistance = VehicleProfile.parseMeters(distanceText)
 
         if (
             !deviceFocalInUse &&
@@ -174,23 +205,8 @@ fun CalibrationScreen(
                     knownDistance > MAX_KNOWN_DISTANCE_M)
         ) {
             resultMessage = ResultMessage(
-                "Nhập khoảng cách từ ${MIN_KNOWN_DISTANCE_M.roundToInt()} " +
+                "Nhập khoảng cách tới xe mẫu từ ${MIN_KNOWN_DISTANCE_M.roundToInt()} " +
                         "đến ${MAX_KNOWN_DISTANCE_M.roundToInt()} m",
-                isError = true
-            )
-            return
-        }
-
-        // Chiều cao xe mẫu nhập ở hồ sơ xe (Trang chủ); để trống thì dùng H trung bình của lớp
-        val vehicleHeight = AppSettings.activeVehicle?.referenceHeightMeters
-
-        // Chiều cao camera của xe đang chọn (nhập ở Trang chủ); chưa có thì chỉ hiệu chỉnh tiêu cự
-        val cameraHeight = AppSettings.activeVehicle?.cameraHeightMeters
-
-        if (deviceFocalInUse && cameraHeight == null) {
-            resultMessage = ResultMessage(
-                "Tiêu cự đã lấy từ máy, chỉ còn hiệu chỉnh vị trí camera: hãy chọn xe và " +
-                        "nhập chiều cao camera ở Trang chủ",
                 isError = true
             )
             return
@@ -230,9 +246,29 @@ fun CalibrationScreen(
                     return
                 }
 
-                val realHeight = vehicleHeight ?: target.vehicleClass.realHeightMeters
+                val realHeight = referenceHeight ?: target.vehicleClass.realHeightMeters
 
-                // null: dùng tiêu cự máy báo, không tính tiêu cự từ khoảng cách
+                val geometry =
+                    CameraGeometry.fromCalibration(
+                        boxBottomPx = measurement.averageBottomPx,
+                        boxHeightPx = measurement.averagePx,
+                        frameWidthPx = frame.frameWidth,
+                        frameHeightPx = frame.frameHeight,
+                        cameraHeightMeters = cameraHeight,
+                        vehicleHeightMeters = realHeight
+                    )
+
+                if (geometry == null) {
+                    resultMessage = ResultMessage(
+                        "Đường chân trời tính ra nằm ngoài khung hình, hãy kiểm tra " +
+                                "chiều cao camera và chiều cao xe mẫu. Chưa lưu gì",
+                        isError = true
+                    )
+                    return
+                }
+
+                // null: dùng tiêu cự máy báo, không tính từ khoảng cách. Dùng tiêu cự máy thì
+                // xoá f hiệu chỉnh cũ để nó không còn được dùng
                 val focal =
                     if (deviceFocalInUse || knownDistance == null) {
                         null
@@ -244,42 +280,12 @@ fun CalibrationScreen(
                         )
                     }
 
-                val geometry =
-                    cameraHeight?.let {
-                        CameraGeometry.fromCalibration(
-                            boxBottomPx = measurement.averageBottomPx,
-                            boxHeightPx = measurement.averagePx,
-                            frameWidthPx = frame.frameWidth,
-                            frameHeightPx = frame.frameHeight,
-                            cameraHeightMeters = it,
-                            vehicleHeightMeters = realHeight
-                        )
-                    }
-
-                if (cameraHeight != null && geometry == null) {
-                    resultMessage = ResultMessage(
-                        "Đường chân trời tính ra nằm ngoài khung hình, hãy kiểm tra " +
-                                "chiều cao camera của xe (sửa ở Trang chủ) và chiều cao xe mẫu. " +
-                                "Chưa lưu gì",
-                        isError = true
-                    )
-                    return
-                }
-
-                // Dùng tiêu cự máy thì xoá f hiệu chỉnh cũ, để nó không còn hiện hay được dùng
                 AppSettings.updateCalibratedFocalPx(focal)
-
-                // Lưu vào xe đang chọn. Xe chưa có chiều cao camera thì xoá đường chân trời
-                // cũ của xe, vì nó gắn với góc gắn điện thoại lúc trước
-                AppSettings.updateCameraGeometry(geometry)
+                AppSettings.saveCalibration(cameraHeight, referenceHeight, geometry)
 
                 resultMessage = ResultMessage(
-                    if (geometry != null) {
-                        "Đã hiệu chỉnh xong"
-                    } else {
-                        "Đã lưu tiêu cự. Nhập chiều cao camera của xe để hiệu chỉnh vị trí camera"
-                    },
-                    isError = geometry == null
+                    "Đã hiệu chỉnh xong. Kiểm tra khoảng cách trên khung xe rồi quay lại.",
+                    isError = false
                 )
             }
         }
@@ -327,24 +333,15 @@ fun CalibrationScreen(
         ) {
             Text(
                 text =
-                    if (deviceFocalInUse) {
-                        "Đỗ một ô tô phía trước, nằm trọn trong khung hình, rồi bấm Hiệu chỉnh."
-                    } else {
-                        "Đỗ một ô tô phía trước, nằm trọn trong khung hình, nhập khoảng cách " +
-                                "tới xe đó rồi bấm Hiệu chỉnh."
-                    },
+                    "Gắn điện thoại lên giá như khi lái, đỗ một ô tô phía trước nằm trọn " +
+                            "trong khung hình, nhập các số đo rồi bấm Hiệu chỉnh.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             // Chỉ hiện khi có vấn đề
             val warning =
-                modelError ?: when {
-                    vehicle == null -> "Chưa chọn xe. Thêm xe ở Trang chủ."
-                    vehicle.cameraHeightMeters == null ->
-                        "Xe chưa có chiều cao camera. Nhập ở Trang chủ."
-                    else -> null
-                }
+                modelError ?: if (vehicle == null) "Chưa chọn xe. Thêm xe ở Trang chủ." else null
 
             if (warning != null) {
                 Text(
@@ -353,6 +350,28 @@ fun CalibrationScreen(
                     color = StatusDanger
                 )
             }
+
+            OutlinedTextField(
+                value = cameraHeightText,
+                onValueChange = { cameraHeightText = it; resultMessage = null },
+                label = { Text("Chiều cao camera (m)") },
+                supportingText = { Text("Từ mặt đường lên tới điện thoại trên giá") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = referenceHeightText,
+                onValueChange = { referenceHeightText = it; resultMessage = null },
+                label = { Text("Chiều cao xe mẫu (m)") },
+                supportingText = {
+                    Text("Từ mặt đường tới nóc ô tô phía trước; để trống nếu không biết")
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
 
             // Chỉ cần khi máy không báo tiêu cự
             if (!deviceFocalInUse) OutlinedTextField(
@@ -376,7 +395,7 @@ fun CalibrationScreen(
             Button(
                 onClick = ::calibrate,
                 // Không có model thì không có khung xe để đo
-                enabled = modelError == null && hasCameraPermission,
+                enabled = modelError == null && hasCameraPermission && vehicle != null,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Hiệu chỉnh")
@@ -385,17 +404,18 @@ fun CalibrationScreen(
             OutlinedButton(
                 onClick = {
                     AppSettings.updateCalibratedFocalPx(null)
-                    AppSettings.updateCameraGeometry(null)
+                    AppSettings.clearCalibration()
 
                     resultMessage = ResultMessage(
-                        "Đã xoá hiệu chỉnh",
+                        "Đã xoá hiệu chỉnh. Khi lái sẽ dùng chiều cao trung bình cho tới " +
+                                "khi hiệu chỉnh lại",
                         isError = false
                     )
                 },
                 enabled = savedFocal != null || savedGeometry != null,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Đặt lại mặc định")
+                Text("Xoá hiệu chỉnh")
             }
         }
     }
@@ -440,3 +460,8 @@ private data class ResultMessage(
     val text: String,
     val isError: Boolean
 )
+
+private fun metersText(value: Double): String =
+    String.format(VietnameseLocale, "%.2f", value)
+        .trimEnd('0')
+        .trimEnd(',', '.')

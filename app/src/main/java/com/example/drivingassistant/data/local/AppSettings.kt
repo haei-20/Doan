@@ -17,6 +17,18 @@ enum class ThemeMode {
 }
 
 /**
+ * Cách ước lượng khoảng cách d = f × H / h, khác nhau ở chiều cao thật H của đối tượng.
+ *
+ * CLASS_AVERAGE (mặc định): H là chiều cao trung bình của loại xe / người, không cần hiệu chỉnh.
+ * HORIZON: đo H riêng cho từng đối tượng nhờ đường chân trời và chiều cao camera; cần hiệu
+ * chỉnh cho từng xe bằng 1 xe mẫu. Xe đang chọn chưa hiệu chỉnh thì tạm dùng CLASS_AVERAGE.
+ */
+enum class DistanceMethod {
+    CLASS_AVERAGE,
+    HORIZON
+}
+
+/**
  * Cài đặt của người dùng, lưu trong SharedPreferences.
  * Các giá trị là Compose state nên giao diện tự cập nhật khi đổi.
  */
@@ -26,6 +38,7 @@ object AppSettings {
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_VOICE_ALERTS = "voice_alerts"
     private const val KEY_SHOW_DETECTIONS = "show_detections"
+    private const val KEY_DISTANCE_METHOD = "distance_method"
     private const val KEY_FOCAL_LENGTH_PX = "focal_length_px"
     private const val KEY_VEHICLES = "vehicles"
     private const val KEY_ACTIVE_VEHICLE_ID = "active_vehicle_id"
@@ -43,8 +56,12 @@ object AppSettings {
 
     private var prefs: SharedPreferences? = null
 
-    // Tiêu cự camera (pixel) đã hiệu chỉnh để ước lượng khoảng cách d = f × H / h.
-    // null: chưa hiệu chỉnh, app dùng giá trị mặc định và ghi rõ "chưa hiệu chỉnh"
+    // Cách tính khoảng cách người dùng chọn trong Cài đặt
+    var distanceMethod by mutableStateOf(DistanceMethod.CLASS_AVERAGE)
+        private set
+
+    // Tiêu cự camera (pixel) hiệu chỉnh bằng xe mẫu, chỉ cần khi máy không báo tiêu cự.
+    // null: chưa hiệu chỉnh. Thuộc cách đường chân trời, xem [drivingCalibratedFocalPx]
     var calibratedFocalPx by mutableStateOf<Double?>(null)
         private set
 
@@ -59,10 +76,24 @@ object AppSettings {
     val activeVehicle: VehicleProfile?
         get() = vehicles.firstOrNull { it.id == activeVehicleId }
 
-    // Chiều cao camera và đường chân trời của xe đang chọn, để đo chiều cao thật của từng
-    // đối tượng thay H trung bình của lớp. null: chưa hiệu chỉnh, dùng H của lớp
+    // Chiều cao camera và đường chân trời đã hiệu chỉnh của xe đang chọn (không phụ thuộc
+    // cách tính đang chọn; màn Hiệu chỉnh dùng để xem ngay kết quả)
     val cameraGeometry: CameraGeometry?
         get() = activeVehicle?.cameraGeometry
+
+    // Đang chọn cách đường chân trời nhưng xe đang chọn chưa hiệu chỉnh: khi lái tạm dùng
+    // chiều cao trung bình theo loại xe
+    val horizonNeedsCalibration: Boolean
+        get() = distanceMethod == DistanceMethod.HORIZON && activeVehicle?.isCalibrated != true
+
+    // Vị trí camera dùng khi lái: chỉ khi chọn cách đường chân trời; null = H trung bình
+    val drivingGeometry: CameraGeometry?
+        get() = if (distanceMethod == DistanceMethod.HORIZON) cameraGeometry else null
+
+    // Tiêu cự hiệu chỉnh dùng khi lái: cũng thuộc cách đường chân trời, cách mặc định không
+    // cần hiệu chỉnh gì (máy không báo tiêu cự thì ước lượng)
+    val drivingCalibratedFocalPx: Double?
+        get() = if (distanceMethod == DistanceMethod.HORIZON) calibratedFocalPx else null
 
     // Khoảng cách ngang từ camera tới mũi xe đang chọn (m). Cảnh báo và HUD tính khoảng
     // cách, TTC tới mũi xe = khoảng cách từ camera − giá trị này
@@ -101,6 +132,11 @@ object AppSettings {
         voiceAlerts = preferences.getBoolean(KEY_VOICE_ALERTS, true)
         showDetections = preferences.getBoolean(KEY_SHOW_DETECTIONS, true)
 
+        distanceMethod =
+            DistanceMethod.entries.firstOrNull {
+                it.name == preferences.getString(KEY_DISTANCE_METHOD, null)
+            } ?: DistanceMethod.CLASS_AVERAGE
+
         calibratedFocalPx =
             if (preferences.contains(KEY_FOCAL_LENGTH_PX)) {
                 preferences.getFloat(KEY_FOCAL_LENGTH_PX, 0f).toDouble()
@@ -113,14 +149,24 @@ object AppSettings {
 
 
     /**
-     * Lưu kết quả hiệu chỉnh vị trí camera cho xe đang chọn.
-     * value = null: xoá đường chân trời của xe đó, quay về H trung bình của lớp.
-     * Chưa chọn xe thì không có chỗ lưu, bỏ qua.
+     * Lưu kết quả hiệu chỉnh cho xe đang chọn: chiều cao camera, chiều cao xe mẫu đã nhập
+     * và đường chân trời tính ra. Chưa chọn xe thì không có chỗ lưu, bỏ qua.
      */
-    fun updateCameraGeometry(value: CameraGeometry?) {
+    fun saveCalibration(
+        cameraHeightMeters: Double,
+        referenceHeightMeters: Double?,
+        geometry: CameraGeometry
+    ) {
         val vehicle = activeVehicle ?: return
 
-        replaceVehicle(vehicle.withGeometry(value))
+        replaceVehicle(vehicle.calibrated(cameraHeightMeters, referenceHeightMeters, geometry))
+    }
+
+    /** Xoá đường chân trời của xe đang chọn (giữ chiều cao đã nhập để hiệu chỉnh lại). */
+    fun clearCalibration() {
+        val vehicle = activeVehicle ?: return
+
+        replaceVehicle(vehicle.withoutCalibration())
     }
 
     // ---------------- Hồ sơ xe ----------------
@@ -128,16 +174,13 @@ object AppSettings {
     /** Thêm xe mới và chọn luôn xe đó. */
     fun addVehicle(
         name: String,
-        cameraHeightMeters: Double?,
-        bumperOffsetMeters: Double,
-        referenceHeightMeters: Double? = null
+        bumperOffsetMeters: Double
     ): VehicleProfile {
         val vehicle = VehicleProfile(
             id = UUID.randomUUID().toString(),
             name = name.trim(),
-            cameraHeightMeters = cameraHeightMeters,
-            bumperOffsetMeters = bumperOffsetMeters,
-            referenceHeightMeters = referenceHeightMeters
+            cameraHeightMeters = null,
+            bumperOffsetMeters = bumperOffsetMeters
         )
 
         vehicles = vehicles + vehicle
@@ -150,15 +193,11 @@ object AppSettings {
     fun updateVehicle(
         id: String,
         name: String,
-        cameraHeightMeters: Double?,
-        bumperOffsetMeters: Double,
-        referenceHeightMeters: Double?
+        bumperOffsetMeters: Double
     ) {
         val vehicle = vehicles.firstOrNull { it.id == id } ?: return
 
-        replaceVehicle(
-            vehicle.edited(name, cameraHeightMeters, bumperOffsetMeters, referenceHeightMeters)
-        )
+        replaceVehicle(vehicle.edited(name, bumperOffsetMeters))
     }
 
     /** Xoá xe; xoá đúng xe đang chọn thì chọn xe đầu tiên còn lại. */
@@ -328,6 +367,11 @@ object AppSettings {
                 putFloat(KEY_FOCAL_LENGTH_PX, value.toFloat())
             }
         }?.apply()
+    }
+
+    fun updateDistanceMethod(value: DistanceMethod) {
+        distanceMethod = value
+        prefs?.edit()?.putString(KEY_DISTANCE_METHOD, value.name)?.apply()
     }
 
     fun updateThemeMode(value: ThemeMode) {

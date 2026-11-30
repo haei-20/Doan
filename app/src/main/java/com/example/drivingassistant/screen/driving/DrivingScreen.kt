@@ -283,8 +283,10 @@ fun DrivingScreen(
 
             egoSpeedKmh = { gpsData.speedKmh },
 
-            calibratedFocalPx = { AppSettings.calibratedFocalPx },
-            cameraGeometry = { AppSettings.cameraGeometry },
+            // Theo cách tính khoảng cách chọn trong Cài đặt: cách mặc định trả null cả hai
+            // (H trung bình theo loại xe); cách đường chân trời dùng hiệu chỉnh của xe đang chọn
+            calibratedFocalPx = { AppSettings.drivingCalibratedFocalPx },
+            cameraGeometry = { AppSettings.drivingGeometry },
 
             // Cảnh báo và HUD tính tới mũi xe, không phải tới camera
             bumperOffsetMeters = { AppSettings.bumperOffsetMeters },

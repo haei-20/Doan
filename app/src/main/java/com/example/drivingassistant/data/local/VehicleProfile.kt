@@ -8,9 +8,11 @@ import com.example.drivingassistant.collision.CameraGeometry
  * (hiệu chỉnh bằng camera) lưu riêng theo xe. Tiêu cự camera thuộc về điện thoại, không
  * thuộc về xe, nên vẫn lưu chung trong [AppSettings.calibratedFocalPx].
  *
- * cameraHeightMeters: chiều cao camera so với mặt đường (người dùng đo); null = chưa đo,
- * khi đó không đo chiều cao từng đối tượng mà dùng chiều cao trung bình theo lớp.
  * bumperOffsetMeters: khoảng cách ngang từ camera tới mũi xe; cảnh báo và TTC tính tới mũi xe.
+ *
+ * Các trường còn lại chỉ dùng cho cách tính khoảng cách bằng đường chân trời
+ * ([DistanceMethod.HORIZON]) và được nhập / tính ở màn Hiệu chỉnh:
+ * cameraHeightMeters: chiều cao camera so với mặt đường (người dùng đo); null = chưa nhập.
  * referenceHeightMeters: chiều cao thật của xe mẫu đỗ phía trước khi hiệu chỉnh camera;
  * null = dùng chiều cao trung bình theo lớp của xe mẫu.
  * horizonOffsetPx, horizonLandscape: đường chân trời do màn hiệu chỉnh tính ra, xem
@@ -19,7 +21,7 @@ import com.example.drivingassistant.collision.CameraGeometry
 data class VehicleProfile(
     val id: String,
     val name: String,
-    val cameraHeightMeters: Double?,
+    val cameraHeightMeters: Double? = null,
     val bumperOffsetMeters: Double,
     val horizonOffsetPx: Double? = null,
     val horizonLandscape: Boolean? = null,
@@ -47,42 +49,32 @@ data class VehicleProfile(
     val isCalibrated: Boolean
         get() = cameraGeometry != null
 
-    /**
-     * Sửa thông số người dùng nhập. Đường chân trời được tính từ chiều cao camera và chiều
-     * cao xe mẫu lúc hiệu chỉnh, nên đổi một trong hai thì xoá đường chân trời cũ (phải
-     * hiệu chỉnh lại).
-     */
+    /** Sửa thông số nhập ở hộp thoại xe; không đụng tới hiệu chỉnh camera. */
     fun edited(
         name: String,
-        cameraHeightMeters: Double?,
-        bumperOffsetMeters: Double,
-        referenceHeightMeters: Double? = this.referenceHeightMeters
-    ): VehicleProfile {
-        val geometryChanged =
-            cameraHeightMeters != this.cameraHeightMeters ||
-                    referenceHeightMeters != this.referenceHeightMeters
-
-        return copy(
+        bumperOffsetMeters: Double
+    ): VehicleProfile =
+        copy(
             name = name.trim(),
-            cameraHeightMeters = cameraHeightMeters,
-            bumperOffsetMeters = bumperOffsetMeters,
-            referenceHeightMeters = referenceHeightMeters,
-            horizonOffsetPx = if (geometryChanged) null else horizonOffsetPx,
-            horizonLandscape = if (geometryChanged) null else horizonLandscape
+            bumperOffsetMeters = bumperOffsetMeters
         )
-    }
 
-    /** Lưu kết quả hiệu chỉnh; null = xoá đường chân trời, giữ chiều cao camera đã nhập. */
-    fun withGeometry(geometry: CameraGeometry?): VehicleProfile =
-        if (geometry == null) {
-            copy(horizonOffsetPx = null, horizonLandscape = null)
-        } else {
-            copy(
-                cameraHeightMeters = geometry.cameraHeightMeters,
-                horizonOffsetPx = geometry.horizonOffsetPx,
-                horizonLandscape = geometry.landscape
-            )
-        }
+    /** Lưu kết quả hiệu chỉnh cùng chiều cao camera và xe mẫu đã dùng để tính ra nó. */
+    fun calibrated(
+        cameraHeightMeters: Double,
+        referenceHeightMeters: Double?,
+        geometry: CameraGeometry
+    ): VehicleProfile =
+        copy(
+            cameraHeightMeters = cameraHeightMeters,
+            referenceHeightMeters = referenceHeightMeters,
+            horizonOffsetPx = geometry.horizonOffsetPx,
+            horizonLandscape = geometry.landscape
+        )
+
+    /** Xoá đường chân trời, giữ chiều cao đã nhập để lần hiệu chỉnh sau điền sẵn. */
+    fun withoutCalibration(): VehicleProfile =
+        copy(horizonOffsetPx = null, horizonLandscape = null)
 
     companion object {
 
@@ -100,17 +92,12 @@ data class VehicleProfile(
         const val MAX_REFERENCE_HEIGHT_M = 4.5
 
         /**
-         * Kiểm tra dữ liệu người dùng nhập. Trả về câu báo lỗi, hoặc null khi hợp lệ.
+         * Kiểm tra dữ liệu hộp thoại xe. Trả về câu báo lỗi, hoặc null khi hợp lệ.
          * bumperOffsetMeters = null nghĩa là ô nhập không đọc được thành số.
-         * Chiều cao xe mẫu được để trống.
          */
         fun validate(
             name: String,
-            cameraHeightMeters: Double?,
-            cameraHeightBlank: Boolean,
-            bumperOffsetMeters: Double?,
-            referenceHeightMeters: Double? = null,
-            referenceHeightBlank: Boolean = true
+            bumperOffsetMeters: Double?
         ): String? =
             when {
                 name.isBlank() ->
@@ -119,16 +106,28 @@ data class VehicleProfile(
                 name.trim().length > MAX_NAME_LENGTH ->
                     "Tên xe tối đa $MAX_NAME_LENGTH ký tự"
 
-                !cameraHeightBlank &&
-                        (cameraHeightMeters == null ||
-                                cameraHeightMeters < MIN_CAMERA_HEIGHT_M ||
-                                cameraHeightMeters > MAX_CAMERA_HEIGHT_M) ->
-                    "Chiều cao camera từ 0,5 đến 3 m, hoặc để trống"
-
                 bumperOffsetMeters == null ||
                         bumperOffsetMeters < 0.0 ||
                         bumperOffsetMeters > MAX_BUMPER_OFFSET_M ->
                     "Camera → mũi xe từ 0 đến 5 m"
+
+                else -> null
+            }
+
+        /**
+         * Kiểm tra số nhập ở màn Hiệu chỉnh. Chiều cao camera bắt buộc; chiều cao xe mẫu
+         * được để trống (dùng chiều cao trung bình của loại xe).
+         */
+        fun validateCalibration(
+            cameraHeightMeters: Double?,
+            referenceHeightMeters: Double?,
+            referenceHeightBlank: Boolean
+        ): String? =
+            when {
+                cameraHeightMeters == null ||
+                        cameraHeightMeters < MIN_CAMERA_HEIGHT_M ||
+                        cameraHeightMeters > MAX_CAMERA_HEIGHT_M ->
+                    "Chiều cao camera từ 0,5 đến 3 m"
 
                 !referenceHeightBlank &&
                         (referenceHeightMeters == null ||

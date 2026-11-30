@@ -15,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.drivingassistant.preview.PortraitPreviews
+import com.example.drivingassistant.preview.PreviewApp
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
 
@@ -61,6 +63,23 @@ private val GuideSections = listOf(
         )
     ),
     GuideSection(
+        title = "Cách tính khoảng cách",
+        intro = "Chọn trong Cài đặt. Mặc định là \"Theo loại vật\", cài xong là dùng được.",
+        points = listOf(
+            "Theo loại vật: dùng chiều cao trung bình của từng loại (ô tô 1,5 m, người 1,65 m, " +
+                    "xe tải 3 m...). Vật cao hoặc thấp hơn mức trung bình thì khoảng cách bị lệch.",
+            "Đo từng vật: ứng dụng đo chiều cao của từng xe, người khi ở cách 4 đến 20 m, dựa " +
+                    "vào chiều cao camera và đường chân trời; chưa đo được thì vẫn tính theo loại " +
+                    "vật. Vùng làn trước mặt cũng đặt theo góc gắn điện thoại.",
+            "Muốn dùng Đo từng vật phải hiệu chỉnh cho từng xe: gắn điện thoại như khi lái, đỗ ở " +
+                    "đường bằng, để một ô tô đỗ phía trước nằm trọn trong khung hình. Ở Trang chủ, " +
+                    "sửa xe, nhập chiều cao camera và chiều cao ô tô đó rồi bấm \"Lưu và hiệu " +
+                    "chỉnh camera\".",
+            "Đổi góc gắn hoặc vị trí điện thoại thì phải hiệu chỉnh lại. Xe chưa hiệu chỉnh được " +
+                    "tính theo loại vật và màn lái xe có báo."
+        )
+    ),
+    GuideSection(
         title = "Khi lái xe",
         points = listOf(
             "Bấm \"Bắt đầu hành trình\" ở Trang chủ. Chờ có tín hiệu GPS để đo tốc độ.",
@@ -91,9 +110,9 @@ private val GuideSections = listOf(
         points = listOf(
             "Ứng dụng chỉ hỗ trợ, không thay thế sự quan sát và phán đoán của bạn. Luôn tuân " +
                     "thủ biển báo, đèn tín hiệu và luật giao thông thực tế.",
-            "Khoảng cách là ước lượng từ hình ảnh theo chiều cao trung bình của từng loại xe, " +
-                    "có thể sai với xe hoặc người thấp, cao hơn mức trung bình, khi ở quá gần hoặc " +
-                    "quá xa, trời tối, mưa, ngược sáng hoặc đường dốc.",
+            "Khoảng cách là ước lượng từ hình ảnh, có thể sai khi vật ở quá gần hoặc quá xa, " +
+                    "trời tối, mưa, ngược sáng hoặc đường dốc. Tính theo loại vật thì còn sai với " +
+                    "xe hoặc người thấp, cao hơn mức trung bình.",
             "Ứng dụng có thể bỏ sót hoặc nhận nhầm biển báo, đèn, phương tiện.",
             "Không thao tác điện thoại khi đang lái. Thiết lập mọi thứ trước khi xuất phát."
         )
@@ -102,7 +121,7 @@ private val GuideSections = listOf(
         title = "Gặp vấn đề?",
         points = listOf(
             "Khoảng cách lệch nhiều: kiểm tra camera nhìn thẳng ra đường, khoảng cách camera " +
-                    "→ mũi xe đã nhập đúng.",
+                    "→ mũi xe đã nhập đúng. Nếu chọn Đo từng vật, hãy hiệu chỉnh lại.",
             "\"Tín hiệu GPS yếu\": đi ra chỗ thoáng, bật Vị trí chính xác cho ứng dụng.",
             "Không nhận biển hay xe: lau camera, kiểm tra camera không bị che và nhìn thẳng " +
                     "ra đường.",
@@ -150,7 +169,7 @@ private fun GuideCard(section: GuideSection) {
     SectionCard(title = section.title) {
 
         Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             section.intro?.let {
                 Text(
@@ -180,4 +199,12 @@ private fun GuideCard(section: GuideSection) {
             }
         }
     }
+}
+
+// ----- Xem trước trong Android Studio (bấm Split) -----
+
+@PortraitPreviews
+@Composable
+private fun GuidePreview() = PreviewApp {
+    GuideScreen(onBack = {})
 }

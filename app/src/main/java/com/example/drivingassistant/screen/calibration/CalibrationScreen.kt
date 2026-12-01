@@ -4,7 +4,14 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,6 +38,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,6 +64,7 @@ import com.example.drivingassistant.widget.CameraPreview
 import com.example.drivingassistant.widget.DetectionOverlay
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 // Khoảng cách xe mẫu cho phép nhập (mét)
@@ -358,7 +368,9 @@ fun CalibrationScreen(
                 supportingText = { Text("Từ mặt đường lên tới điện thoại trên giá") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .keepAboveKeyboard()
             )
 
             OutlinedTextField(
@@ -370,7 +382,9 @@ fun CalibrationScreen(
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .keepAboveKeyboard()
             )
 
             // Chỉ cần khi máy không báo tiêu cự
@@ -381,7 +395,9 @@ fun CalibrationScreen(
                 supportingText = { Text("Từ điện thoại tới đuôi xe") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .keepAboveKeyboard()
             )
 
             resultMessage?.let { message ->
@@ -423,6 +439,10 @@ fun CalibrationScreen(
     // Màn luôn nằm ngang (khoá hướng ở trên), kể cả điện thoại nhỏ chiều ngang < 600 dp:
     // camera chiếm trọn chiều cao bên trái, bảng điều khiển (có tiêu đề) cuộn được bên phải.
     // Không xếp dọc vì máy ngang chỉ cao ~360 dp, xếp dọc sẽ tràn khỏi màn hình
+    // Bàn phím mở thì ẩn tiêu đề để dành chỗ cho ô đang nhập (máy ngang chỉ cao ~360 dp)
+    @OptIn(ExperimentalLayoutApi::class)
+    val keyboardOpen = WindowInsets.isImeVisible
+
     BoxWithConstraints(
         modifier = modifier.fillMaxSize()
     ) {
@@ -439,17 +459,22 @@ fun CalibrationScreen(
                 modifier = Modifier
                     .width(panelWidth)
                     .fillMaxHeight()
+                    // Chỉ cột này chừa chỗ cho bàn phím, camera giữ nguyên kích thước
+                    .imePadding()
             ) {
-                ScreenHeader(
-                    title = "Hiệu chỉnh",
-                    subtitle = vehicle?.let { "Xe: ${it.name}" },
-                    onBack = onBack
-                )
+                if (!keyboardOpen) {
+                    ScreenHeader(
+                        title = "Hiệu chỉnh",
+                        subtitle = vehicle?.let { "Xe: ${it.name}" },
+                        onBack = onBack
+                    )
+                }
 
                 controls(
                     Modifier
                         .fillMaxWidth()
                         .weight(1f)
+                        .padding(top = if (keyboardOpen) 8.dp else 0.dp)
                 )
             }
         }
@@ -465,3 +490,26 @@ private fun metersText(value: Double): String =
     String.format(VietnameseLocale, "%.2f", value)
         .trimEnd('0')
         .trimEnd(',', '.')
+
+/**
+ * Ô nhập đang được chọn tự cuộn lên trên bàn phím. Bàn phím hiện ra sau khi ô nhận focus
+ * (và cột co lại sau đó), nên phải cuộn lại khi bàn phím đã mở xong.
+ */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+private fun Modifier.keepAboveKeyboard(): Modifier = composed {
+    val requester = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val keyboardOpen = WindowInsets.isImeVisible
+
+    LaunchedEffect(focused, keyboardOpen) {
+        if (focused && keyboardOpen) {
+            // Chờ cột co lại theo bàn phím rồi mới cuộn
+            delay(150)
+            requester.bringIntoView()
+        }
+    }
+
+    this
+        .bringIntoViewRequester(requester)
+        .onFocusChanged { focused = it.isFocused }
+}

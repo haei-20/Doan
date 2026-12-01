@@ -29,7 +29,7 @@ val apiBaseUrl: String =
 //   storePassword=...
 //   keyAlias=driving-assistant
 //   keyPassword=...
-// Không có file này thì bản release build ra chưa ký (không upload lên Play được)
+// Không có file này thì bản release ký tạm bằng khoá debug (cài lên máy được, không upload lên Play được)
 val releaseKeystore: Properties? =
     rootProject.file("keystore.properties")
         .takeIf { it.exists() }
@@ -79,9 +79,14 @@ android {
                 enable = true
             }
 
-            if (releaseKeystore != null) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            // Chưa có keystore.properties thì tạm ký bằng khoá debug để cài thẳng lên máy
+            // (chạy thử / đo FPS bản release). Bản này KHÔNG dùng để đưa lên Play.
+            signingConfig =
+                if (releaseKeystore != null) {
+                    signingConfigs.getByName("release")
+                } else {
+                    signingConfigs.getByName("debug")
+                }
         }
     }
 

@@ -1,7 +1,12 @@
 package com.example.drivingassistant.navigation
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -292,7 +297,11 @@ fun DrivingAssistantApp() {
                         navController.popBackStack()
                     },
 
-                    modifier = screenModifier
+                    // Không co cả màn theo bàn phím (camera sẽ bị bóp méo),
+                    // màn Hiệu chỉnh chỉ đẩy cột nhập số lên trên bàn phím
+                    modifier = Modifier.windowInsetsPadding(
+                        WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+                    )
                 )
             }
         }

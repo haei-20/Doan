@@ -58,7 +58,9 @@ object TripSync {
                                 startLatitude = trip.startLatitude,
                                 startLongitude = trip.startLongitude,
                                 vehicleId = trip.vehicleId,
-                                vehicleName = trip.vehicleName
+                                vehicleName = trip.vehicleName,
+                                deviceId = trip.deviceId,
+                                deviceName = trip.deviceName
                             )
                         ).id
 

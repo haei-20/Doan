@@ -12,6 +12,10 @@ class TripCreate(BaseModel):
     vehicle_id: str | None = Field(default=None, min_length=1, max_length=64)
     vehicle_name: str | None = Field(default=None, min_length=1, max_length=40)
 
+    # Điện thoại ghi hành trình (xe khác nhau theo từng máy); để trống = không rõ máy
+    device_id: str | None = Field(default=None, min_length=1, max_length=64)
+    device_name: str | None = Field(default=None, min_length=1, max_length=40)
+
     start_latitude: float | None = None
     start_longitude: float | None = None
 
@@ -39,6 +43,9 @@ class TripResponse(BaseModel):
 
     vehicle_id: str | None = None
     vehicle_name: str | None = None
+
+    device_id: str | None = None
+    device_name: str | None = None
 
     start_latitude: float | None
     start_longitude: float | None

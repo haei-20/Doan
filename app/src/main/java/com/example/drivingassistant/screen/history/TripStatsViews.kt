@@ -17,8 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.drivingassistant.preview.PartPreviews
-import com.example.drivingassistant.preview.PreviewPart
 
 /**
  * 1 dòng thống kê: tên + thanh tỉ lệ + số lượng.
@@ -30,7 +28,7 @@ fun WarningTypeRow(
     fraction: Float
 ) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically
@@ -64,13 +62,4 @@ fun WarningTypeRow(
             )
         }
     }
-}
-
-// ----- Xem trước trong Android Studio (bấm Split) -----
-
-@PartPreviews
-@Composable
-private fun WarningTypeRowPreview() = PreviewPart {
-    WarningTypeRow(name = "Khoảng cách gần", count = 5, fraction = 1f)
-    WarningTypeRow(name = "Nguy cơ va chạm", count = 2, fraction = 0.4f)
 }

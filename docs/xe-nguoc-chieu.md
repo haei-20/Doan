@@ -17,7 +17,7 @@ Sai số `e = v_closing_đo − v_closing_thật` của xe **cùng chiều**. Bi
 Phép đo chỉ cần **camera và xe kia chuyển động tương đối**, không cần xe của mình:
 
 1. **Ngồi ghế trước xe khách, taxi hoặc xe công nghệ**: giữ hoặc kẹp điện thoại sát kính lái, chạy app như khi lái. Đây là cách gần với thực tế nhất (có cả GPS lẫn xe cùng chiều, ngược chiều).
-2. **Xe máy có giá kẹp điện thoại**: tạo 1 hồ sơ xe riêng ở Trang chủ; nếu chọn Đo từng vật thì phải hiệu chỉnh cho hồ sơ đó vì camera thấp hơn ô tô. Tốc độ tiếp cận vẫn đo được bình thường.
+2. **Xe máy có giá kẹp điện thoại**: camera thấp hơn ô tô nên phải hiệu chỉnh lại cho xe máy (tạo 1 hồ sơ xe riêng ở Trang chủ). Tốc độ tiếp cận vẫn đo được bình thường.
 3. **Đứng yên bên đường** (không cần GPS), cho 1 xe máy chạy thẳng tới camera với tốc độ giữ đều, đọc trên đồng hồ, ví dụ 20 rồi 30 km/h. So `closing_speed_mps × 3.6` trong `details` với tốc độ đồng hồ, ta được trực tiếp sai số `e`. Khi xe mình đứng yên thì bộ lọc không chạy nên cảnh báo vẫn được ghi lại. Lưu ý giữ khoảng cách an toàn, xe đi lệch sang bên camera chứ không lao thẳng vào người.
 
 Cách 3 dễ làm nhất và đủ để chọn biên: `e` gần như không phụ thuộc xe mình có chạy hay không, vì `v_closing` chỉ tính từ khung hình.

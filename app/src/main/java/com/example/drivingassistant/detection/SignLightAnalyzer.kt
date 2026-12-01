@@ -6,9 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executors
 
 /**
  * Chạy model biển báo / đèn (LiteRT) trên 1 luồng nền riêng
@@ -28,14 +26,9 @@ class SignLightAnalyzer(
     private val mainExecutor =
         ContextCompat.getMainExecutor(appContext)
 
-    // Camera gọi analyze() trên executor này. Khung hình tới sau close() thì bỏ qua thay vì
-    // ném lỗi: DrivingViewModel có thể đóng analyzer trước khi camera kịp dừng
+    // Camera gọi analyze() trên executor này
     val executor: ExecutorService =
-        ThreadPoolExecutor(
-            1, 1, 0L, TimeUnit.MILLISECONDS,
-            LinkedBlockingQueue(),
-            ThreadPoolExecutor.DiscardPolicy()
-        )
+        Executors.newSingleThreadExecutor()
 
     private val tracker = TrafficSceneTracker()
 

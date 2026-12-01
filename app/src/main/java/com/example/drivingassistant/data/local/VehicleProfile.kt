@@ -1,114 +1,103 @@
 package com.example.drivingassistant.data.local
 
 import com.example.drivingassistant.collision.CameraGeometry
-import kotlin.math.round
-
-/** Tình trạng hiệu chỉnh camera của 1 xe. */
-enum class CalibrationStatus {
-    MISSING_CAMERA_HEIGHT,
-    NOT_CALIBRATED,
-    CALIBRATED
-}
 
 /**
  * Thông số của 1 xe của người dùng. Người dùng có thể có nhiều xe; mỗi xe gắn điện thoại
- * ở vị trí khác nhau nên lưu riêng theo xe.
+ * ở vị trí khác nhau nên chiều cao camera, khoảng cách tới mũi xe và đường chân trời
+ * (hiệu chỉnh bằng camera) lưu riêng theo xe. Tiêu cự camera thuộc về điện thoại, không
+ * thuộc về xe, nên vẫn lưu chung trong [AppSettings.calibratedFocalPx].
  *
  * bumperOffsetMeters: khoảng cách ngang từ camera tới mũi xe; cảnh báo và TTC tính tới mũi xe.
  *
- * Các giá trị dưới chỉ dùng khi tính khoảng cách theo từng vật
- * ([com.example.drivingassistant.collision.DistanceMethod.OBJECT_HEIGHT]):
- * cameraHeightMeters: chiều cao camera so với mặt đường (người dùng đo); null = chưa đo.
- * referenceHeightMeters: chiều cao thật của xe mẫu đỗ phía trước khi hiệu chỉnh;
- * null = dùng chiều cao trung bình theo loại xe của xe mẫu.
- * horizonOffsetPx, horizonLandscape: đường chân trời do màn Hiệu chỉnh tính ra, xem
+ * Các trường còn lại chỉ dùng cho cách tính khoảng cách bằng đường chân trời
+ * ([DistanceMethod.HORIZON]) và được nhập / tính ở màn Hiệu chỉnh:
+ * cameraHeightMeters: chiều cao camera so với mặt đường (người dùng đo); null = chưa nhập.
+ * referenceHeightMeters: chiều cao thật của xe mẫu đỗ phía trước khi hiệu chỉnh camera;
+ * null = dùng chiều cao trung bình theo lớp của xe mẫu.
+ * horizonOffsetPx, horizonLandscape: đường chân trời do màn hiệu chỉnh tính ra, xem
  * [CameraGeometry]; null = chưa hiệu chỉnh với xe này.
  */
 data class VehicleProfile(
     val id: String,
     val name: String,
-    val bumperOffsetMeters: Double,
     val cameraHeightMeters: Double? = null,
-    val referenceHeightMeters: Double? = null,
+    val bumperOffsetMeters: Double,
     val horizonOffsetPx: Double? = null,
-    val horizonLandscape: Boolean? = null
+    val horizonLandscape: Boolean? = null,
+    val referenceHeightMeters: Double? = null
 ) {
 
-    /** Vị trí camera khi lái, hoặc null khi chưa đủ chiều cao camera và đường chân trời. */
+    /** Vị trí camera dùng khi lái, hoặc null khi chưa đủ chiều cao camera và đường chân trời. */
     val cameraGeometry: CameraGeometry?
         get() {
+            val height = cameraHeightMeters ?: return null
+            val offset = horizonOffsetPx ?: return null
+            val landscape = horizonLandscape ?: return null
+
+            if (height <= 0.0) {
+                return null
+            }
+
             return CameraGeometry(
-                cameraHeightMeters = cameraHeightMeters ?: return null,
-                horizonOffsetPx = horizonOffsetPx ?: return null,
-                landscape = horizonLandscape ?: return null
+                cameraHeightMeters = height,
+                horizonOffsetPx = offset,
+                landscape = landscape
             )
         }
 
-    val calibration: CalibrationStatus
-        get() = when {
-            cameraHeightMeters == null -> CalibrationStatus.MISSING_CAMERA_HEIGHT
-            cameraGeometry == null -> CalibrationStatus.NOT_CALIBRATED
-            else -> CalibrationStatus.CALIBRATED
-        }
+    val isCalibrated: Boolean
+        get() = cameraGeometry != null
 
-    /**
-     * Đường chân trời được tính từ chiều cao camera và chiều cao xe mẫu lúc hiệu chỉnh,
-     * nên đổi một trong hai thì phải hiệu chỉnh lại.
-     */
-    fun needsRecalibration(cameraHeight: Double?, referenceHeight: Double?): Boolean =
-        calibration == CalibrationStatus.CALIBRATED &&
-                (cameraHeight != cameraHeightMeters || referenceHeight != referenceHeightMeters)
-
-    /** Sửa thông số người dùng nhập; đổi chiều cao thì xoá đường chân trời cũ. */
+    /** Sửa thông số nhập ở hộp thoại xe; không đụng tới hiệu chỉnh camera. */
     fun edited(
         name: String,
-        bumperOffsetMeters: Double,
-        cameraHeightMeters: Double?,
-        referenceHeightMeters: Double?
-    ): VehicleProfile {
-        val clearHorizon = needsRecalibration(cameraHeightMeters, referenceHeightMeters)
-
-        return copy(
+        bumperOffsetMeters: Double
+    ): VehicleProfile =
+        copy(
             name = name.trim(),
-            bumperOffsetMeters = bumperOffsetMeters,
+            bumperOffsetMeters = bumperOffsetMeters
+        )
+
+    /** Lưu kết quả hiệu chỉnh cùng chiều cao camera và xe mẫu đã dùng để tính ra nó. */
+    fun calibrated(
+        cameraHeightMeters: Double,
+        referenceHeightMeters: Double?,
+        geometry: CameraGeometry
+    ): VehicleProfile =
+        copy(
             cameraHeightMeters = cameraHeightMeters,
             referenceHeightMeters = referenceHeightMeters,
-            horizonOffsetPx = if (clearHorizon) null else horizonOffsetPx,
-            horizonLandscape = if (clearHorizon) null else horizonLandscape
+            horizonOffsetPx = geometry.horizonOffsetPx,
+            horizonLandscape = geometry.landscape
         )
-    }
 
-    /** Lưu kết quả hiệu chỉnh; null = xoá đường chân trời, giữ chiều cao đã nhập. */
-    fun withGeometry(geometry: CameraGeometry?): VehicleProfile =
-        copy(
-            cameraHeightMeters = geometry?.cameraHeightMeters ?: cameraHeightMeters,
-            horizonOffsetPx = geometry?.horizonOffsetPx,
-            horizonLandscape = geometry?.landscape
-        )
+    /** Xoá đường chân trời, giữ chiều cao đã nhập để lần hiệu chỉnh sau điền sẵn. */
+    fun withoutCalibration(): VehicleProfile =
+        copy(horizonOffsetPx = null, horizonLandscape = null)
 
     companion object {
 
         const val MAX_NAME_LENGTH = 40
 
+        const val MIN_CAMERA_HEIGHT_M = 0.5
+        const val MAX_CAMERA_HEIGHT_M = 3.0
+
         // Camera (điện thoại gắn kính lái) → mũi xe của xe con, ước lượng
         const val DEFAULT_BUMPER_OFFSET_M = 2.0
         const val MAX_BUMPER_OFFSET_M = 5.0
 
-        val CAMERA_HEIGHT_RANGE_M = 0.5..3.0
-
         // Chiều cao xe mẫu khi hiệu chỉnh (xe con thấp tới xe tải)
-        val REFERENCE_HEIGHT_RANGE_M = 0.8..4.5
+        const val MIN_REFERENCE_HEIGHT_M = 0.8
+        const val MAX_REFERENCE_HEIGHT_M = 4.5
 
         /**
-         * Kiểm tra dữ liệu người dùng nhập. Trả về câu báo lỗi, hoặc null khi hợp lệ.
+         * Kiểm tra dữ liệu hộp thoại xe. Trả về câu báo lỗi, hoặc null khi hợp lệ.
          * bumperOffsetMeters = null nghĩa là ô nhập không đọc được thành số.
-         * Hai chiều cao đọc bằng [parseOptionalMeters]: null = để trống.
          */
         fun validate(
             name: String,
-            bumperOffsetMeters: Double?,
-            cameraHeightMeters: Double? = null,
-            referenceHeightMeters: Double? = null
+            bumperOffsetMeters: Double?
         ): String? =
             when {
                 name.isBlank() ->
@@ -122,11 +111,28 @@ data class VehicleProfile(
                         bumperOffsetMeters > MAX_BUMPER_OFFSET_M ->
                     "Camera → mũi xe từ 0 đến 5 m"
 
-                cameraHeightMeters != null && cameraHeightMeters !in CAMERA_HEIGHT_RANGE_M ->
-                    "Chiều cao camera từ 0,5 đến 3 m, hoặc để trống"
+                else -> null
+            }
 
-                referenceHeightMeters != null &&
-                        referenceHeightMeters !in REFERENCE_HEIGHT_RANGE_M ->
+        /**
+         * Kiểm tra số nhập ở màn Hiệu chỉnh. Chiều cao camera bắt buộc; chiều cao xe mẫu
+         * được để trống (dùng chiều cao trung bình của loại xe).
+         */
+        fun validateCalibration(
+            cameraHeightMeters: Double?,
+            referenceHeightMeters: Double?,
+            referenceHeightBlank: Boolean
+        ): String? =
+            when {
+                cameraHeightMeters == null ||
+                        cameraHeightMeters < MIN_CAMERA_HEIGHT_M ||
+                        cameraHeightMeters > MAX_CAMERA_HEIGHT_M ->
+                    "Chiều cao camera từ 0,5 đến 3 m"
+
+                !referenceHeightBlank &&
+                        (referenceHeightMeters == null ||
+                                referenceHeightMeters < MIN_REFERENCE_HEIGHT_M ||
+                                referenceHeightMeters > MAX_REFERENCE_HEIGHT_M) ->
                     "Chiều cao xe mẫu từ 0,8 đến 4,5 m, hoặc để trống"
 
                 else -> null
@@ -135,16 +141,5 @@ data class VehicleProfile(
         /** Đọc số người dùng nhập, chấp nhận cả dấu phẩy thập phân ("1,3"). */
         fun parseMeters(text: String): Double? =
             text.trim().replace(',', '.').toDoubleOrNull()
-
-        /**
-         * Ô được để trống (null). Nhập chữ thì trả về NaN để [validate] báo lỗi.
-         * Làm tròn tới cm như số hiện trên màn hình: mở hộp thoại rồi bấm Lưu mà không sửa gì
-         * thì chiều cao giữ nguyên, không bị coi là đã đổi.
-         */
-        fun parseOptionalMeters(text: String): Double? =
-            when {
-                text.isBlank() -> null
-                else -> parseMeters(text)?.let { round(it * 100) / 100 } ?: Double.NaN
-            }
     }
 }

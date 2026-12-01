@@ -5,7 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -20,16 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drivingassistant.detection.TrafficLightColor
-import com.example.drivingassistant.detection.TrafficSignCatalog
 import com.example.drivingassistant.model.WarningSeverity
-import com.example.drivingassistant.preview.PartPreviews
-import com.example.drivingassistant.preview.PreviewPart
 import com.example.drivingassistant.ui.theme.LightGreen
 import com.example.drivingassistant.ui.theme.LightRed
 import com.example.drivingassistant.ui.theme.LightYellow
@@ -56,17 +51,14 @@ internal fun TrafficLightIndicator(
     scale: Float,
     modifier: Modifier = Modifier
 ) {
-    val lampSize = (24 * scale).dp
+    val lampSize = (26 * scale).dp
 
     Row(
         modifier = modifier
             .background(HudBackground, RoundedCornerShape(50))
             .border(1.dp, HudBorder, RoundedCornerShape(50))
-            .semantics {
-                contentDescription = color?.let { TrafficSignCatalog.lightName(it) } ?: "Đèn tín hiệu"
-            }
             .padding(
-                horizontal = (12 * scale).dp,
+                horizontal = (10 * scale).dp,
                 vertical = (8 * scale).dp
             ),
         horizontalArrangement = Arrangement.spacedBy((8 * scale).dp),
@@ -86,7 +78,7 @@ internal fun TrafficLightIndicator(
                     .then(
                         if (isOn) {
                             Modifier.shadow(
-                                elevation = 8.dp,
+                                elevation = 10.dp,
                                 shape = CircleShape,
                                 ambientColor = lampColor,
                                 spotColor = lampColor
@@ -127,25 +119,24 @@ internal fun CurrentSignCard(
             .background(SignCardBackground, RoundedCornerShape((16 * scale).dp))
             .border(1.dp, HudBorder, RoundedCornerShape((16 * scale).dp))
             .padding(
-                horizontal = (12 * scale).dp,
+                horizontal = (10 * scale).dp,
                 vertical = (8 * scale).dp
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy((8 * scale).dp)
+        horizontalArrangement = Arrangement.spacedBy((10 * scale).dp)
     ) {
         Box(
             modifier = Modifier
-                .heightIn(min = (36 * scale).dp)
-                .widthIn(min = (56 * scale).dp)
-                .background(badgeColor, RoundedCornerShape((8 * scale).dp))
-                .padding(horizontal = (8 * scale).dp),
+                .height((36 * scale).dp)
+                .widthIn(min = (58 * scale).dp)
+                .background(badgeColor, RoundedCornerShape((10 * scale).dp))
+                .padding(horizontal = (6 * scale).dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = code,
-                // Chữ trắng trên nền vàng cam của biển W quá mờ
-                color = if (code.startsWith('W')) Color.Black else Color.White,
-                fontSize = (14 * scale).sp,
+                color = Color.White,
+                fontSize = (13 * scale).sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
@@ -179,20 +170,20 @@ internal fun AlertBanner(
 
     Row(
         modifier = modifier
-            .shadow(8.dp, RoundedCornerShape((16 * scale).dp))
-            .background(color, RoundedCornerShape((16 * scale).dp))
+            .shadow(12.dp, RoundedCornerShape((18 * scale).dp))
+            .background(color, RoundedCornerShape((18 * scale).dp))
             .padding(
-                horizontal = (16 * scale).dp,
+                horizontal = (18 * scale).dp,
                 vertical = (12 * scale).dp
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy((8 * scale).dp)
+        horizontalArrangement = Arrangement.spacedBy((10 * scale).dp)
     ) {
         Icon(
             imageVector = Icons.Filled.Warning,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size((24 * scale).dp)
+            modifier = Modifier.size((28 * scale).dp)
         )
 
         Text(
@@ -220,7 +211,7 @@ internal fun HudNotice(
             .background(HudBackground, RoundedCornerShape(50))
             .border(1.dp, color, RoundedCornerShape(50))
             .padding(
-                horizontal = (16 * scale).dp,
+                horizontal = (14 * scale).dp,
                 vertical = (8 * scale).dp
             ),
         verticalAlignment = Alignment.CenterVertically,
@@ -236,7 +227,7 @@ internal fun HudNotice(
         Text(
             text = text,
             color = Color.White,
-            fontSize = (14 * scale).sp,
+            fontSize = (13 * scale).sp,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -255,30 +246,3 @@ private fun signGroupColor(code: String): Color =
         'I', 'S' -> Color(0xFF0D47A1)
         else -> Color(0xFF455A64)
     }
-
-// ----- Xem trước trong Android Studio (bấm Split) -----
-
-@PartPreviews
-@Composable
-private fun DrivingHudPreview() = PreviewPart {
-    AlertBanner(
-        message = "Nguy hiểm! Sắp va chạm với ô tô phía trước",
-        severity = WarningSeverity.DANGER,
-        scale = 1f
-    )
-
-    AlertBanner(
-        message = "Chú ý, ô tô phía trước đang đến gần",
-        severity = WarningSeverity.ATTENTION,
-        scale = 1f
-    )
-
-    HudNotice(text = "Tín hiệu GPS yếu", scale = 1f)
-
-    TrafficLightIndicator(color = TrafficLightColor.RED, scale = 1f)
-    TrafficLightIndicator(color = TrafficLightColor.YELLOW, scale = 1f)
-    TrafficLightIndicator(color = TrafficLightColor.GREEN, scale = 1f)
-
-    CurrentSignCard(code = "P.102", name = "Cấm đi ngược chiều", scale = 1f)
-    CurrentSignCard(code = "W.224", name = "Đường người đi bộ cắt ngang", scale = 1f)
-}

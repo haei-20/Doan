@@ -169,7 +169,7 @@ private class IntrinsicsReader {
                     Log.i(
                         TAG,
                         intrinsics?.let { "Thông số camera: $it" }
-                            ?: "Máy không báo đủ thông số ống kính, dùng tiêu cự ước lượng"
+                            ?: "Máy không báo đủ thông số ống kính, dùng tiêu cự hiệu chỉnh / ước lượng"
                     )
                 }
             } catch (e: Exception) {

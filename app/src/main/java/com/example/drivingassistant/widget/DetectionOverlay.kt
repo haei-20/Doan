@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drivingassistant.collision.CollisionSceneState
-import com.example.drivingassistant.collision.HeightSource
 import com.example.drivingassistant.collision.TrackedObject
 import com.example.drivingassistant.collision.TtcStatus
 import com.example.drivingassistant.collision.VehicleFrame
@@ -23,10 +22,6 @@ import com.example.drivingassistant.detection.TrafficSignCatalog
 import com.example.drivingassistant.model.WarningSeverity
 import java.util.Locale
 import kotlin.math.max
-import com.example.drivingassistant.preview.LandscapePreview
-import com.example.drivingassistant.preview.PreviewApp
-import com.example.drivingassistant.preview.PreviewDriving
-import com.example.drivingassistant.preview.PreviewRoad
 
 // Màu khung xe: nguy hiểm, chú ý, bình thường
 private val VehicleDangerColor = Color(0xFFFF3B30)
@@ -53,8 +48,7 @@ fun DetectionOverlay(
         modifier = modifier.fillMaxSize()
     ) {
         val labelPaint = android.graphics.Paint().apply {
-            // Mọi màu khung đều sáng nên chữ đen mới đủ tương phản
-            color = android.graphics.Color.BLACK
+            color = android.graphics.Color.WHITE
             textSize = 12.sp.toPx()
             isAntiAlias = true
             isFakeBoldText = true
@@ -151,7 +145,8 @@ private fun DrawScope.drawVehicles(
             color = color,
             text = vehicleLabel(obj),
             labelPaint = labelPaint,
-            labelBackground = labelBackground
+            labelBackground = labelBackground,
+            darkText = color != VehicleDangerColor
         )
     }
 }
@@ -187,11 +182,6 @@ private fun vehicleLabel(obj: TrackedObject): String {
         builder.append(String.format(VietnameseLocale, " %.0f m", it))
     }
 
-    // Chiều cao đo riêng cho vật này, không phải chiều cao trung bình của loại vật
-    if (obj.height.source == HeightSource.MEASURED) {
-        builder.append(String.format(VietnameseLocale, " · cao %.1f m", obj.height.meters))
-    }
-
     if (obj.motion.ttcStatus == TtcStatus.VALID) {
         obj.motion.ttcSeconds?.let {
             builder.append(String.format(VietnameseLocale, " · TTC %.1f s", it))
@@ -209,7 +199,9 @@ private fun DrawScope.drawLabeledBox(
     color: Color,
     text: String,
     labelPaint: android.graphics.Paint,
-    labelBackground: android.graphics.Paint
+    labelBackground: android.graphics.Paint,
+    // Nền nhạt (xám nhạt, hổ phách) cần chữ tối mới đọc được
+    darkText: Boolean = false
 ) {
     drawRect(
         color = color,
@@ -220,7 +212,7 @@ private fun DrawScope.drawLabeledBox(
 
     val textWidth = labelPaint.measureText(text)
     val textHeight = labelPaint.textSize
-    val padding = 4.dp.toPx()
+    val padding = 3.dp.toPx()
     val labelTop = (top - textHeight - 2 * padding).coerceAtLeast(0f)
 
     labelBackground.color = android.graphics.Color.argb(
@@ -229,6 +221,9 @@ private fun DrawScope.drawLabeledBox(
         (color.green * 255).toInt(),
         (color.blue * 255).toInt()
     )
+
+    labelPaint.color =
+        if (darkText) android.graphics.Color.BLACK else android.graphics.Color.WHITE
 
     drawContext.canvas.nativeCanvas.apply {
         drawRect(
@@ -246,18 +241,4 @@ private fun DrawScope.drawLabeledBox(
             labelPaint
         )
     }
-}
-
-// ----- Xem trước trong Android Studio (bấm Split) -----
-
-@LandscapePreview
-@Composable
-private fun DetectionOverlayPreview() = PreviewApp {
-    PreviewRoad()
-
-    DetectionOverlay(
-        result = PreviewDriving.result(PreviewDriving.signs(listOf("P.127*50", "W.224"))),
-        vehicleFrame = PreviewDriving.vehicleFrame,
-        scene = PreviewDriving.scene(distanceMeters = 12.0, closingMps = 8.0, speedKmh = 40f)
-    )
 }

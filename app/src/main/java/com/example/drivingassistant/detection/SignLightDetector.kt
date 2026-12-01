@@ -80,15 +80,20 @@ class SignLightDetector(
     fun detect(bitmap: Bitmap): DetectionResult {
 
         val startTime = SystemClock.elapsedRealtime()
+        val preprocessStart = System.nanoTime()
 
         val letterbox =
             letterboxer.fill(bitmap, inputBuffer.asFloatBuffer())
 
         inputBuffer.rewind()
+        val preprocessMs = elapsedMsSince(preprocessStart)
 
+        val modelStart = System.nanoTime()
         outputBuffer.rewind()
         interpreter.run(inputBuffer, outputBuffer)
+        val modelMs = elapsedMsSince(modelStart)
 
+        val postprocessStart = System.nanoTime()
         outputBuffer.rewind()
         outputBuffer.asFloatBuffer().get(outputValues)
 
@@ -104,7 +109,12 @@ class SignLightDetector(
             frameWidth = bitmap.width,
             frameHeight = bitmap.height,
             inferenceTimeMs =
-                SystemClock.elapsedRealtime() - startTime
+                SystemClock.elapsedRealtime() - startTime,
+            stageTimes = StageTimes(
+                preprocessMs = preprocessMs,
+                modelMs = modelMs,
+                postprocessMs = elapsedMsSince(postprocessStart)
+            )
         )
     }
 

@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class VehicleAnalyzer(
     context: Context,
     private val egoSpeedKmh: () -> Float,
-    private val calibratedFocalPx: () -> Double?,
+    // Vị trí camera đã hiệu chỉnh; null = tính khoảng cách theo loại vật
     private val cameraGeometry: () -> CameraGeometry?,
     // Khoảng cách camera → mũi xe (m); 0 = đo từ camera (màn hiệu chỉnh)
     private val bumperOffsetMeters: () -> Double = { 0.0 },
@@ -105,7 +105,8 @@ class VehicleAnalyzer(
         val state =
             pipeline.process(
                 frame = vehicleFrame,
-                calibratedFocalPx = calibratedFocalPx(),
+                // Tiêu cự lấy từ máy (VehicleFrame.deviceFocalPx), không hiệu chỉnh
+                calibratedFocalPx = null,
                 egoSpeedKmh = egoSpeedKmh(),
                 geometry = cameraGeometry(),
                 bumperOffsetMeters = bumperOffsetMeters(),

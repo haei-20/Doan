@@ -11,15 +11,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -28,20 +27,69 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.example.drivingassistant.data.local.AppSettings
-import com.example.drivingassistant.data.local.DistanceMethod
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.drivingassistant.collision.DistanceMethod
+import com.example.drivingassistant.data.local.CalibrationStatus
 import com.example.drivingassistant.data.local.ThemeMode
+import com.example.drivingassistant.data.local.VehicleProfile
+import com.example.drivingassistant.preview.PortraitPreviews
+import com.example.drivingassistant.preview.PreviewApp
+import com.example.drivingassistant.preview.PreviewData
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
-import com.example.drivingassistant.ui.theme.StatusAttention
-import com.example.drivingassistant.ui.theme.StatusGood
 
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenCalibration: () -> Unit,
-    modifier: Modifier = Modifier
+    onOpenHome: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SettingsViewModel = viewModel { SettingsViewModel() }
+) {
+    SettingsContent(
+        themeMode = viewModel.themeMode,
+        voiceAlerts = viewModel.voiceAlerts,
+        showDetections = viewModel.showDetections,
+        distanceMethod = viewModel.distanceMethod,
+        vehicle = viewModel.vehicle,
+        onThemeModeChange = viewModel::updateThemeMode,
+        onVoiceAlertsChange = viewModel::updateVoiceAlerts,
+        onShowDetectionsChange = viewModel::updateShowDetections,
+        onDistanceMethodChange = { method ->
+            if (viewModel.updateDistanceMethod(method)) {
+                onOpenCalibration()
+            }
+        },
+        onBack = onBack,
+        onOpenGuide = onOpenGuide,
+        onOpenCalibration = onOpenCalibration,
+        onOpenHome = onOpenHome,
+        modifier = modifier
+    ) {
+        AccountSection()
+    }
+}
+
+
+/** Phần vẽ của Cài đặt: xem được bằng @Preview. account: thẻ Tài khoản. */
+@Composable
+private fun SettingsContent(
+    themeMode: ThemeMode,
+    voiceAlerts: Boolean,
+    showDetections: Boolean,
+    distanceMethod: DistanceMethod,
+    vehicle: VehicleProfile?,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onVoiceAlertsChange: (Boolean) -> Unit,
+    onShowDetectionsChange: (Boolean) -> Unit,
+    onDistanceMethodChange: (DistanceMethod) -> Unit,
+    onBack: () -> Unit,
+    onOpenGuide: () -> Unit,
+    onOpenCalibration: () -> Unit,
+    onOpenHome: () -> Unit,
+    modifier: Modifier = Modifier,
+    account: @Composable () -> Unit
 ) {
     Column(
         modifier = modifier.fillMaxSize()
@@ -64,22 +112,22 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
 
-                AccountSection()
+                account()
 
                 SectionCard(
                     title = "Giao diện",
                     contentPadding = 8.dp
                 ) {
-                    Column {
+                    Column(modifier = Modifier.selectableGroup()) {
                         listOf(
                             ThemeMode.SYSTEM to "Theo hệ thống",
                             ThemeMode.LIGHT to "Sáng",
                             ThemeMode.DARK to "Tối"
                         ).forEach { (mode, label) ->
-                            ThemeOption(
+                            OptionRow(
                                 label = label,
-                                selected = AppSettings.themeMode == mode,
-                                onSelect = { AppSettings.updateThemeMode(mode) }
+                                selected = themeMode == mode,
+                                onSelect = { onThemeModeChange(mode) }
                             )
                         }
                     }
@@ -93,26 +141,32 @@ fun SettingsScreen(
                         SwitchRow(
                             title = "Đọc cảnh báo bằng giọng nói",
                             description = "Đọc tên biển báo, màu đèn tín hiệu và các cảnh báo va chạm, khoảng cách.",
-                            checked = AppSettings.voiceAlerts,
-                            onCheckedChange = AppSettings::updateVoiceAlerts
+                            checked = voiceAlerts,
+                            onCheckedChange = onVoiceAlertsChange
                         )
 
                         HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 12.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp),
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
                         SwitchRow(
                             title = "Hiện khung nhận diện",
                             description = "Vẽ khung quanh biển báo, đèn tín hiệu và xe phía trước trên camera.",
-                            checked = AppSettings.showDetections,
-                            onCheckedChange = AppSettings::updateShowDetections
+                            checked = showDetections,
+                            onCheckedChange = onShowDetectionsChange
                         )
 
                     }
                 }
 
-                DistanceMethodSection(onOpenCalibration = onOpenCalibration)
+                DistanceMethodCard(
+                    method = distanceMethod,
+                    vehicle = vehicle,
+                    onMethodChange = onDistanceMethodChange,
+                    onOpenCalibration = onOpenCalibration,
+                    onOpenHome = onOpenHome
+                )
 
                 SectionCard(
                     title = "Trợ giúp",
@@ -130,167 +184,119 @@ fun SettingsScreen(
 }
 
 
-/**
- * Chọn cách ước lượng khoảng cách. Cách đường chân trời cần hiệu chỉnh cho xe đang chọn,
- * nên khi chọn cách này hiện luôn trạng thái hiệu chỉnh và nút mở màn Hiệu chỉnh.
- */
 @Composable
-private fun DistanceMethodSection(
-    onOpenCalibration: () -> Unit
+private fun DistanceMethodCard(
+    method: DistanceMethod,
+    vehicle: VehicleProfile?,
+    onMethodChange: (DistanceMethod) -> Unit,
+    onOpenCalibration: () -> Unit,
+    onOpenHome: () -> Unit
 ) {
-    val method = AppSettings.distanceMethod
-    val vehicle = AppSettings.activeVehicle
-
     SectionCard(
         title = "Cách tính khoảng cách",
         contentPadding = 8.dp
     ) {
         Column {
-            DescribedOption(
-                title = "Chiều cao trung bình theo loại xe",
-                description = "Mặc định, không cần hiệu chỉnh. Có thể lệch với xe hoặc người " +
-                        "cao, thấp khác mức trung bình.",
-                selected = method == DistanceMethod.CLASS_AVERAGE,
-                onSelect = { AppSettings.updateDistanceMethod(DistanceMethod.CLASS_AVERAGE) }
-            )
+            Column(modifier = Modifier.selectableGroup()) {
+                OptionRow(
+                    label = "Theo loại vật",
+                    description = "Dùng chiều cao trung bình của từng loại xe, người. " +
+                            "Không cần hiệu chỉnh.",
+                    selected = method == DistanceMethod.CLASS_HEIGHT,
+                    onSelect = { onMethodChange(DistanceMethod.CLASS_HEIGHT) }
+                )
 
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 12.dp),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
+                OptionRow(
+                    label = "Đo từng vật",
+                    description = "Đo chiều cao thật của từng xe, người phía trước. Phải hiệu " +
+                            "chỉnh cho từng xe bằng một ô tô mẫu, làm lại khi đổi góc gắn " +
+                            "điện thoại.",
+                    selected = method == DistanceMethod.OBJECT_HEIGHT,
+                    onSelect = { onMethodChange(DistanceMethod.OBJECT_HEIGHT) }
+                )
+            }
 
-            DescribedOption(
-                title = "Đường chân trời (cần hiệu chỉnh)",
-                description = "Đo chiều cao riêng của từng xe phía trước. Cần hiệu chỉnh mỗi " +
-                        "xe một lần với một ô tô đỗ phía trước.",
-                selected = method == DistanceMethod.HORIZON,
-                onSelect = { AppSettings.updateDistanceMethod(DistanceMethod.HORIZON) }
-            )
+            if (method == DistanceMethod.OBJECT_HEIGHT) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
 
-            if (method == DistanceMethod.HORIZON) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    when {
-                        vehicle == null ->
-                            Text(
-                                text = "Chưa có xe. Thêm xe ở Trang chủ rồi quay lại hiệu chỉnh.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = StatusAttention
-                            )
+                when (vehicle?.calibration) {
+                    null ->
+                        NavigationRow(
+                            title = "Chưa có xe",
+                            description = "Thêm xe ở Trang chủ để hiệu chỉnh. $STILL_BY_CLASS",
+                            onClick = onOpenHome
+                        )
 
-                        vehicle.isCalibrated -> {
-                            Text(
-                                text = "✓ Xe \"${vehicle.name}\" đã hiệu chỉnh.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = StatusGood
-                            )
+                    CalibrationStatus.MISSING_CAMERA_HEIGHT ->
+                        NavigationRow(
+                            title = "Chưa nhập chiều cao camera",
+                            description = "Sửa xe \"${vehicle.name}\" ở Trang chủ để hiệu chỉnh. " +
+                                    STILL_BY_CLASS,
+                            onClick = onOpenHome
+                        )
 
-                            OutlinedButton(
-                                onClick = onOpenCalibration,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                            ) {
-                                Text("Hiệu chỉnh lại")
-                            }
-                        }
+                    CalibrationStatus.NOT_CALIBRATED ->
+                        NavigationRow(
+                            title = "Hiệu chỉnh camera",
+                            description = "Xe \"${vehicle.name}\" chưa hiệu chỉnh. $STILL_BY_CLASS",
+                            onClick = onOpenCalibration
+                        )
 
-                        else -> {
-                            Text(
-                                text = "Xe \"${vehicle.name}\" chưa hiệu chỉnh. Khi lái sẽ tạm " +
-                                        "dùng chiều cao trung bình cho tới khi hiệu chỉnh xong.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = StatusAttention
-                            )
-
-                            Button(
-                                onClick = onOpenCalibration,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                            ) {
-                                Text("Hiệu chỉnh ngay")
-                            }
-                        }
-                    }
+                    CalibrationStatus.CALIBRATED ->
+                        NavigationRow(
+                            title = "Hiệu chỉnh lại camera",
+                            description = "Xe \"${vehicle.name}\" đã hiệu chỉnh.",
+                            onClick = onOpenCalibration
+                        )
                 }
             }
         }
     }
 }
 
+private const val STILL_BY_CLASS = "Tới lúc đó khoảng cách vẫn tính theo loại vật."
+
 
 @Composable
-private fun DescribedOption(
-    title: String,
-    description: String,
+private fun OptionRow(
+    label: String,
     selected: Boolean,
-    onSelect: () -> Unit
+    onSelect: () -> Unit,
+    description: String? = null
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = 56.dp)
             .selectable(
                 selected = selected,
                 onClick = onSelect,
                 role = Role.RadioButton
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 8.dp, vertical = if (description == null) 0.dp else 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = title,
+                text = label,
                 style = MaterialTheme.typography.bodyLarge
             )
 
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (description != null) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
-
-        RadioButton(
-            selected = selected,
-            onClick = null
-        )
-    }
-}
-
-
-@Composable
-private fun ThemeOption(
-    label: String,
-    selected: Boolean,
-    onSelect: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .selectable(
-                selected = selected,
-                onClick = onSelect,
-                role = Role.RadioButton
-            )
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
-        )
 
         RadioButton(
             selected = selected,
@@ -316,13 +322,13 @@ private fun SwitchRow(
                 onValueChange = onCheckedChange,
                 role = Role.Switch
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = title,
@@ -355,13 +361,13 @@ private fun NavigationRow(
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = title,
@@ -383,3 +389,52 @@ private fun NavigationRow(
     }
 }
 
+// ----- Xem trước trong Android Studio (bấm Split) -----
+
+@PortraitPreviews
+@Composable
+private fun SettingsPreview() = PreviewApp {
+    SettingsPreviewContent(DistanceMethod.CLASS_HEIGHT, PreviewData.vehicles.first())
+}
+
+@PortraitPreviews
+@Composable
+private fun DistanceMethodPreview() = PreviewApp {
+    DistanceMethodCard(
+        method = DistanceMethod.OBJECT_HEIGHT,
+        vehicle = PreviewData.vehicles.last(),
+        onMethodChange = {},
+        onOpenCalibration = {},
+        onOpenHome = {}
+    )
+}
+
+@Composable
+private fun SettingsPreviewContent(distanceMethod: DistanceMethod, vehicle: VehicleProfile) {
+    // Khối truyền vào phải dùng biến ở đây: khối không dùng biến nào bị Compose gom chung
+    // với khối của app thật, R8 không bỏ được khỏi bản release
+    val fullName = PreviewData.fullName
+
+    SettingsContent(
+        themeMode = ThemeMode.SYSTEM,
+        voiceAlerts = true,
+        showDetections = true,
+        distanceMethod = distanceMethod,
+        vehicle = vehicle,
+        onThemeModeChange = {},
+        onVoiceAlertsChange = {},
+        onShowDetectionsChange = {},
+        onDistanceMethodChange = {},
+        onBack = {},
+        onOpenGuide = {},
+        onOpenCalibration = {},
+        onOpenHome = {}
+    ) {
+        AccountCard(
+            fullName = fullName,
+            email = PreviewData.email,
+            message = null,
+            onOpenDialog = {}
+        )
+    }
+}

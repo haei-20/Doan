@@ -144,15 +144,20 @@ class VehicleDetector(
     ): VehicleFrame {
 
         val startTime = SystemClock.elapsedRealtime()
+        val preprocessStart = System.nanoTime()
 
         val letterbox =
             letterboxer.fill(bitmap, inputBuffer.asFloatBuffer(), channelsLast)
 
         inputBuffer.rewind()
+        val preprocessMs = elapsedMsSince(preprocessStart)
 
+        val modelStart = System.nanoTime()
         outputBuffer.rewind()
         interpreter.run(inputBuffer, outputBuffer)
+        val modelMs = elapsedMsSince(modelStart)
 
+        val postprocessStart = System.nanoTime()
         outputBuffer.rewind()
         outputBuffer.asFloatBuffer().get(outputValues)
 
@@ -166,7 +171,12 @@ class VehicleDetector(
             sourceLongSidePx = sourceLongSidePx,
             deviceFocalPx = deviceFocalPx,
             timestampMs = timestampMs,
-            inferenceTimeMs = SystemClock.elapsedRealtime() - startTime
+            inferenceTimeMs = SystemClock.elapsedRealtime() - startTime,
+            stageTimes = StageTimes(
+                preprocessMs = preprocessMs,
+                modelMs = modelMs,
+                postprocessMs = elapsedMsSince(postprocessStart)
+            )
         )
     }
 

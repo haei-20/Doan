@@ -69,7 +69,7 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 | `COLLISION` | Đối tượng trong vùng làn trước mặt (kể cả người, trừ xe ngược chiều), TTC nhỏ nhất (tính tới mũi xe) `< 3 s` ATTENTION (cooldown 6 s), `< 2.0 s` DANGER (cooldown 4 s); không phụ thuộc tốc độ GPS | `ATTENTION` hoặc `DANGER` | `{"track_id", "class", "distance_m", "ttc_s", "closing_speed_mps", "focal_calibrated", "focal_source", "bumper_offset_m", "center_x"}` |
 | `DISTANCE` | Tốc độ GPS `>= 10` km/h và xe phía trước (tính tới mũi xe) gần hơn `v × 2 s`; cooldown 10 s; chỉ khi không có `COLLISION` cùng lúc | `ATTENTION` | `{"track_id", "class", "distance_m", "safe_distance_m", "speed_kmh", "focal_calibrated", "focal_source", "bumper_offset_m", "center_x"}` |
 
-Với `COLLISION`/`DISTANCE`, `confidence` là confidence của đối tượng liên quan; `class` là khóa lớp (`person`, `bicycle`, `car`, `motorcycle`, `bus`, `truck` theo `VehicleClass`); `focal_source` là nguồn tiêu cự: `device` (tính từ thông số ống kính / cảm biến điện thoại báo, ưu tiên), `calibrated` (hiệu chỉnh bằng xe ở khoảng cách đã biết, chỉ dùng khi máy không báo thông số) hoặc `estimated` (ước lượng chung); `focal_calibrated = false` nghĩa là `focal_source = estimated`.
+Với `COLLISION`/`DISTANCE`, `confidence` là confidence của đối tượng liên quan; `class` là khóa lớp (`person`, `bicycle`, `car`, `motorcycle`, `bus`, `truck` theo `VehicleClass`); `focal_source` là nguồn tiêu cự: `device` (tính từ thông số ống kính / cảm biến điện thoại báo, ưu tiên), `calibrated` (hiệu chỉnh tiêu cự, app hiện không còn gửi giá trị này) hoặc `estimated` (ước lượng chung); `focal_calibrated = false` nghĩa là `focal_source = estimated`.
 
 `distance_m` và `ttc_s` tính tới mũi xe mình (khoảng cách từ camera trừ `bumper_offset_m`, không âm). `bumper_offset_m` lấy từ hồ sơ xe đang chọn (`VehicleProfile.bumperOffsetMeters`), chưa chọn xe thì 2.0 m. `distance_m` không có khi đối tượng chưa đo được khoảng cách. `center_x` là tâm ngang của hộp (0 = mép trái khung hình), dùng đối chiếu bộ lọc xe ngược chiều.
 
@@ -103,6 +103,7 @@ Mã: `collision/` (logic thuần Kotlin, chạy được trong unit test JVM), `
 | `distanceRisk` | `DistanceRisk?` | `null` khi không vi phạm quy tắc 2 giây |
 | `focal` | `FocalLength?` | `pixels`, `source` (`DEVICE` / `CALIBRATED` / `ESTIMATED`) và `calibrated` (false = `ESTIMATED`) |
 | `frameTimestampMs` | `Long` | |
+| `geometryApplied` | `Boolean` | Khung hình này có dùng hiệu chỉnh camera không (chọn Đo từng vật, xe đã hiệu chỉnh, ảnh cùng hướng lúc hiệu chỉnh) |
 
 `TrackedObject`:
 

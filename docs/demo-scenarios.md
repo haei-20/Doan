@@ -29,7 +29,7 @@ Mỗi kịch bản gồm thao tác và kết quả mong đợi theo mã hiện c
 | Bước | Thao tác | Kết quả mong đợi |
 | --- | --- | --- |
 | 7a. Phát hiện | Hướng camera tới ô tô, xe máy, xe tải/buýt, xe đạp hoặc người đi bộ | Có khung đúng 1 trong 6 lớp COCO (person, bicycle, car, motorcycle, bus, truck); track giữ cùng ID khi vật di chuyển nhẹ |
-| 7b. Hiệu chỉnh | Bấm "Hiệu chỉnh" trên thẻ xe (hoặc **Cài đặt → Hiệu chỉnh khoảng cách**); đặt xe mẫu ở khoảng cách đã đo bằng thước (2–50 m), nhập khoảng cách | HUD không còn ghi "chưa hiệu chỉnh"; thẻ xe ghi "Đã hiệu chỉnh camera" nếu xe có chiều cao camera |
+| 7b. Chọn cách tính | **Cài đặt → Cách tính khoảng cách → Đo từng vật**; xe chưa hiệu chỉnh thì app mở màn Hiệu chỉnh (hoặc bấm "Hiệu chỉnh" trên thẻ xe). Gắn máy nằm ngang, đỗ một ô tô phía trước, bấm **Hiệu chỉnh** | Thẻ xe ghi "Đã hiệu chỉnh camera"; màn lái xe không còn "Xe chưa hiệu chỉnh, khoảng cách tính theo loại vật"; khung xe ghi thêm "cao … m" khi đã đo được |
 | 7c. Kiểm tra khoảng cách | Đặt xe ở vài khoảng cách đã biết khác (ví dụ 10, 20, 30 m) | So khoảng cách hiển thị với số đo thật; ghi sai số thật |
 | 7d. TTC | Cho một vật tiến lại gần camera trong vùng làn trước mặt (người đi bộ tiến lại, hoặc video quay sẵn xe phía trước phanh) | Có TTC trên HUD; TTC (tính tới mũi xe) `< 3 s` cảnh báo `COLLISION` `ATTENTION`, `< 2.0 s` `DANGER`; vật đứng yên hoặc đi xa thì không có TTC |
 

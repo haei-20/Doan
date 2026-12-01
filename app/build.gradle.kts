@@ -148,6 +148,15 @@ dependencies {
         libs.androidx.lifecycle.runtime.ktx
     )
 
+    // MVVM: viewModel {} và collectAsStateWithLifecycle()
+    implementation(
+        libs.androidx.lifecycle.viewmodel.compose
+    )
+
+    implementation(
+        libs.androidx.lifecycle.runtime.compose
+    )
+
 
     // Navigation
     implementation(
@@ -236,6 +245,10 @@ dependencies {
     // Test
     testImplementation(
         libs.junit
+    )
+
+    testImplementation(
+        libs.kotlinx.coroutines.test
     )
 
     androidTestImplementation(

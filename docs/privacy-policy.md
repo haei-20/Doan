@@ -19,7 +19,7 @@ Driving Assistant là ứng dụng hỗ trợ lái xe dùng camera sau của đi
 | Thống kê hành trình | Khi kết thúc hành trình | Hiện lịch sử và thống kê cho người dùng | Có: thời gian, quãng đường, tốc độ trung bình và cao nhất |
 | Sự kiện cảnh báo | Khi app phát cảnh báo | Lịch sử cảnh báo của hành trình | Có: loại, mức độ, khoảng cách, TTC, độ tin cậy, thời điểm |
 | Hình ảnh camera | Khi màn lái xe hoặc hiệu chỉnh đang mở | Nhận diện đối tượng ngay trên điện thoại | **Không.** Khung hình được xử lý trên máy và không được lưu hay gửi đi |
-| Hồ sơ xe (tên xe, chiều cao camera, khoảng cách tới mũi xe) và hiệu chỉnh camera | Khi người dùng thêm xe hoặc hiệu chỉnh | Ước lượng khoảng cách | Không, chỉ lưu trên điện thoại |
+| Hồ sơ xe (tên xe, khoảng cách tới mũi xe, chiều cao camera, chiều cao xe mẫu) và hiệu chỉnh camera | Khi người dùng thêm xe hoặc hiệu chỉnh | Ước lượng khoảng cách | Không, chỉ lưu trên điện thoại |
 
 Ứng dụng **không** dùng quảng cáo, không dùng SDK phân tích của bên thứ ba và không bán hay chia sẻ dữ liệu cho bên thứ ba. Email khôi phục mật khẩu được gửi qua dịch vụ email (Gmail SMTP) của đơn vị phát triển.
 

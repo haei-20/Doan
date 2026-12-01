@@ -18,13 +18,13 @@ private val Base = TextStyle(
 
 val Typography = Typography(
     displaySmall = Base.copy(
-        fontSize = 34.sp,
-        lineHeight = 42.sp,
+        fontSize = 32.sp,
+        lineHeight = 40.sp,
         fontWeight = FontWeight.Bold
     ),
     headlineMedium = Base.copy(
-        fontSize = 26.sp,
-        lineHeight = 34.sp,
+        fontSize = 28.sp,
+        lineHeight = 36.sp,
         fontWeight = FontWeight.Bold
     ),
     headlineSmall = Base.copy(
@@ -70,8 +70,8 @@ val Typography = Typography(
         fontWeight = FontWeight.Medium
     ),
     labelSmall = Base.copy(
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
         fontWeight = FontWeight.Medium
     )
 )

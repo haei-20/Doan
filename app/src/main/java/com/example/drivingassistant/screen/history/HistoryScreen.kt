@@ -27,29 +27,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.drivingassistant.data.local.AppSettings
-import com.example.drivingassistant.network.RetrofitClient
-import com.example.drivingassistant.network.TripResponse
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.drivingassistant.data.local.VehicleProfile
 import com.example.drivingassistant.network.WarningStatsResponse
+import com.example.drivingassistant.preview.PortraitPreviews
+import com.example.drivingassistant.preview.PreviewApp
+import com.example.drivingassistant.preview.PreviewData
 import com.example.drivingassistant.ui.components.CenterMessage
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
-import com.example.drivingassistant.ui.components.StatTile
+import com.example.drivingassistant.ui.components.Stat
+import com.example.drivingassistant.ui.components.StatRow
 import com.example.drivingassistant.ui.components.TripRow
 import com.example.drivingassistant.ui.formatDayLabel
 import com.example.drivingassistant.ui.parseDateTime
 import com.example.drivingassistant.ui.warningTypeName
-import kotlinx.coroutines.CancellationException
 
 private const val ALL_VEHICLES_LABEL = "Tất cả xe"
 
@@ -57,76 +58,38 @@ private const val ALL_VEHICLES_LABEL = "Tất cả xe"
 fun HistoryScreen(
     onTripClick: (Long) -> Unit,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: HistoryViewModel = viewModel { HistoryViewModel(createSavedStateHandle()) }
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    HistoryContent(
+        state = state,
+        savedVehicles = viewModel.savedVehicles,
+        onSelectVehicle = viewModel::selectVehicle,
+        onReload = viewModel::reload,
+        onTripClick = onTripClick,
+        onBack = onBack,
+        modifier = modifier
+    )
+}
+
+
+/** Phần vẽ của Lịch sử: không gọi mạng nên xem được bằng @Preview. */
+@Composable
+private fun HistoryContent(
+    state: HistoryUiState,
+    savedVehicles: List<VehicleProfile>,
+    onSelectVehicle: (String?) -> Unit,
+    onReload: () -> Unit,
+    onTripClick: (Long) -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var trips by remember {
-        mutableStateOf<List<TripResponse>>(emptyList())
-    }
-
-    // Thống kê cảnh báo của xe đang chọn; null khi tải lỗi
-    var stats by remember {
-        mutableStateOf<WarningStatsResponse?>(null)
-    }
-
-    var isStatsLoading by remember {
-        mutableStateOf(true)
-    }
-
-    var isLoading by remember {
-        mutableStateOf(true)
-    }
-
-    var errorMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    // null = tất cả xe. Giữ lựa chọn khi mở chi tiết hành trình rồi quay lại
-    var selectedVehicleId by rememberSaveable {
-        mutableStateOf<String?>(null)
-    }
-
-    // Tăng số này để tải lại danh sách
-    var reloadKey by remember {
-        mutableIntStateOf(0)
-    }
-
-    LaunchedEffect(reloadKey) {
-        isLoading = true
-        errorMessage = null
-
-        try {
-            // Tải hết hành trình 1 lần, lọc theo xe ngay trên máy
-            trips = RetrofitClient.api.getTrips().sortedByDescending { it.startedAt }
-
-        } catch (e: CancellationException) {
-            throw e
-
-        } catch (e: Exception) {
-            errorMessage = "Không tải được lịch sử.\nVui lòng kiểm tra kết nối mạng."
-
-        } finally {
-            isLoading = false
-        }
-    }
-
-    // Thống kê cảnh báo tính trên máy chủ nên tải lại mỗi khi đổi xe;
-    // lỗi chỉ làm trống thẻ thống kê, không làm hỏng danh sách
-    LaunchedEffect(reloadKey, selectedVehicleId) {
-        isStatsLoading = true
-        stats = loadOrNull { RetrofitClient.api.getWarningStats(selectedVehicleId) }
-        isStatsLoading = false
-    }
-
-    val savedVehicles = AppSettings.vehicles
+    val trips = state.trips
+    val selectedVehicleId = state.selectedVehicleId
 
     val options = vehicleOptions(savedVehicles, trips)
-
-    // Xe đang chọn không còn (đã xoá và hết hành trình) -> về "Tất cả xe"
-    LaunchedEffect(isLoading, options) {
-        if (!isLoading && selectedVehicleId != null && options.none { it.id == selectedVehicleId }) {
-            selectedVehicleId = null
-        }
-    }
 
     val visibleTrips = filterTripsByVehicle(trips, selectedVehicleId)
 
@@ -142,7 +105,7 @@ fun HistoryScreen(
 
         ScreenHeader(
             title = "Lịch sử hành trình",
-            subtitle = if (!isLoading && errorMessage == null && trips.isNotEmpty()) {
+            subtitle = if (!state.isLoading && state.errorMessage == null && trips.isNotEmpty()) {
                 "${visibleTrips.size} chuyến đi"
             } else {
                 null
@@ -150,8 +113,8 @@ fun HistoryScreen(
             onBack = onBack,
             actions = {
                 IconButton(
-                    onClick = { reloadKey++ },
-                    enabled = !isLoading,
+                    onClick = onReload,
+                    enabled = !state.isLoading,
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
@@ -163,19 +126,19 @@ fun HistoryScreen(
         )
 
         when {
-            isLoading -> {
+            state.isLoading -> {
                 CenterMessage(
                     message = null,
                     loading = true
                 )
             }
 
-            errorMessage != null -> {
+            state.errorMessage != null -> {
                 CenterMessage(
-                    message = errorMessage,
+                    message = state.errorMessage,
                     icon = Icons.Filled.Warning,
                     actionLabel = "Thử lại",
-                    onAction = { reloadKey++ }
+                    onAction = onReload
                 )
             }
 
@@ -195,8 +158,8 @@ fun HistoryScreen(
                         end = 16.dp,
                         bottom = 24.dp
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
 
@@ -209,7 +172,7 @@ fun HistoryScreen(
                             VehicleFilterBox(
                                 options = options,
                                 selectedId = selectedVehicleId,
-                                onSelect = { selectedVehicleId = it }
+                                onSelect = onSelectVehicle
                             )
                         }
                     }
@@ -219,8 +182,8 @@ fun HistoryScreen(
                         span = { GridItemSpan(maxLineSpan) }
                     ) {
                         StatsCard(
-                            stats = stats,
-                            isLoading = isStatsLoading
+                            stats = state.stats,
+                            isLoading = state.isStatsLoading
                         )
                     }
 
@@ -233,7 +196,7 @@ fun HistoryScreen(
                                 text = "Xe này chưa có hành trình nào.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 12.dp, start = 4.dp)
+                                modifier = Modifier.padding(top = 8.dp, start = 4.dp)
                             )
                         }
                     }
@@ -248,7 +211,7 @@ fun HistoryScreen(
                                 text = day?.let { formatDayLabel(it) } ?: "Không rõ ngày",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 12.dp, start = 4.dp)
+                                modifier = Modifier.padding(top = 8.dp, start = 4.dp)
                             )
                         }
 
@@ -281,17 +244,6 @@ fun HistoryScreen(
         }
     }
 }
-
-
-/** Chạy 1 lệnh thống kê; lỗi mạng/HTTP trả null, huỷ coroutine vẫn được ném lại. */
-private suspend fun <T> loadOrNull(call: suspend () -> T): T? =
-    try {
-        call()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        null
-    }
 
 
 /**
@@ -344,7 +296,7 @@ private fun VehicleFilterBox(
                     text = {
                         Text(
                             text = option.label(),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     },
@@ -386,21 +338,10 @@ private fun StatsCard(
             }
 
             else -> {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    StatTile(
-                        label = "Hành trình",
-                        value = stats.totalTrips.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    StatTile(
-                        label = "Cảnh báo",
-                        value = stats.activeTotal.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                StatRow(
+                    Stat("Hành trình", stats.totalTrips.toString()),
+                    Stat("Cảnh báo", stats.activeTotal.toString())
+                )
 
                 val byType = stats.activeByType
 
@@ -429,3 +370,47 @@ private fun StatsErrorLine(text: String) {
         color = MaterialTheme.colorScheme.error
     )
 }
+
+// ----- Xem trước trong Android Studio (bấm Split) -----
+
+@PortraitPreviews
+@Composable
+private fun HistoryPreview() = PreviewApp {
+    HistoryPreviewContent(
+        HistoryUiState(
+            trips = PreviewData.trips,
+            isLoading = false,
+            stats = PreviewData.stats,
+            isStatsLoading = false
+        )
+    )
+}
+
+@PortraitPreviews
+@Composable
+private fun HistoryEmptyPreview() = PreviewApp {
+    HistoryPreviewContent(HistoryUiState(isLoading = false, isStatsLoading = false))
+}
+
+@PortraitPreviews
+@Composable
+private fun HistoryErrorPreview() = PreviewApp {
+    HistoryPreviewContent(
+        HistoryUiState(
+            isLoading = false,
+            errorMessage = "Không tải được lịch sử.\nVui lòng kiểm tra kết nối mạng.",
+            isStatsLoading = false
+        )
+    )
+}
+
+@Composable
+private fun HistoryPreviewContent(state: HistoryUiState) =
+    HistoryContent(
+        state = state,
+        savedVehicles = PreviewData.vehicles,
+        onSelectVehicle = {},
+        onReload = {},
+        onTripClick = {},
+        onBack = {}
+    )

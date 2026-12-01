@@ -4,15 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,51 +30,95 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.drivingassistant.data.local.AuthSession
-import com.example.drivingassistant.data.local.TripStore
-import com.example.drivingassistant.network.ChangePasswordRequest
-import com.example.drivingassistant.network.DeleteAccountRequest
-import com.example.drivingassistant.network.RetrofitClient
-import com.example.drivingassistant.network.UpdateProfileRequest
-import com.example.drivingassistant.network.toUserMessage
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.drivingassistant.preview.PartPreviews
+import com.example.drivingassistant.preview.PortraitPreviews
+import com.example.drivingassistant.preview.PreviewApp
+import com.example.drivingassistant.preview.PreviewData
+import com.example.drivingassistant.preview.PreviewPart
 import com.example.drivingassistant.screen.auth.ErrorText
 import com.example.drivingassistant.screen.auth.PasswordField
-import com.example.drivingassistant.screen.auth.validatePassword
+import com.example.drivingassistant.ui.components.SecondaryButton
 import com.example.drivingassistant.ui.components.SectionCard
-import com.example.drivingassistant.ui.theme.StatusDanger
-import kotlinx.coroutines.launch
-import retrofit2.HttpException
 
 /**
  * Thẻ tài khoản trong Cài đặt: thông tin người dùng, sửa thông tin,
  * đổi mật khẩu, đăng xuất, xoá tài khoản.
  */
 @Composable
-internal fun AccountSection() {
-    val user = AuthSession.user ?: return
-    val coroutineScope = rememberCoroutineScope()
+internal fun AccountSection(
+    viewModel: AccountViewModel = viewModel { AccountViewModel() }
+) {
+    val user = viewModel.user ?: return
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    var showEditProfile by remember { mutableStateOf(false) }
-    var showChangePassword by remember { mutableStateOf(false) }
-    var showLogoutConfirm by remember { mutableStateOf(false) }
-    var showDeleteAccount by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    AccountCard(
+        fullName = user.fullName,
+        email = user.email,
+        message = state.message,
+        onOpenDialog = viewModel::openDialog
+    )
 
+    when (state.dialog) {
+        AccountDialog.EDIT_PROFILE -> EditProfileDialog(
+            initialFullName = user.fullName,
+            isSaving = state.isBusy,
+            error = state.error,
+            onInputChanged = viewModel::clearError,
+            onSave = viewModel::saveProfile,
+            onDismiss = viewModel::closeDialog
+        )
+
+        AccountDialog.CHANGE_PASSWORD -> ChangePasswordDialog(
+            isSaving = state.isBusy,
+            error = state.error,
+            onInputChanged = viewModel::clearError,
+            onSave = viewModel::changePassword,
+            onDismiss = viewModel::closeDialog
+        )
+
+        AccountDialog.LOGOUT -> LogoutDialog(
+            onLogout = viewModel::logout,
+            onDismiss = viewModel::closeDialog
+        )
+
+        AccountDialog.DELETE_ACCOUNT -> DeleteAccountDialog(
+            isDeleting = state.isBusy,
+            error = state.error,
+            onInputChanged = viewModel::clearError,
+            onDelete = viewModel::deleteAccount,
+            onDismiss = viewModel::closeDialog
+        )
+
+        null -> Unit
+    }
+}
+
+
+/** Phần vẽ của thẻ Tài khoản: không gọi mạng nên xem được bằng @Preview. */
+@Composable
+internal fun AccountCard(
+    fullName: String,
+    email: String,
+    message: String?,
+    onOpenDialog: (AccountDialog) -> Unit
+) {
     SectionCard(title = "Tài khoản") {
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(40.dp)
                     .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = user.fullName.trim().firstOrNull()?.uppercase() ?: "?",
-                    style = MaterialTheme.typography.titleLarge,
+                    text = fullName.trim().firstOrNull()?.uppercase() ?: "?",
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
@@ -82,190 +126,113 @@ internal fun AccountSection() {
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = user.fullName,
+                    text = fullName,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
 
                 Text(
-                    text = user.email,
+                    text = email,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
         if (message != null) {
             Text(
-                text = message!!,
+                text = message,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary
             )
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedButton(
-                onClick = { message = null; showEditProfile = true },
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-            ) {
-                Text("Sửa thông tin")
-            }
-
-            OutlinedButton(
-                onClick = { message = null; showChangePassword = true },
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-            ) {
-                Text("Đổi mật khẩu")
-            }
-        }
-
-        OutlinedButton(
-            onClick = { showLogoutConfirm = true },
-            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Đăng xuất", color = StatusDanger)
+            SecondaryButton(
+                text = "Sửa thông tin",
+                onClick = { onOpenDialog(AccountDialog.EDIT_PROFILE) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+
+            SecondaryButton(
+                text = "Đổi mật khẩu",
+                onClick = { onOpenDialog(AccountDialog.CHANGE_PASSWORD) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
         }
+
+        SecondaryButton(
+            text = "Đăng xuất",
+            onClick = { onOpenDialog(AccountDialog.LOGOUT) },
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.fillMaxWidth()
+        )
 
         // Google Play bắt buộc: app có tạo tài khoản thì phải cho xoá tài khoản trong app
         TextButton(
-            onClick = { message = null; showDeleteAccount = true },
+            onClick = { onOpenDialog(AccountDialog.DELETE_ACCOUNT) },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
         ) {
-            Text("Xoá tài khoản", color = StatusDanger)
+            Text("Xoá tài khoản", color = MaterialTheme.colorScheme.error)
         }
     }
+}
 
-    if (showDeleteAccount) {
-        DeleteAccountDialog(
-            onDismiss = { showDeleteAccount = false },
-            onDeleted = {
-                showDeleteAccount = false
 
-                // Hành trình chưa gửi của tài khoản này không còn nơi để gửi
-                TripStore.pending()
-                    .filter { it.userId == user.id }
-                    .forEach { TripStore.removePending(it.localId) }
-
-                AuthSession.clear()
+@Composable
+private fun LogoutDialog(
+    onLogout: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Đăng xuất?") },
+        text = { Text("Bạn cần đăng nhập lại để bắt đầu hành trình mới.") },
+        confirmButton = {
+            TextButton(onClick = onLogout) {
+                Text("Đăng xuất", color = MaterialTheme.colorScheme.error)
             }
-        )
-    }
-
-    if (showEditProfile) {
-        EditProfileDialog(
-            initialFullName = user.fullName,
-            onDismiss = { showEditProfile = false },
-            onSaved = {
-                showEditProfile = false
-                message = "Đã cập nhật thông tin"
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Huỷ")
             }
-        )
-    }
-
-    if (showChangePassword) {
-        ChangePasswordDialog(
-            onDismiss = { showChangePassword = false },
-            onChanged = {
-                showChangePassword = false
-                message = "Đã đổi mật khẩu"
-            }
-        )
-    }
-
-    if (showLogoutConfirm) {
-        AlertDialog(
-            onDismissRequest = { showLogoutConfirm = false },
-            title = { Text("Đăng xuất?") },
-            text = { Text("Bạn cần đăng nhập lại để bắt đầu hành trình mới.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showLogoutConfirm = false
-
-                        coroutineScope.launch {
-                            // Báo backend huỷ token; mất mạng vẫn đăng xuất trên máy
-                            try {
-                                RetrofitClient.api.logout()
-                            } catch (e: Exception) {
-                                // bỏ qua
-                            }
-                            AuthSession.clear()
-                        }
-                    }
-                ) {
-                    Text("Đăng xuất", color = StatusDanger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutConfirm = false }) {
-                    Text("Huỷ")
-                }
-            }
-        )
-    }
+        }
+    )
 }
 
 
 @Composable
 private fun EditProfileDialog(
     initialFullName: String,
-    onDismiss: () -> Unit,
-    onSaved: () -> Unit
+    isSaving: Boolean,
+    error: String?,
+    onInputChanged: () -> Unit,
+    onSave: (fullName: String) -> Unit,
+    onDismiss: () -> Unit
 ) {
-    val coroutineScope = rememberCoroutineScope()
-
     var fullName by remember { mutableStateOf(initialFullName) }
-    var isSaving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    fun save() {
-        error = if (fullName.isBlank()) "Vui lòng nhập họ tên" else null
-        if (error != null) return
-
-        coroutineScope.launch {
-            isSaving = true
-            try {
-                val updated =
-                    RetrofitClient.api.updateMe(
-                        UpdateProfileRequest(
-                            fullName = fullName.trim()
-                        )
-                    )
-                AuthSession.updateUser(updated)
-                onSaved()
-            } catch (e: Exception) {
-                error = e.toUserMessage("Không lưu được thông tin")
-            } finally {
-                isSaving = false
-            }
-        }
-    }
 
     AlertDialog(
-        onDismissRequest = { if (!isSaving) onDismiss() },
+        onDismissRequest = onDismiss,
         title = { Text("Sửa thông tin") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 OutlinedTextField(
                     value = fullName,
-                    onValueChange = { fullName = it; error = null },
+                    onValueChange = { fullName = it; onInputChanged() },
                     label = { Text("Họ và tên") },
                     singleLine = true,
                     enabled = !isSaving,
@@ -276,7 +243,7 @@ private fun EditProfileDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = ::save, enabled = !isSaving) {
+            TextButton(onClick = { onSave(fullName) }, enabled = !isSaving) {
                 Text(if (isSaving) "Đang lưu..." else "Lưu")
             }
         },
@@ -291,59 +258,30 @@ private fun EditProfileDialog(
 
 @Composable
 private fun ChangePasswordDialog(
-    onDismiss: () -> Unit,
-    onChanged: () -> Unit
+    isSaving: Boolean,
+    error: String?,
+    onInputChanged: () -> Unit,
+    onSave: (currentPassword: String, newPassword: String, confirmPassword: String) -> Unit,
+    onDismiss: () -> Unit
 ) {
-    val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
-    var isSaving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
 
     fun save() {
-        error = when {
-            currentPassword.isEmpty() -> "Vui lòng nhập mật khẩu hiện tại"
-            validatePassword(newPassword) != null -> validatePassword(newPassword)
-            newPassword != confirmPassword -> "Mật khẩu nhập lại không khớp"
-            else -> null
-        }
-        if (error != null) return
-
-        coroutineScope.launch {
-            isSaving = true
-            try {
-                val response =
-                    RetrofitClient.api.changePassword(
-                        ChangePasswordRequest(
-                            currentPassword = currentPassword,
-                            newPassword = newPassword
-                        )
-                    )
-
-                if (response.isSuccessful) {
-                    onChanged()
-                } else {
-                    error = HttpException(response).toUserMessage("Không đổi được mật khẩu")
-                }
-            } catch (e: Exception) {
-                error = e.toUserMessage("Không đổi được mật khẩu")
-            } finally {
-                isSaving = false
-            }
-        }
+        onSave(currentPassword, newPassword, confirmPassword)
     }
 
     AlertDialog(
-        onDismissRequest = { if (!isSaving) onDismiss() },
+        onDismissRequest = onDismiss,
         title = { Text("Đổi mật khẩu") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 PasswordField(
                     value = currentPassword,
-                    onValueChange = { currentPassword = it; error = null },
+                    onValueChange = { currentPassword = it; onInputChanged() },
                     label = "Mật khẩu hiện tại",
                     enabled = !isSaving,
                     imeAction = ImeAction.Next,
@@ -352,7 +290,7 @@ private fun ChangePasswordDialog(
 
                 PasswordField(
                     value = newPassword,
-                    onValueChange = { newPassword = it; error = null },
+                    onValueChange = { newPassword = it; onInputChanged() },
                     label = "Mật khẩu mới",
                     enabled = !isSaving,
                     imeAction = ImeAction.Next,
@@ -361,7 +299,7 @@ private fun ChangePasswordDialog(
 
                 PasswordField(
                     value = confirmPassword,
-                    onValueChange = { confirmPassword = it; error = null },
+                    onValueChange = { confirmPassword = it; onInputChanged() },
                     label = "Nhập lại mật khẩu mới",
                     enabled = !isSaving,
                     imeAction = ImeAction.Done,
@@ -391,45 +329,19 @@ private fun ChangePasswordDialog(
  */
 @Composable
 private fun DeleteAccountDialog(
-    onDismiss: () -> Unit,
-    onDeleted: () -> Unit
+    isDeleting: Boolean,
+    error: String?,
+    onInputChanged: () -> Unit,
+    onDelete: (password: String) -> Unit,
+    onDismiss: () -> Unit
 ) {
-    val coroutineScope = rememberCoroutineScope()
-
     var password by remember { mutableStateOf("") }
-    var isDeleting by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    fun delete() {
-        error = if (password.isEmpty()) "Vui lòng nhập mật khẩu" else null
-        if (error != null) return
-
-        coroutineScope.launch {
-            isDeleting = true
-            try {
-                val response =
-                    RetrofitClient.api.deleteMe(
-                        DeleteAccountRequest(password = password)
-                    )
-
-                if (response.isSuccessful) {
-                    onDeleted()
-                } else {
-                    error = HttpException(response).toUserMessage("Không xoá được tài khoản")
-                }
-            } catch (e: Exception) {
-                error = e.toUserMessage("Không xoá được tài khoản")
-            } finally {
-                isDeleting = false
-            }
-        }
-    }
 
     AlertDialog(
-        onDismissRequest = { if (!isDeleting) onDismiss() },
+        onDismissRequest = onDismiss,
         title = { Text("Xoá tài khoản?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
                     text = "Tài khoản, toàn bộ hành trình và cảnh báo đã lưu trên máy chủ " +
                         "sẽ bị xoá vĩnh viễn và không khôi phục được.",
@@ -438,21 +350,21 @@ private fun DeleteAccountDialog(
 
                 PasswordField(
                     value = password,
-                    onValueChange = { password = it; error = null },
+                    onValueChange = { password = it; onInputChanged() },
                     label = "Mật khẩu",
                     enabled = !isDeleting,
                     imeAction = ImeAction.Done,
-                    onImeAction = ::delete
+                    onImeAction = { onDelete(password) }
                 )
 
                 ErrorText(error)
             }
         },
         confirmButton = {
-            TextButton(onClick = ::delete, enabled = !isDeleting) {
+            TextButton(onClick = { onDelete(password) }, enabled = !isDeleting) {
                 Text(
                     text = if (isDeleting) "Đang xoá..." else "Xoá vĩnh viễn",
-                    color = StatusDanger
+                    color = MaterialTheme.colorScheme.error
                 )
             }
         },
@@ -461,5 +373,55 @@ private fun DeleteAccountDialog(
                 Text("Huỷ")
             }
         }
+    )
+}
+
+// ----- Xem trước trong Android Studio (bấm Split) -----
+
+@PartPreviews
+@Composable
+private fun AccountCardPreview() = PreviewPart {
+    AccountCard(
+        fullName = PreviewData.fullName,
+        email = PreviewData.email,
+        message = null,
+        onOpenDialog = {}
+    )
+}
+
+@PortraitPreviews
+@Composable
+private fun EditProfileDialogPreview() = PreviewApp {
+    EditProfileDialog(
+        initialFullName = PreviewData.fullName,
+        isSaving = false,
+        error = null,
+        onInputChanged = {},
+        onSave = {},
+        onDismiss = {}
+    )
+}
+
+@PortraitPreviews
+@Composable
+private fun ChangePasswordDialogPreview() = PreviewApp {
+    ChangePasswordDialog(
+        isSaving = false,
+        error = null,
+        onInputChanged = {},
+        onSave = { _, _, _ -> },
+        onDismiss = {}
+    )
+}
+
+@PortraitPreviews
+@Composable
+private fun DeleteAccountDialogPreview() = PreviewApp {
+    DeleteAccountDialog(
+        isDeleting = false,
+        error = null,
+        onInputChanged = {},
+        onDelete = {},
+        onDismiss = {}
     )
 }

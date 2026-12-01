@@ -2,26 +2,28 @@ package com.example.drivingassistant.screen.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,45 +35,76 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.drivingassistant.data.local.AppSettings
-import com.example.drivingassistant.data.local.DistanceMethod
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.drivingassistant.data.local.CalibrationStatus
 import com.example.drivingassistant.data.local.VehicleProfile
+import com.example.drivingassistant.preview.PartPreviews
+import com.example.drivingassistant.preview.PortraitPreviews
+import com.example.drivingassistant.preview.PreviewApp
+import com.example.drivingassistant.preview.PreviewData
+import com.example.drivingassistant.preview.PreviewPart
+import com.example.drivingassistant.ui.components.CardShape
+import com.example.drivingassistant.ui.components.SecondaryButton
 import com.example.drivingassistant.ui.components.SectionTitle
-import com.example.drivingassistant.ui.theme.BrandBlue
-import com.example.drivingassistant.ui.theme.StatusAttention
-import com.example.drivingassistant.ui.theme.StatusDanger
-import com.example.drivingassistant.ui.theme.StatusGood
-import java.util.Locale
-
-private val VietnameseLocale = Locale.forLanguageTag("vi")
-
-private val CardShape = RoundedCornerShape(20.dp)
+import com.example.drivingassistant.ui.components.StatusLine
+import com.example.drivingassistant.ui.formatMeters
+import com.example.drivingassistant.ui.theme.attention
+import com.example.drivingassistant.ui.theme.good
 
 /**
  * Mục "Xe của tôi" ở Trang chủ: chọn xe sẽ lái, thêm/sửa/xoá xe.
- * Thông số mỗi xe (khoảng cách camera → mũi xe) nhập 1 lần ở đây; màn lái xe tự dùng
- * thông số của xe đang chọn, không hỏi lại. Khi Cài đặt chọn cách tính khoảng cách bằng
- * đường chân trời, mỗi thẻ xe hiện thêm trạng thái hiệu chỉnh và lối vào màn Hiệu chỉnh.
+ * Thông số mỗi xe (khoảng cách camera → mũi xe) nhập 1 lần ở đây;
+ * màn lái xe tự dùng thông số của xe đang chọn, không hỏi lại.
+ * Chọn tính khoảng cách theo từng vật thì có thêm chiều cao camera, xe mẫu và hiệu chỉnh.
  */
 @Composable
 internal fun VehicleSection(
+    onCalibrate: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: VehicleViewModel = viewModel { VehicleViewModel() }
+) {
+    VehicleContent(
+        vehicles = viewModel.vehicles,
+        activeId = viewModel.activeVehicleId,
+        needsCalibration = viewModel.needsCalibration,
+        onSelect = viewModel::select,
+        onSave = viewModel::save,
+        onDelete = viewModel::delete,
+        onCalibrate = onCalibrate,
+        modifier = modifier
+    )
+}
+
+
+/**
+ * onSave: id = null là thêm xe; trả về câu báo lỗi, hoặc null khi đã lưu.
+ * onCalibrate: mở màn Hiệu chỉnh cho xe đang chọn.
+ */
+@Composable
+internal fun VehicleContent(
+    vehicles: List<VehicleProfile>,
+    activeId: String?,
+    needsCalibration: Boolean,
+    onSelect: (id: String) -> Unit,
+    onSave: (id: String?, form: VehicleForm) -> String?,
+    onDelete: (id: String) -> Unit,
     onCalibrate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     // null: đóng; NEW_VEHICLE: thêm xe; id: sửa xe đó
     var editingId by remember { mutableStateOf<String?>(null) }
 
-    val vehicles = AppSettings.vehicles
-    val activeId = AppSettings.activeVehicleId
-
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -86,7 +119,7 @@ internal fun VehicleSection(
                 Icon(
                     imageVector = Icons.Filled.Add,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(24.dp)
                 )
                 Text("Thêm xe", modifier = Modifier.padding(start = 4.dp))
             }
@@ -98,8 +131,8 @@ internal fun VehicleSection(
                     .fillMaxWidth()
                     .clip(CardShape)
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
                     text = "Chưa có xe nào. Thêm xe và nhập khoảng cách từ camera tới mũi xe " +
@@ -108,24 +141,22 @@ internal fun VehicleSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                OutlinedButton(
+                SecondaryButton(
+                    text = "Thêm xe đầu tiên",
                     onClick = { editingId = NEW_VEHICLE },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text("Thêm xe đầu tiên")
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         } else {
             vehicles.forEach { vehicle ->
                 VehicleCard(
                     vehicle = vehicle,
                     selected = vehicle.id == activeId,
-                    onSelect = { AppSettings.selectVehicle(vehicle.id) },
+                    showCalibration = needsCalibration,
+                    onSelect = { onSelect(vehicle.id) },
                     onEdit = { editingId = vehicle.id },
                     onCalibrate = {
-                        AppSettings.selectVehicle(vehicle.id)
+                        onSelect(vehicle.id)
                         onCalibrate()
                     }
                 )
@@ -138,6 +169,11 @@ internal fun VehicleSection(
     if (editing != null) {
         VehicleDialog(
             vehicle = vehicles.firstOrNull { it.id == editing },
+            needsCalibration = needsCalibration,
+            onSave = onSave,
+            onDelete = onDelete,
+            // Lưu xong thì xe đó đã được chọn, màn Hiệu chỉnh dùng xe đang chọn
+            onCalibrate = onCalibrate,
             onDismiss = { editingId = null }
         )
     }
@@ -145,11 +181,15 @@ internal fun VehicleSection(
 
 private const val NEW_VEHICLE = "__new__"
 
+// Dưới mức này là điện thoại nằm ngang (window size class: compact height)
+private const val SHORT_SCREEN_DP = 480
+
 
 @Composable
 private fun VehicleCard(
     vehicle: VehicleProfile,
     selected: Boolean,
+    showCalibration: Boolean,
     onSelect: () -> Unit,
     onEdit: () -> Unit,
     onCalibrate: () -> Unit
@@ -161,30 +201,25 @@ private fun VehicleCard(
             .background(MaterialTheme.colorScheme.surface)
             .border(
                 width = 2.dp,
-                color = if (selected) BrandBlue else Color.Transparent,
+                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
                 shape = CardShape
             )
-            .clickable(onClick = onSelect)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Icon(
-            imageVector = Icons.Filled.CheckCircle,
-            contentDescription = if (selected) "Đang chọn" else null,
-            tint = if (selected) BrandBlue else MaterialTheme.colorScheme.outlineVariant,
-            modifier = Modifier.size(24.dp)
-        )
+        RadioButton(selected = selected, onClick = null)
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = vehicle.name,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
 
@@ -194,9 +229,8 @@ private fun VehicleCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // Trạng thái hiệu chỉnh chỉ có nghĩa với cách tính bằng đường chân trời
-            if (AppSettings.distanceMethod == DistanceMethod.HORIZON) {
-                CalibrationStatus(vehicle = vehicle, onCalibrate = onCalibrate)
+            if (showCalibration) {
+                CalibrationRow(status = vehicle.calibration, onCalibrate = onCalibrate)
             }
         }
 
@@ -211,87 +245,96 @@ private fun VehicleCard(
 
 
 @Composable
-private fun CalibrationStatus(
-    vehicle: VehicleProfile,
+private fun CalibrationRow(
+    status: CalibrationStatus,
     onCalibrate: () -> Unit
 ) {
+    val calibrated = status == CalibrationStatus.CALIBRATED
+
     Row(
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text =
-                if (vehicle.isCalibrated) {
-                    "✓ Đã hiệu chỉnh camera"
-                } else {
-                    "Chưa hiệu chỉnh · đang dùng chiều cao trung bình"
-                },
+        StatusLine(
+            text = when (status) {
+                CalibrationStatus.MISSING_CAMERA_HEIGHT -> "Chưa nhập chiều cao camera"
+                CalibrationStatus.NOT_CALIBRATED -> "Chưa hiệu chỉnh camera"
+                CalibrationStatus.CALIBRATED -> "Đã hiệu chỉnh camera"
+            },
+            icon = if (calibrated) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+            color = MaterialTheme.colorScheme.run { if (calibrated) good else attention },
             style = MaterialTheme.typography.bodySmall,
-            color = if (vehicle.isCalibrated) StatusGood else StatusAttention,
             modifier = Modifier.weight(1f, fill = false)
         )
 
-        // Hiệu chỉnh cần camera và 1 xe đỗ phía trước, nên làm ở màn riêng
-        Text(
-            text = if (vehicle.isCalibrated) "Hiệu chỉnh lại" else "Hiệu chỉnh",
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            color = BrandBlue,
-            modifier = Modifier
-                .padding(start = 8.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onCalibrate)
-                .padding(horizontal = 6.dp, vertical = 4.dp)
-        )
+        if (status == CalibrationStatus.NOT_CALIBRATED) {
+            TextButton(onClick = onCalibrate) {
+                Text("Hiệu chỉnh")
+            }
+        }
     }
 }
 
 
 /**
  * Thêm xe (vehicle = null) hoặc sửa xe. Bấm Lưu là lưu và chọn luôn xe đó.
+ * needsCalibration = false: ẩn hai ô chiều cao nhưng vẫn giữ giá trị đã nhập trước đó.
  */
 @Composable
 private fun VehicleDialog(
     vehicle: VehicleProfile?,
+    needsCalibration: Boolean,
+    onSave: (id: String?, form: VehicleForm) -> String?,
+    onDelete: (id: String) -> Unit,
+    onCalibrate: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf(vehicle?.name ?: "") }
 
     var bumperText by remember {
         mutableStateOf(
-            metersText(vehicle?.bumperOffsetMeters ?: VehicleProfile.DEFAULT_BUMPER_OFFSET_M)
+            formatMeters(vehicle?.bumperOffsetMeters ?: VehicleProfile.DEFAULT_BUMPER_OFFSET_M)
         )
+    }
+
+    var cameraHeightText by remember {
+        mutableStateOf(vehicle?.cameraHeightMeters?.let(::formatMeters) ?: "")
+    }
+
+    var referenceHeightText by remember {
+        mutableStateOf(vehicle?.referenceHeightMeters?.let(::formatMeters) ?: "")
     }
 
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    fun save() {
-        val bumper = VehicleProfile.parseMeters(bumperText)
+    val shortScreen = LocalConfiguration.current.screenHeightDp < SHORT_SCREEN_DP
 
-        error = VehicleProfile.validate(
-            name = name,
-            bumperOffsetMeters = bumper
+    /** false: dữ liệu nhập chưa hợp lệ, hộp thoại vẫn mở. */
+    fun save(): Boolean {
+        error = onSave(
+            vehicle?.id,
+            VehicleForm(name, bumperText, cameraHeightText, referenceHeightText)
         )
 
-        if (error != null || bumper == null) {
-            return
+        if (error == null) {
+            onDismiss()
         }
 
-        if (vehicle == null) {
-            AppSettings.addVehicle(name, bumper)
-        } else {
-            AppSettings.updateVehicle(vehicle.id, name, bumper)
-            AppSettings.selectVehicle(vehicle.id)
-        }
-
-        onDismiss()
+        return error == null
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        // Co lại phía trên bàn phím, nếu không bàn phím che mất nút Lưu. Điện thoại nằm ngang
+        // thì không co: phần còn lại quá thấp, co nữa là mất luôn ô đang nhập
+        modifier = if (shortScreen) Modifier else Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = shortScreen),
         title = { Text(if (vehicle == null) "Thêm xe" else "Sửa xe") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; error = null },
@@ -302,26 +345,49 @@ private fun VehicleDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
+                MetersField(
                     value = bumperText,
                     onValueChange = { bumperText = it; error = null },
-                    label = { Text("Camera → mũi xe (m)") },
-                    supportingText = {
-                        Text("Đo ngang từ điện thoại tới mũi xe")
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal,
-                        imeAction = ImeAction.Done
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Camera → mũi xe (m)",
+                    hint = "Đo ngang từ điện thoại tới mũi xe",
+                    imeAction = if (needsCalibration) ImeAction.Next else ImeAction.Done
                 )
+
+                if (needsCalibration) {
+                    MetersField(
+                        value = cameraHeightText,
+                        onValueChange = { cameraHeightText = it; error = null },
+                        label = "Chiều cao camera (m)",
+                        hint = "Đo từ mặt đường lên tới điện thoại đặt trên giá",
+                        imeAction = ImeAction.Next
+                    )
+
+                    MetersField(
+                        value = referenceHeightText,
+                        onValueChange = { referenceHeightText = it; error = null },
+                        label = "Chiều cao xe mẫu (m)",
+                        hint = "Ô tô đỗ phía trước lúc hiệu chỉnh, đo từ mặt đường tới nóc. " +
+                                "Để trống thì dùng chiều cao trung bình, kém chính xác hơn",
+                        imeAction = ImeAction.Done
+                    )
+
+                    CalibrateButton(
+                        vehicle = vehicle,
+                        cameraHeightText = cameraHeightText,
+                        referenceHeightText = referenceHeightText,
+                        onClick = {
+                            if (save()) {
+                                onCalibrate()
+                            }
+                        }
+                    )
+                }
 
                 error?.let {
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = StatusDanger
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
 
@@ -330,13 +396,13 @@ private fun VehicleDialog(
                         onClick = { confirmDelete = true },
                         modifier = Modifier.align(Alignment.Start)
                     ) {
-                        Text("Xoá xe này", color = StatusDanger)
+                        Text("Xoá xe này", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = ::save) {
+            TextButton(onClick = { save() }) {
                 Text("Lưu")
             }
         },
@@ -351,16 +417,16 @@ private fun VehicleDialog(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Xoá \"${vehicle.name}\"?") },
-            text = { Text("Thông số và hiệu chỉnh camera của xe này sẽ bị xoá.") },
+            text = { Text("Thông số của xe này sẽ bị xoá.") },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        AppSettings.deleteVehicle(vehicle.id)
+                        onDelete(vehicle.id)
                         confirmDelete = false
                         onDismiss()
                     }
                 ) {
-                    Text("Xoá", color = StatusDanger)
+                    Text("Xoá", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -373,10 +439,121 @@ private fun VehicleDialog(
 }
 
 
-private fun vehicleSummary(vehicle: VehicleProfile): String =
-    "Camera → mũi xe ${metersText(vehicle.bumperOffsetMeters)} m"
+@Composable
+private fun MetersField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    hint: String,
+    imeAction: ImeAction
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        supportingText = { Text(hint) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Decimal,
+            imeAction = imeAction
+        ),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
 
-private fun metersText(value: Double): String =
-    String.format(VietnameseLocale, "%.2f", value)
-        .trimEnd('0')
-        .trimEnd(',', '.')
+
+/** Lưu xe rồi mở màn Hiệu chỉnh; cần có chiều cao camera để tính đường chân trời. */
+@Composable
+private fun CalibrateButton(
+    vehicle: VehicleProfile?,
+    cameraHeightText: String,
+    referenceHeightText: String,
+    onClick: () -> Unit
+) {
+    val needsRecalibration =
+        vehicle?.needsRecalibration(
+            VehicleProfile.parseOptionalMeters(cameraHeightText),
+            VehicleProfile.parseOptionalMeters(referenceHeightText)
+        ) == true
+
+    val hasCameraHeight = cameraHeightText.isNotBlank()
+
+    SecondaryButton(
+        text = "Lưu và hiệu chỉnh camera",
+        onClick = onClick,
+        enabled = hasCameraHeight,
+        modifier = Modifier.fillMaxWidth()
+    )
+
+    if (needsRecalibration) {
+        StatusLine(
+            text = "Đổi chiều cao thì phải hiệu chỉnh lại camera cho xe này.",
+            icon = Icons.Filled.Warning,
+            color = MaterialTheme.colorScheme.attention,
+            style = MaterialTheme.typography.bodySmall
+        )
+    } else if (!hasCameraHeight) {
+        Text(
+            text = "Nhập chiều cao camera để hiệu chỉnh.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+
+private fun vehicleSummary(vehicle: VehicleProfile): String =
+    "Camera → mũi xe ${formatMeters(vehicle.bumperOffsetMeters)} m"
+
+// ----- Xem trước trong Android Studio (bấm Split) -----
+
+@PartPreviews
+@Composable
+private fun VehicleSectionPreview() = PreviewPart {
+    VehicleSectionPreviewContent(needsCalibration = false)
+}
+
+/** Khi chọn tính khoảng cách theo từng vật. */
+@PartPreviews
+@Composable
+private fun VehicleCalibrationPreview() = PreviewPart {
+    VehicleSectionPreviewContent(needsCalibration = true)
+}
+
+@Composable
+private fun VehicleSectionPreviewContent(needsCalibration: Boolean) {
+    VehicleContent(
+        vehicles = PreviewData.vehicles,
+        activeId = PreviewData.vehicles.first().id,
+        needsCalibration = needsCalibration,
+        onSelect = {},
+        onSave = { _, _ -> null },
+        onDelete = {},
+        onCalibrate = {}
+    )
+}
+
+@PortraitPreviews
+@Composable
+private fun VehicleDialogPreview() = PreviewApp {
+    VehicleDialogPreviewContent(needsCalibration = false)
+}
+
+/** Khi chọn tính khoảng cách theo từng vật. */
+@PortraitPreviews
+@Composable
+private fun VehicleDialogCalibrationPreview() = PreviewApp {
+    VehicleDialogPreviewContent(needsCalibration = true)
+}
+
+@Composable
+private fun VehicleDialogPreviewContent(needsCalibration: Boolean) {
+    VehicleDialog(
+        vehicle = PreviewData.vehicles.first(),
+        needsCalibration = needsCalibration,
+        onSave = { _, _ -> null },
+        onDelete = {},
+        onCalibrate = {},
+        onDismiss = {}
+    )
+}

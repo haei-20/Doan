@@ -415,6 +415,8 @@ def create_trip(
         user_id=current_user.id,
         vehicle_id=trip_data.vehicle_id,
         vehicle_name=trip_data.vehicle_name,
+        device_id=trip_data.device_id,
+        device_name=trip_data.device_name,
         started_at=trip_data.started_at,
         start_latitude=trip_data.start_latitude,
         start_longitude=trip_data.start_longitude,

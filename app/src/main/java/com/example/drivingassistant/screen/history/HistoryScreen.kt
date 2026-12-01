@@ -119,7 +119,7 @@ fun HistoryScreen(
 
     val savedVehicles = AppSettings.vehicles
 
-    val options = vehicleOptions(savedVehicles, trips)
+    val options = vehicleOptions(savedVehicles, trips, AppSettings.deviceId)
 
     // Xe đang chọn không còn (đã xoá và hết hành trình) -> về "Tất cả xe"
     LaunchedEffect(isLoading, options) {
@@ -260,7 +260,14 @@ fun HistoryScreen(
                             // Xem tất cả xe thì ghi thêm tên xe để phân biệt
                             val vehicleNote =
                                 if (selectedVehicleId == null) {
-                                    tripVehicleName(trip.vehicleId, trip.vehicleName, savedVehicles)
+                                    tripVehicleName(
+                                        vehicleId = trip.vehicleId,
+                                        vehicleName = trip.vehicleName,
+                                        deviceId = trip.deviceId,
+                                        deviceName = trip.deviceName,
+                                        saved = savedVehicles,
+                                        thisDeviceId = AppSettings.deviceId
+                                    )
                                 } else {
                                     null
                                 }

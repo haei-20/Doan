@@ -39,10 +39,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.drivingassistant.data.local.AppSettings
+import com.example.drivingassistant.data.local.DistanceMethod
 import com.example.drivingassistant.data.local.VehicleProfile
 import com.example.drivingassistant.ui.components.SectionTitle
 import com.example.drivingassistant.ui.theme.BrandBlue
+import com.example.drivingassistant.ui.theme.StatusAttention
 import com.example.drivingassistant.ui.theme.StatusDanger
+import com.example.drivingassistant.ui.theme.StatusGood
 import java.util.Locale
 
 private val VietnameseLocale = Locale.forLanguageTag("vi")
@@ -51,11 +54,13 @@ private val CardShape = RoundedCornerShape(20.dp)
 
 /**
  * Mục "Xe của tôi" ở Trang chủ: chọn xe sẽ lái, thêm/sửa/xoá xe.
- * Thông số mỗi xe (khoảng cách camera → mũi xe) nhập 1 lần ở đây;
- * màn lái xe tự dùng thông số của xe đang chọn, không hỏi lại.
+ * Thông số mỗi xe (khoảng cách camera → mũi xe) nhập 1 lần ở đây; màn lái xe tự dùng
+ * thông số của xe đang chọn, không hỏi lại. Khi Cài đặt chọn cách tính khoảng cách bằng
+ * đường chân trời, mỗi thẻ xe hiện thêm trạng thái hiệu chỉnh và lối vào màn Hiệu chỉnh.
  */
 @Composable
 internal fun VehicleSection(
+    onCalibrate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     // null: đóng; NEW_VEHICLE: thêm xe; id: sửa xe đó
@@ -118,7 +123,11 @@ internal fun VehicleSection(
                     vehicle = vehicle,
                     selected = vehicle.id == activeId,
                     onSelect = { AppSettings.selectVehicle(vehicle.id) },
-                    onEdit = { editingId = vehicle.id }
+                    onEdit = { editingId = vehicle.id },
+                    onCalibrate = {
+                        AppSettings.selectVehicle(vehicle.id)
+                        onCalibrate()
+                    }
                 )
             }
         }
@@ -142,7 +151,8 @@ private fun VehicleCard(
     vehicle: VehicleProfile,
     selected: Boolean,
     onSelect: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onCalibrate: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -183,6 +193,11 @@ private fun VehicleCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            // Trạng thái hiệu chỉnh chỉ có nghĩa với cách tính bằng đường chân trời
+            if (AppSettings.distanceMethod == DistanceMethod.HORIZON) {
+                CalibrationStatus(vehicle = vehicle, onCalibrate = onCalibrate)
+            }
         }
 
         IconButton(onClick = onEdit) {
@@ -191,6 +206,42 @@ private fun VehicleCard(
                 contentDescription = "Sửa ${vehicle.name}"
             )
         }
+    }
+}
+
+
+@Composable
+private fun CalibrationStatus(
+    vehicle: VehicleProfile,
+    onCalibrate: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text =
+                if (vehicle.isCalibrated) {
+                    "✓ Đã hiệu chỉnh camera"
+                } else {
+                    "Chưa hiệu chỉnh · đang dùng chiều cao trung bình"
+                },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (vehicle.isCalibrated) StatusGood else StatusAttention,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+
+        // Hiệu chỉnh cần camera và 1 xe đỗ phía trước, nên làm ở màn riêng
+        Text(
+            text = if (vehicle.isCalibrated) "Hiệu chỉnh lại" else "Hiệu chỉnh",
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = BrandBlue,
+            modifier = Modifier
+                .padding(start = 8.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onCalibrate)
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+        )
     }
 }
 
@@ -300,7 +351,7 @@ private fun VehicleDialog(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Xoá \"${vehicle.name}\"?") },
-            text = { Text("Thông số của xe này sẽ bị xoá.") },
+            text = { Text("Thông số và hiệu chỉnh camera của xe này sẽ bị xoá.") },
             confirmButton = {
                 TextButton(
                     onClick = {

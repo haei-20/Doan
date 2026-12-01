@@ -56,8 +56,35 @@ private val GuideSections = listOf(
         points = listOf(
             "Dùng giá đỡ cố định, đặt điện thoại nằm ngang, camera sau nhìn thẳng ra phía trước.",
             "Không để cần gạt nước, nắp capô, đồ trên taplo hay miếng dán che camera.",
-            "Giữ đúng một vị trí và góc gắn, điện thoại càng thẳng đứng thì vùng làn trước " +
-                    "mặt càng chính xác."
+            "Giữ đúng một vị trí và góc gắn. Nếu dùng cách tính bằng đường chân trời mà đổi " +
+                    "giá hoặc đổi góc, hãy hiệu chỉnh lại."
+        )
+    ),
+    GuideSection(
+        title = "Cách tính khoảng cách",
+        intro = "Chọn trong Cài đặt → Cách tính khoảng cách. Cả hai cách đều tính khoảng cách " +
+                "từ chiều cao khung xe trên ảnh; khác nhau ở chiều cao thật của xe phía trước.",
+        points = listOf(
+            "Chiều cao trung bình theo loại xe (mặc định): dùng ngay, không cần hiệu chỉnh. Có " +
+                    "thể lệch với xe hoặc người cao, thấp khác mức trung bình.",
+            "Đường chân trời: đo chiều cao riêng của từng xe phía trước nên chính xác hơn, nhưng " +
+                    "cần hiệu chỉnh mỗi xe một lần. Xe chưa hiệu chỉnh thì ứng dụng tạm dùng " +
+                    "chiều cao trung bình."
+        )
+    ),
+    GuideSection(
+        title = "Hiệu chỉnh camera (chỉ cho cách đường chân trời)",
+        intro = "Hiệu chỉnh giúp ứng dụng biết camera đặt cao bao nhiêu và nhìn theo góc nào. " +
+                "Thông số lưu riêng cho từng xe.",
+        points = listOf(
+            "Gắn điện thoại lên giá như khi lái, đỗ xe ở chỗ đường bằng phẳng.",
+            "Có một ô tô khác đỗ phía trước, nằm trọn trong khung hình (không bị cắt ở mép trên " +
+                    "hoặc dưới).",
+            "Mở màn Hiệu chỉnh từ Cài đặt hoặc từ thẻ xe ở Trang chủ. Nhập chiều cao camera (từ " +
+                    "mặt đường tới điện thoại) và chiều cao xe mẫu (để trống nếu không biết), chờ " +
+                    "khung xe mẫu hiện rồi bấm Hiệu chỉnh.",
+            "Tiêu cự camera được ứng dụng tự đọc từ điện thoại. Chỉ khi máy không cung cấp, màn " +
+                    "hình mới hỏi thêm khoảng cách đã đo tới xe mẫu."
         )
     ),
     GuideSection(
@@ -91,9 +118,8 @@ private val GuideSections = listOf(
         points = listOf(
             "Ứng dụng chỉ hỗ trợ, không thay thế sự quan sát và phán đoán của bạn. Luôn tuân " +
                     "thủ biển báo, đèn tín hiệu và luật giao thông thực tế.",
-            "Khoảng cách là ước lượng từ hình ảnh theo chiều cao trung bình của từng loại xe, " +
-                    "có thể sai với xe hoặc người thấp, cao hơn mức trung bình, khi ở quá gần hoặc " +
-                    "quá xa, trời tối, mưa, ngược sáng hoặc đường dốc.",
+            "Khoảng cách là ước lượng từ hình ảnh, có thể sai khi xe ở quá gần hoặc quá xa, " +
+                    "trời tối, mưa, ngược sáng hoặc đường dốc.",
             "Ứng dụng có thể bỏ sót hoặc nhận nhầm biển báo, đèn, phương tiện.",
             "Không thao tác điện thoại khi đang lái. Thiết lập mọi thứ trước khi xuất phát."
         )
@@ -101,8 +127,9 @@ private val GuideSections = listOf(
     GuideSection(
         title = "Gặp vấn đề?",
         points = listOf(
-            "Khoảng cách lệch nhiều: kiểm tra camera nhìn thẳng ra đường, khoảng cách camera " +
-                    "→ mũi xe đã nhập đúng.",
+            "Khoảng cách lệch nhiều: kiểm tra khoảng cách camera → mũi xe, camera nhìn thẳng " +
+                    "ra đường. Dùng cách đường chân trời thì kiểm tra chiều cao camera rồi hiệu " +
+                    "chỉnh lại.",
             "\"Tín hiệu GPS yếu\": đi ra chỗ thoáng, bật Vị trí chính xác cho ứng dụng.",
             "Không nhận biển hay xe: lau camera, kiểm tra camera không bị che và nhìn thẳng " +
                     "ra đường.",

@@ -24,6 +24,10 @@ data class StoredTrip(
     val vehicleId: String? = null,
     val vehicleName: String? = null,
 
+    // Điện thoại lúc bắt đầu (tên máy có thể đổi sau, giữ tên lúc ghi)
+    val deviceId: String? = null,
+    val deviceName: String? = null,
+
     // Số liệu gần nhất, dùng để kết thúc hộ hành trình khi app bị tắt giữa chừng
     val distanceKm: Double = 0.0,
     val averageSpeedKmh: Double? = null,

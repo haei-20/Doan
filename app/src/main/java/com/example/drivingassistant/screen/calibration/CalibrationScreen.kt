@@ -13,51 +13,71 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.drivingassistant.collision.VehicleClass
-import com.example.drivingassistant.data.local.CalibrationStatus
+import com.example.drivingassistant.collision.BoxHeightAverager
+import com.example.drivingassistant.collision.CameraGeometry
+import com.example.drivingassistant.collision.CollisionSceneState
+import com.example.drivingassistant.collision.DistanceEstimator
+import com.example.drivingassistant.collision.FocalSource
+import com.example.drivingassistant.collision.HeightMeasurement
+import com.example.drivingassistant.collision.VehicleFrame
+import com.example.drivingassistant.collision.selectCalibrationTarget
+import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.data.local.VehicleProfile
-import com.example.drivingassistant.preview.LandscapePreview
-import com.example.drivingassistant.preview.PreviewApp
-import com.example.drivingassistant.preview.PreviewData
-import com.example.drivingassistant.preview.PreviewDriving
-import com.example.drivingassistant.preview.PreviewRoad
+import com.example.drivingassistant.detection.VehicleAnalyzer
 import com.example.drivingassistant.ui.LockLandscapeOrientation
-import com.example.drivingassistant.ui.components.CardShape
 import com.example.drivingassistant.ui.components.ScreenHeader
-import com.example.drivingassistant.ui.components.SecondaryButton
-import com.example.drivingassistant.ui.components.StatusLine
-import com.example.drivingassistant.ui.formatMeters
-import com.example.drivingassistant.ui.theme.good
+import com.example.drivingassistant.ui.theme.StatusDanger
+import com.example.drivingassistant.ui.theme.StatusGood
 import com.example.drivingassistant.widget.CameraPreview
 import com.example.drivingassistant.widget.DetectionOverlay
+import java.util.Locale
+import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
+// Khoảng cách xe mẫu cho phép nhập (mét)
+private const val MIN_KNOWN_DISTANCE_M = 2.0
+private const val MAX_KNOWN_DISTANCE_M = 50.0
+private const val DEFAULT_KNOWN_DISTANCE_TEXT = "10"
+
+// Cần ít nhất ngần này khung hình của cùng 1 xe mới đủ tin để lấy trung bình
+private const val MIN_CALIBRATION_FRAMES = 3
+
+private val VietnameseLocale = Locale.forLanguageTag("vi")
+
+/**
+ * Hiệu chỉnh cho cách tính khoảng cách bằng đường chân trời
+ * ([com.example.drivingassistant.data.local.DistanceMethod.HORIZON]), cho xe đang chọn.
+ *
+ * Người dùng nhập chiều cao camera (bắt buộc) và chiều cao xe mẫu (để trống thì dùng H
+ * trung bình của loại xe), đỗ 1 ô tô phía trước rồi bấm Hiệu chỉnh. App lấy chiều cao và
+ * đáy hộp của xe mẫu trung bình qua vài khung hình, tính đường chân trời ([CameraGeometry])
+ * và lưu vào hồ sơ xe. Máy không báo tiêu cự thì hỏi thêm khoảng cách đã đo tới xe mẫu để
+ * suy ra f = d × h / H.
+ * Dùng 1 VehicleAnalyzer riêng (tốc độ xe 0), không chạy nhánh biển báo.
+ */
 @Composable
 fun CalibrationScreen(
     onBack: () -> Unit,
@@ -65,10 +85,7 @@ fun CalibrationScreen(
 ) {
     val context = LocalContext.current
 
-    val viewModel = viewModel { CalibrationViewModel.create(context) }
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-
-    // Cùng hướng ngang với màn lái xe: đường chân trời lưu kèm hướng khung hình,
+    // Cùng hướng ngang với màn lái xe: hiệu chỉnh vị trí camera lưu kèm hướng khung hình,
     // hiệu chỉnh lúc máy dọc thì khi lái (máy ngang) không dùng được
     LockLandscapeOrientation()
 
@@ -94,79 +111,329 @@ fun CalibrationScreen(
         }
     }
 
-    CalibrationContent(
-        state = state,
-        vehicle = viewModel.vehicle,
-        hasCameraPermission = hasCameraPermission,
-        onCalibrate = viewModel::calibrate,
-        onReset = viewModel::reset,
-        onBack = onBack,
-        modifier = modifier
-    ) {
-        CameraPreview(
-            modifier = Modifier.fillMaxSize(),
-            analysisExecutor = viewModel.frameExecutor,
-            onFrame = viewModel::onFrame
+    var vehicleFrame by remember { mutableStateOf<VehicleFrame?>(null) }
+    var scene by remember { mutableStateOf(CollisionSceneState()) }
+    var modelError by remember { mutableStateOf<String?>(null) }
+
+    var distanceText by remember { mutableStateOf(DEFAULT_KNOWN_DISTANCE_TEXT) }
+
+    // Điền sẵn số đã dùng ở lần hiệu chỉnh trước của xe này
+    var cameraHeightText by remember {
+        mutableStateOf(AppSettings.activeVehicle?.cameraHeightMeters?.let(::metersText) ?: "")
+    }
+
+    var referenceHeightText by remember {
+        mutableStateOf(AppSettings.activeVehicle?.referenceHeightMeters?.let(::metersText) ?: "")
+    }
+    var resultMessage by remember { mutableStateOf<ResultMessage?>(null) }
+
+    val averager = remember { BoxHeightAverager() }
+
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+
+    val analyzer = remember {
+        VehicleAnalyzer(
+            context = context.applicationContext,
+
+            egoSpeedKmh = { 0f },
+
+            // Luôn dùng hiệu chỉnh đã lưu (bất kể cách tính đang chọn) để khoảng cách trên
+            // khung xe đổi ngay sau khi hiệu chỉnh, người dùng tự kiểm tra được
+            calibratedFocalPx = { AppSettings.calibratedFocalPx },
+
+            cameraGeometry = { AppSettings.cameraGeometry },
+
+            onResult = { frame, state ->
+                vehicleFrame = frame
+                scene = state
+
+                val target = selectCalibrationTarget(state)
+
+                if (target != null) {
+                    averager.add(target.trackId, target.box, frame.frameHeight)
+                } else {
+                    averager.reset()
+                }
+            },
+
+            onError = { message ->
+                modelError = message
+            }
         )
     }
-}
 
+    DisposableEffect(analyzer) {
+        onDispose {
+            analyzer.close()
+            analysisExecutor.shutdown()
+        }
+    }
 
-/**
- * Phần vẽ của màn Hiệu chỉnh: không cần camera nên xem được bằng @Preview.
- * camera: hình camera, nằm dưới khung xe.
- *
- * Màn luôn nằm ngang: camera chiếm bên trái, bảng điều khiển cuộn được bên phải. Không xếp
- * dọc vì điện thoại nằm ngang chỉ cao khoảng 360 dp.
- */
-@Composable
-private fun CalibrationContent(
-    state: CalibrationUiState,
-    vehicle: VehicleProfile?,
-    hasCameraPermission: Boolean,
-    onCalibrate: () -> Unit,
-    onReset: () -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    camera: @Composable () -> Unit
-) {
+    val target = selectCalibrationTarget(scene)
+
+    // Máy đã báo tiêu cự thì không cần hiệu chỉnh tiêu cự, khoảng cách xe mẫu không dùng tới
+    val deviceFocalInUse = scene.focal?.source == FocalSource.DEVICE
+
+    fun calibrate() {
+
+        if (AppSettings.activeVehicle == null) {
+            resultMessage = ResultMessage("Chưa chọn xe. Thêm xe ở Trang chủ.", isError = true)
+            return
+        }
+
+        val cameraHeight = VehicleProfile.parseMeters(cameraHeightText)
+        val referenceHeight = VehicleProfile.parseMeters(referenceHeightText)
+
+        val inputError =
+            VehicleProfile.validateCalibration(
+                cameraHeightMeters = cameraHeight,
+                referenceHeightMeters = referenceHeight,
+                referenceHeightBlank = referenceHeightText.isBlank()
+            )
+
+        if (inputError != null || cameraHeight == null) {
+            resultMessage = ResultMessage(inputError ?: "Nhập chiều cao camera", isError = true)
+            return
+        }
+
+        val knownDistance = VehicleProfile.parseMeters(distanceText)
+
+        if (
+            !deviceFocalInUse &&
+            (knownDistance == null ||
+                    knownDistance < MIN_KNOWN_DISTANCE_M ||
+                    knownDistance > MAX_KNOWN_DISTANCE_M)
+        ) {
+            resultMessage = ResultMessage(
+                "Nhập khoảng cách tới xe mẫu từ ${MIN_KNOWN_DISTANCE_M.roundToInt()} " +
+                        "đến ${MAX_KNOWN_DISTANCE_M.roundToInt()} m",
+                isError = true
+            )
+            return
+        }
+
+        val frame = vehicleFrame
+
+        if (target == null || frame == null) {
+            resultMessage = ResultMessage(
+                "Chưa thấy xe nào trong khung hình, hãy đưa xe mẫu vào khung",
+                isError = true
+            )
+            return
+        }
+
+        when (val measurement = averager.measure()) {
+
+            HeightMeasurement.NoSample ->
+                resultMessage = ResultMessage(
+                    "Chưa đo được xe, hãy chờ khung xe hiện rồi thử lại",
+                    isError = true
+                )
+
+            HeightMeasurement.CutOff ->
+                resultMessage = ResultMessage(
+                    "Xe bị cắt ở mép khung hình, hãy lùi xa hơn",
+                    isError = true
+                )
+
+            is HeightMeasurement.Height -> {
+
+                if (measurement.frames < MIN_CALIBRATION_FRAMES) {
+                    resultMessage = ResultMessage(
+                        "Đang đo, hãy giữ yên điện thoại thêm một chút rồi bấm lại",
+                        isError = true
+                    )
+                    return
+                }
+
+                val realHeight = referenceHeight ?: target.vehicleClass.realHeightMeters
+
+                val geometry =
+                    CameraGeometry.fromCalibration(
+                        boxBottomPx = measurement.averageBottomPx,
+                        boxHeightPx = measurement.averagePx,
+                        frameWidthPx = frame.frameWidth,
+                        frameHeightPx = frame.frameHeight,
+                        cameraHeightMeters = cameraHeight,
+                        vehicleHeightMeters = realHeight
+                    )
+
+                if (geometry == null) {
+                    resultMessage = ResultMessage(
+                        "Đường chân trời tính ra nằm ngoài khung hình, hãy kiểm tra " +
+                                "chiều cao camera và chiều cao xe mẫu. Chưa lưu gì",
+                        isError = true
+                    )
+                    return
+                }
+
+                // null: dùng tiêu cự máy báo, không tính từ khoảng cách. Dùng tiêu cự máy thì
+                // xoá f hiệu chỉnh cũ để nó không còn được dùng
+                val focal =
+                    if (deviceFocalInUse || knownDistance == null) {
+                        null
+                    } else {
+                        DistanceEstimator.focalFromKnownDistance(
+                            knownDistanceMeters = knownDistance,
+                            boxHeightPx = measurement.averagePx,
+                            realHeightMeters = realHeight
+                        )
+                    }
+
+                AppSettings.updateCalibratedFocalPx(focal)
+                AppSettings.saveCalibration(cameraHeight, referenceHeight, geometry)
+
+                resultMessage = ResultMessage(
+                    "Đã hiệu chỉnh xong. Kiểm tra khoảng cách trên khung xe rồi quay lại.",
+                    isError = false
+                )
+            }
+        }
+    }
+
+    val savedFocal = AppSettings.calibratedFocalPx
+    val savedGeometry = AppSettings.cameraGeometry
+    val vehicle = AppSettings.activeVehicle
+
+    val cameraArea: @Composable (Modifier) -> Unit = { areaModifier ->
+        Box(
+            modifier = areaModifier.background(Color.Black)
+        ) {
+            if (hasCameraPermission) {
+                CameraPreview(
+                    modifier = Modifier.fillMaxSize(),
+                    analysisExecutor = analysisExecutor,
+                    onFrame = analyzer::offer
+                )
+
+                DetectionOverlay(
+                    result = null,
+                    vehicleFrame = vehicleFrame,
+                    scene = scene,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    text = "Cần cấp quyền camera để hiệu chỉnh",
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(androidx.compose.ui.Alignment.Center)
+                        .padding(16.dp)
+                )
+            }
+        }
+    }
+
+    val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
+        Column(
+            modifier = controlsModifier
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text =
+                    "Gắn điện thoại lên giá như khi lái, đỗ một ô tô phía trước nằm trọn " +
+                            "trong khung hình, nhập các số đo rồi bấm Hiệu chỉnh.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            // Chỉ hiện khi có vấn đề
+            val warning =
+                modelError ?: if (vehicle == null) "Chưa chọn xe. Thêm xe ở Trang chủ." else null
+
+            if (warning != null) {
+                Text(
+                    text = warning,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = StatusDanger
+                )
+            }
+
+            OutlinedTextField(
+                value = cameraHeightText,
+                onValueChange = { cameraHeightText = it; resultMessage = null },
+                label = { Text("Chiều cao camera (m)") },
+                supportingText = { Text("Từ mặt đường lên tới điện thoại trên giá") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = referenceHeightText,
+                onValueChange = { referenceHeightText = it; resultMessage = null },
+                label = { Text("Chiều cao xe mẫu (m)") },
+                supportingText = {
+                    Text("Từ mặt đường tới nóc ô tô phía trước; để trống nếu không biết")
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Chỉ cần khi máy không báo tiêu cự
+            if (!deviceFocalInUse) OutlinedTextField(
+                value = distanceText,
+                onValueChange = { distanceText = it },
+                label = { Text("Khoảng cách đã đo (m)") },
+                supportingText = { Text("Từ điện thoại tới đuôi xe") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            resultMessage?.let { message ->
+                Text(
+                    text = message.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (message.isError) StatusDanger else StatusGood
+                )
+            }
+
+            Button(
+                onClick = ::calibrate,
+                // Không có model thì không có khung xe để đo
+                enabled = modelError == null && hasCameraPermission && vehicle != null,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Hiệu chỉnh")
+            }
+
+            OutlinedButton(
+                onClick = {
+                    AppSettings.updateCalibratedFocalPx(null)
+                    AppSettings.clearCalibration()
+
+                    resultMessage = ResultMessage(
+                        "Đã xoá hiệu chỉnh. Khi lái sẽ dùng chiều cao trung bình cho tới " +
+                                "khi hiệu chỉnh lại",
+                        isError = false
+                    )
+                },
+                enabled = savedFocal != null || savedGeometry != null,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Xoá hiệu chỉnh")
+            }
+        }
+    }
+
+    // Màn luôn nằm ngang (khoá hướng ở trên), kể cả điện thoại nhỏ chiều ngang < 600 dp:
+    // camera chiếm trọn chiều cao bên trái, bảng điều khiển (có tiêu đề) cuộn được bên phải.
+    // Không xếp dọc vì máy ngang chỉ cao ~360 dp, xếp dọc sẽ tràn khỏi màn hình
     BoxWithConstraints(
         modifier = modifier.fillMaxSize()
     ) {
         val panelWidth = (maxWidth * 0.42f).coerceIn(260.dp, 380.dp)
-        val cameraWidth = maxWidth - panelWidth
-
-        // Khung camera luôn rộng hơn cao, kể cả máy tính bảng gần vuông: ảnh được cắt theo
-        // khung này, cắt thành ảnh dọc thì kết quả không dùng được ở màn lái xe
-        val cameraHeight = min(maxHeight, cameraWidth * 0.75f)
 
         Row(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .width(cameraWidth)
+            cameraArea(
+                Modifier
+                    .weight(1f)
                     .fillMaxHeight()
-                    .background(Color.Black),
-                contentAlignment = Alignment.Center
-            ) {
-                if (hasCameraPermission) {
-                    Box(Modifier.size(cameraWidth, cameraHeight)) {
-                        camera()
-
-                        DetectionOverlay(
-                            result = null,
-                            vehicleFrame = state.vehicleFrame,
-                            scene = state.scene,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "Cần cấp quyền camera để hiệu chỉnh",
-                        color = Color.White,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-            }
+            )
 
             Column(
                 modifier = Modifier
@@ -179,14 +446,8 @@ private fun CalibrationContent(
                     onBack = onBack
                 )
 
-                CalibrationPanel(
-                    state = state,
-                    vehicle = vehicle,
-                    // Không có model thì không có khung xe để đo
-                    canCalibrate = hasCameraPermission && state.modelError == null,
-                    onCalibrate = onCalibrate,
-                    onReset = onReset,
-                    modifier = Modifier
+                controls(
+                    Modifier
                         .fillMaxWidth()
                         .weight(1f)
                 )
@@ -195,126 +456,12 @@ private fun CalibrationContent(
     }
 }
 
+private data class ResultMessage(
+    val text: String,
+    val isError: Boolean
+)
 
-@Composable
-private fun CalibrationPanel(
-    state: CalibrationUiState,
-    vehicle: VehicleProfile?,
-    canCalibrate: Boolean,
-    onCalibrate: () -> Unit,
-    onReset: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val cameraHeight = vehicle?.cameraHeightMeters
-
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            text = "Gắn điện thoại như khi lái, trên đường bằng. Để một ô tô đỗ phía trước nằm " +
-                    "trọn trong khung hình, chờ khung xe hiện rồi bấm Hiệu chỉnh.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        val problem =
-            state.modelError ?: when {
-                vehicle == null -> "Chưa chọn xe. Thêm xe ở Trang chủ."
-                cameraHeight == null -> "Xe chưa có chiều cao camera. Nhập ở Trang chủ."
-                else -> null
-            }
-
-        if (problem != null) {
-            StatusLine(
-                text = problem,
-                icon = Icons.Filled.Warning,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-
-        if (cameraHeight != null) {
-            Text(
-                text = "Camera cao ${formatMeters(cameraHeight)} m · " + referenceText(vehicle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        state.message?.let { message ->
-            StatusLine(
-                text = message.text,
-                icon = if (message.isError) Icons.Filled.Warning else Icons.Filled.CheckCircle,
-                color = MaterialTheme.colorScheme.run { if (message.isError) error else good }
-            )
-        }
-
-        Button(
-            onClick = onCalibrate,
-            enabled = canCalibrate && cameraHeight != null,
-            shape = CardShape,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-        ) {
-            Text("Hiệu chỉnh")
-        }
-
-        SecondaryButton(
-            text = "Xoá hiệu chỉnh",
-            onClick = onReset,
-            enabled = vehicle?.calibration == CalibrationStatus.CALIBRATED,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
-private fun referenceText(vehicle: VehicleProfile): String =
-    vehicle.referenceHeightMeters?.let { "Xe mẫu cao ${formatMeters(it)} m" }
-        ?: ("Chưa nhập chiều cao xe mẫu, dùng trung bình theo loại xe (ô tô " +
-                "${formatMeters(VehicleClass.CAR.realHeightMeters)} m)")
-
-// ----- Xem trước trong Android Studio (bấm Split) -----
-
-@LandscapePreview
-@Composable
-private fun CalibrationPreview() = PreviewApp {
-    CalibrationPreviewContent(
-        vehicle = PreviewData.vehicles.first(),
-        message = CalibrationMessage("Đã hiệu chỉnh xong", isError = false)
-    )
-}
-
-@LandscapePreview
-@Composable
-private fun CalibrationMissingHeightPreview() = PreviewApp {
-    CalibrationPreviewContent(vehicle = PreviewData.vehicles.last(), message = null)
-}
-
-@Composable
-private fun CalibrationPreviewContent(
-    vehicle: VehicleProfile,
-    message: CalibrationMessage?
-) {
-    val scene = PreviewDriving.scene(distanceMeters = 8.0, closingMps = 0.0, speedKmh = 0f)
-
-    CalibrationContent(
-        state = CalibrationUiState(
-            vehicleFrame = PreviewDriving.vehicleFrame,
-            scene = scene,
-            message = message
-        ),
-        vehicle = vehicle,
-        hasCameraPermission = true,
-        onCalibrate = {},
-        onReset = {},
-        onBack = {}
-    ) {
-        // Khối phải dùng biến ở đây để R8 bỏ được khỏi bản release, xem HomePreview
-        if (scene.objects.isNotEmpty()) {
-            PreviewRoad()
-        }
-    }
-}
+private fun metersText(value: Double): String =
+    String.format(VietnameseLocale, "%.2f", value)
+        .trimEnd('0')
+        .trimEnd(',', '.')

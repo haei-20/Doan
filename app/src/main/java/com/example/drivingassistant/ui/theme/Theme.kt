@@ -1,13 +1,11 @@
 package com.example.drivingassistant.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 
 private val DarkColorScheme = darkColorScheme(
     primary = BrandBlueLight,
@@ -23,9 +21,9 @@ private val DarkColorScheme = darkColorScheme(
     onSurfaceVariant = Color(0xFFA9B4C2),
     surfaceContainer = Night800,
     surfaceContainerHigh = Night700,
-    outline = Color(0xFF5B718D),
+    outline = Night600,
     outlineVariant = Night600,
-    error = DangerOnDark
+    error = StatusDanger
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -42,21 +40,10 @@ private val LightColorScheme = lightColorScheme(
     onSurfaceVariant = Color(0xFF5B6678),
     surfaceContainer = Color.White,
     surfaceContainerHigh = Day100,
-    outline = Color(0xFF7387A9),
+    outline = Color(0xFFD5DBE5),
     outlineVariant = Color(0xFFE3E7EE),
-    error = DangerOnLight
+    error = StatusDanger
 )
-
-private val ColorScheme.isLight: Boolean
-    get() = background.luminance() > 0.5f
-
-/** Màu chữ, icon báo tốt; đủ tương phản ở cả nền sáng và nền tối. */
-val ColorScheme.good: Color
-    get() = if (isLight) GoodOnLight else StatusGood
-
-/** Màu chữ, icon cần chú ý; mức nguy hiểm dùng [ColorScheme.error]. */
-val ColorScheme.attention: Color
-    get() = if (isLight) AttentionOnLight else StatusAttention
 
 /**
  * Không dùng màu động (dynamic color) của Android 12+

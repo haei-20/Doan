@@ -12,7 +12,7 @@ import java.util.Locale
 
 class WarningNotifier(
     context: Context
-) : WarningPlayer, TextToSpeech.OnInitListener {
+) : TextToSpeech.OnInitListener {
 
     private val appContext = context.applicationContext
 
@@ -21,7 +21,8 @@ class WarningNotifier(
 
     private var ttsReady = false
 
-    override var voiceEnabled = true
+    // Tắt thì chỉ rung, không đọc (theo Cài đặt của người dùng)
+    var voiceEnabled = true
 
     private val lastWarningTimes =
         mutableMapOf<String, Long>()
@@ -55,11 +56,11 @@ class WarningNotifier(
         }
     }
 
-    override fun notifyWarning(
+    fun notifyWarning(
         warningKey: String,
         message: String,
         severity: WarningSeverity,
-        cooldownMs: Long
+        cooldownMs: Long = 5000L
     ): Boolean {
 
         val currentTime =
@@ -192,7 +193,7 @@ class WarningNotifier(
         }
     }
 
-    override fun release() {
+    fun release() {
         textToSpeech.stop()
         textToSpeech.shutdown()
     }

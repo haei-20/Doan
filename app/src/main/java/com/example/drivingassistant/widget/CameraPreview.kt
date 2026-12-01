@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.drivingassistant.collision.CameraIntrinsics
+import com.example.drivingassistant.detection.PerfLogger
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
@@ -65,6 +66,12 @@ fun CameraPreview(
 
     val intrinsicsReader = remember { IntrinsicsReader() }
 
+    // Thời gian chuyển ảnh camera -> Bitmap và số khung hình camera đưa vào mỗi giây
+    // (lọc Logcat theo tag "CameraFrame"); chỉ dùng trên analysisExecutor
+    val cameraPerfLogger = remember {
+        PerfLogger("CameraFrame", listOf("Chuyển ảnh camera"))
+    }
+
     val cameraController = remember {
         LifecycleCameraController(context).apply {
 
@@ -88,9 +95,15 @@ fun CameraPreview(
                         // Camera đã mở (đang có khung hình) thì mới đọc được thông số
                         intrinsicsReader.requestIfNeeded(this)
 
+                        val convertStart = System.nanoTime()
+                        val bitmap = image.toUprightBitmap()
+                        cameraPerfLogger.add(
+                            (System.nanoTime() - convertStart) / 1_000_000f
+                        )
+
                         currentOnFrame?.invoke(
                             CameraFrame(
-                                bitmap = image.toUprightBitmap(),
+                                bitmap = bitmap,
                                 timestampMs = image.imageInfo.timestamp / 1_000_000L,
                                 sourceLongSidePx = max(image.width, image.height),
                                 deviceFocalPx =

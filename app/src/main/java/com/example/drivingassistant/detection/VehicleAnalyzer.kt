@@ -100,7 +100,7 @@ class VehicleAnalyzer(
                 deviceFocalPx = frame.deviceFocalPx
             )
 
-        logPerformance(vehicleFrame.inferenceTimeMs)
+        perfLogger.add(vehicleFrame.stageTimes)
 
         val state =
             pipeline.process(
@@ -154,38 +154,11 @@ class VehicleAnalyzer(
         }
     }
 
-    private var perfFrames = 0
-    private var perfTotalMs = 0L
-    private var perfWindowStart = 0L
-
     /**
-     * Ghi thời gian suy luận trung bình và FPS vào Logcat mỗi 5 giây
-     * (lọc Logcat theo tag "VehicleAnalyzer").
+     * Ghi thời gian trung bình từng bước (chuẩn bị ảnh / model / lọc kết quả) và FPS
+     * vào Logcat mỗi 5 giây để đo hiệu năng (lọc Logcat theo tag "VehicleAnalyzer").
      */
-    private fun logPerformance(inferenceTimeMs: Long) {
-        val now = SystemClock.elapsedRealtime()
-
-        if (perfWindowStart == 0L) {
-            perfWindowStart = now
-        }
-
-        perfFrames++
-        perfTotalMs += inferenceTimeMs
-
-        val elapsedMs = now - perfWindowStart
-
-        if (elapsedMs >= PERF_LOG_INTERVAL_MS) {
-            Log.i(
-                TAG,
-                "Suy luận TB ${perfTotalMs / perfFrames} ms, " +
-                        "%.1f FPS".format(perfFrames * 1000f / elapsedMs)
-            )
-
-            perfFrames = 0
-            perfTotalMs = 0L
-            perfWindowStart = now
-        }
-    }
+    private val perfLogger = PerfLogger(TAG, PerfLogger.MODEL_STAGES)
 
     fun close() {
         closed = true
@@ -205,7 +178,6 @@ class VehicleAnalyzer(
 
     companion object {
         private const val TAG = "VehicleAnalyzer"
-        private const val PERF_LOG_INTERVAL_MS = 5000L
 
         private const val MISSING_MODEL_MESSAGE =
             "Chưa có model phát hiện xe (${VehicleDetector.MODEL_FILE}), " +

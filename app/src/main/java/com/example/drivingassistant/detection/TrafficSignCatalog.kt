@@ -152,15 +152,14 @@ object TrafficSignCatalog {
      */
     fun displayName(label: String): String {
 
-        lightColor(label)?.let { return lightName(it) }
+        lightColor(label)?.let {
+            return when (it) {
+                TrafficLightColor.RED -> "Đèn đỏ"
+                TrafficLightColor.YELLOW -> "Đèn vàng"
+                TrafficLightColor.GREEN -> "Đèn xanh"
+            }
+        }
 
         return signNames[label] ?: "Biển báo"
     }
-
-    fun lightName(color: TrafficLightColor): String =
-        when (color) {
-            TrafficLightColor.RED -> "Đèn đỏ"
-            TrafficLightColor.YELLOW -> "Đèn vàng"
-            TrafficLightColor.GREEN -> "Đèn xanh"
-        }
 }

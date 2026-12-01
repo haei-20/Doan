@@ -27,27 +27,26 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.drivingassistant.data.local.VehicleProfile
+import com.example.drivingassistant.data.local.AppSettings
+import com.example.drivingassistant.network.RetrofitClient
 import com.example.drivingassistant.network.TripDetailResponse
 import com.example.drivingassistant.network.WarningResponse
-import com.example.drivingassistant.preview.LandscapePreview
-import com.example.drivingassistant.preview.PortraitPreviews
-import com.example.drivingassistant.preview.PreviewApp
-import com.example.drivingassistant.preview.PreviewData
-import com.example.drivingassistant.ui.components.CardShape
 import com.example.drivingassistant.ui.components.CenterMessage
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
 import com.example.drivingassistant.ui.components.SectionTitle
-import com.example.drivingassistant.ui.components.Stat
-import com.example.drivingassistant.ui.components.StatRow
+import com.example.drivingassistant.ui.components.StatTile
 import com.example.drivingassistant.ui.components.isWideLayout
 import com.example.drivingassistant.ui.durationBetween
 import com.example.drivingassistant.ui.formatDayLabel
@@ -55,38 +54,59 @@ import com.example.drivingassistant.ui.formatDecimal
 import com.example.drivingassistant.ui.formatDuration
 import com.example.drivingassistant.ui.formatTime
 import com.example.drivingassistant.ui.parseDateTime
-import com.example.drivingassistant.ui.theme.attention
+import com.example.drivingassistant.ui.theme.StatusAttention
+import com.example.drivingassistant.ui.theme.StatusDanger
 import com.example.drivingassistant.ui.warningTypeName
 
 @Composable
 fun TripDetailScreen(
     tripId: Long,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: TripDetailViewModel = viewModel { TripDetailViewModel(tripId) }
-) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-
-    TripDetailLayout(
-        state = state,
-        savedVehicles = viewModel.savedVehicles,
-        onRetry = viewModel::reload,
-        onBack = onBack,
-        modifier = modifier
-    )
-}
-
-
-/** Phần vẽ của Chi tiết hành trình: không gọi mạng nên xem được bằng @Preview. */
-@Composable
-private fun TripDetailLayout(
-    state: TripDetailUiState,
-    savedVehicles: List<VehicleProfile>,
-    onRetry: () -> Unit,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val trip = state.trip
+    var trip by remember {
+        mutableStateOf<TripDetailResponse?>(null)
+    }
+
+    var warnings by remember {
+        mutableStateOf<List<WarningResponse>>(emptyList())
+    }
+
+    var isLoading by remember {
+        mutableStateOf(true)
+    }
+
+    var errorMessage by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var reloadKey by remember {
+        mutableIntStateOf(0)
+    }
+
+    LaunchedEffect(tripId, reloadKey) {
+        isLoading = true
+        errorMessage = null
+
+        try {
+            trip =
+                RetrofitClient.api.getTripDetail(
+                    tripId = tripId
+                )
+
+            warnings =
+                RetrofitClient.api.getTripWarnings(
+                    tripId = tripId
+                ).sortedByDescending { it.occurredAt }
+
+        } catch (e: Exception) {
+            errorMessage =
+                "Không tải được chi tiết hành trình.\nVui lòng kiểm tra kết nối mạng."
+
+        } finally {
+            isLoading = false
+        }
+    }
 
     val start = parseDateTime(trip?.startedAt)
     val end = parseDateTime(trip?.endedAt)
@@ -106,27 +126,26 @@ private fun TripDetailLayout(
         )
 
         when {
-            state.isLoading -> {
+            isLoading -> {
                 CenterMessage(
                     message = null,
                     loading = true
                 )
             }
 
-            state.errorMessage != null -> {
+            errorMessage != null -> {
                 CenterMessage(
-                    message = state.errorMessage,
+                    message = errorMessage,
                     icon = Icons.Filled.Warning,
                     actionLabel = "Thử lại",
-                    onAction = onRetry
+                    onAction = { reloadKey++ }
                 )
             }
 
             trip != null -> {
                 TripDetailContent(
-                    trip = trip,
-                    warnings = state.warnings,
-                    savedVehicles = savedVehicles
+                    trip = trip!!,
+                    warnings = warnings
                 )
             }
         }
@@ -137,8 +156,7 @@ private fun TripDetailLayout(
 @Composable
 private fun TripDetailContent(
     trip: TripDetailResponse,
-    warnings: List<WarningResponse>,
-    savedVehicles: List<VehicleProfile>
+    warnings: List<WarningResponse>
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize()
@@ -160,14 +178,14 @@ private fun TripDetailContent(
                         .padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    TripOverview(trip = trip, savedVehicles = savedVehicles)
+                    TripOverview(trip = trip)
                     WarningSummary(trip = trip)
                 }
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     warningItems(warnings)
                 }
@@ -182,15 +200,10 @@ private fun TripDetailContent(
                     end = 16.dp,
                     bottom = 24.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        TripOverview(trip = trip, savedVehicles = savedVehicles)
-                        WarningSummary(trip = trip)
-                    }
-                }
-
+                item { TripOverview(trip = trip) }
+                item { WarningSummary(trip = trip) }
                 warningItems(warnings)
             }
         }
@@ -200,8 +213,7 @@ private fun TripDetailContent(
 
 @Composable
 private fun TripOverview(
-    trip: TripDetailResponse,
-    savedVehicles: List<VehicleProfile>
+    trip: TripDetailResponse
 ) {
     val duration =
         durationBetween(
@@ -224,20 +236,47 @@ private fun TripOverview(
             )
 
             Text(
-                text = tripVehicleName(trip.vehicleId, trip.vehicleName, savedVehicles),
-                style = MaterialTheme.typography.titleMedium
+                text = tripVehicleName(trip.vehicleId, trip.vehicleName, AppSettings.vehicles),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
-        StatRow(
-            Stat("Quãng đường", formatDecimal(trip.distanceKm), "km"),
-            Stat("Thời lượng", formatDuration(duration))
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            StatTile(
+                label = "Quãng đường",
+                value = formatDecimal(trip.distanceKm),
+                unit = "km",
+                modifier = Modifier.weight(1f)
+            )
 
-        StatRow(
-            Stat("Tốc độ trung bình", formatDecimal(trip.averageSpeedKmh, digits = 0), "km/h"),
-            Stat("Tốc độ cao nhất", formatDecimal(trip.maxSpeedKmh, digits = 0), "km/h")
-        )
+            StatTile(
+                label = "Thời lượng",
+                value = formatDuration(duration),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            StatTile(
+                label = "Tốc độ trung bình",
+                value = formatDecimal(trip.averageSpeedKmh, digits = 0),
+                unit = "km/h",
+                modifier = Modifier.weight(1f)
+            )
+
+            StatTile(
+                label = "Tốc độ cao nhất",
+                value = formatDecimal(trip.maxSpeedKmh, digits = 0),
+                unit = "km/h",
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }
 
@@ -249,13 +288,29 @@ private fun WarningSummary(
     SectionCard(
         title = "Cảnh báo"
     ) {
-        val colors = MaterialTheme.colorScheme
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            StatTile(
+                label = "Tổng số",
+                value = trip.totalWarnings.toString(),
+                modifier = Modifier.weight(1f)
+            )
 
-        StatRow(
-            Stat("Tổng số", trip.totalWarnings.toString()),
-            Stat("Chú ý", trip.attentionWarnings.toString(), accent = colors.attention),
-            Stat("Nguy hiểm", trip.dangerWarnings.toString(), accent = colors.error)
-        )
+            StatTile(
+                label = "Chú ý",
+                value = trip.attentionWarnings.toString(),
+                accent = StatusAttention,
+                modifier = Modifier.weight(1f)
+            )
+
+            StatTile(
+                label = "Nguy hiểm",
+                value = trip.dangerWarnings.toString(),
+                accent = StatusDanger,
+                modifier = Modifier.weight(1f)
+            )
+        }
 
         val byType =
             trip.warningsByType
@@ -320,20 +375,20 @@ private fun WarningItem(
     warning: WarningResponse
 ) {
     val isDanger = warning.severity == "DANGER"
-    val color = MaterialTheme.colorScheme.run { if (isDanger) error else attention }
+    val color = if (isDanger) StatusDanger else StatusAttention
 
     // IntrinsicSize.Min để vạch màu cao bằng phần nội dung
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .clip(CardShape)
+            .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surface)
     ) {
         // Vạch màu bên trái theo mức độ
         Box(
             modifier = Modifier
-                .width(4.dp)
+                .width(5.dp)
                 .fillMaxHeight()
                 .background(color)
         )
@@ -341,20 +396,20 @@ private fun WarningItem(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top
         ) {
             Icon(
                 imageVector = Icons.Filled.Warning,
                 contentDescription = null,
                 tint = color,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -363,6 +418,8 @@ private fun WarningItem(
                     Text(
                         text = warningTypeName(warning.warningType),
                         style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
 
@@ -374,7 +431,7 @@ private fun WarningItem(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(color.copy(alpha = 0.15f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
 
@@ -396,22 +453,4 @@ private fun WarningItem(
             }
         }
     }
-}
-
-// ----- Xem trước trong Android Studio (bấm Split) -----
-
-@PortraitPreviews
-@LandscapePreview
-@Composable
-private fun TripDetailPreview() = PreviewApp {
-    TripDetailLayout(
-        state = TripDetailUiState(
-            trip = PreviewData.tripDetail,
-            warnings = PreviewData.warnings,
-            isLoading = false
-        ),
-        savedVehicles = PreviewData.vehicles,
-        onRetry = {},
-        onBack = {}
-    )
 }

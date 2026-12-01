@@ -16,7 +16,7 @@ import com.google.android.gms.location.Priority
 
 class LocationTracker(
     private val context: Context
-) : LocationSource {
+) {
 
     private val fusedLocationClient =
         LocationServices.getFusedLocationProviderClient(context)
@@ -24,7 +24,7 @@ class LocationTracker(
     private var locationCallback: LocationCallback? = null
 
     @SuppressLint("MissingPermission")
-    override fun start(
+    fun start(
         onLocationUpdate: (GpsData) -> Unit
     ) {
 
@@ -102,7 +102,7 @@ class LocationTracker(
         )
     }
 
-    override fun stop() {
+    fun stop() {
         locationCallback?.let { callback ->
             fusedLocationClient.removeLocationUpdates(callback)
         }

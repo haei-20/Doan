@@ -1,5 +1,11 @@
 package com.example.drivingassistant.screen.home
 
+import com.example.drivingassistant.ui.theme.goodText
+import com.example.drivingassistant.ui.theme.attentionText
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.filled.Info
+import com.example.drivingassistant.ui.theme.dangerText
+import com.example.drivingassistant.ui.theme.CardShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,7 +56,6 @@ import java.util.Locale
 
 private val VietnameseLocale = Locale.forLanguageTag("vi")
 
-private val CardShape = RoundedCornerShape(20.dp)
 
 /**
  * Mục "Xe của tôi" ở Trang chủ: chọn xe sẽ lái, thêm/sửa/xoá xe.
@@ -215,33 +220,45 @@ private fun CalibrationStatus(
     vehicle: VehicleProfile,
     onCalibrate: () -> Unit
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(
-            text =
-                if (vehicle.isCalibrated) {
-                    "✓ Đã hiệu chỉnh camera"
-                } else {
-                    "Chưa hiệu chỉnh · đang dùng chiều cao trung bình"
-                },
-            style = MaterialTheme.typography.bodySmall,
-            color = if (vehicle.isCalibrated) StatusGood else StatusAttention,
-            modifier = Modifier.weight(1f, fill = false)
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector =
+                    if (vehicle.isCalibrated) Icons.Filled.CheckCircle else Icons.Filled.Info,
+                contentDescription = null,
+                tint = if (vehicle.isCalibrated) goodText() else attentionText(),
+                modifier = Modifier.size(16.dp)
+            )
 
-        // Hiệu chỉnh cần camera và 1 xe đỗ phía trước, nên làm ở màn riêng
-        Text(
-            text = if (vehicle.isCalibrated) "Hiệu chỉnh lại" else "Hiệu chỉnh",
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            color = BrandBlue,
-            modifier = Modifier
-                .padding(start = 8.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onCalibrate)
-                .padding(horizontal = 6.dp, vertical = 4.dp)
-        )
+            Text(
+                text =
+                    if (vehicle.isCalibrated) {
+                        "Đã hiệu chỉnh camera"
+                    } else {
+                        "Chưa hiệu chỉnh, đang dùng chiều cao trung bình"
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (vehicle.isCalibrated) goodText() else attentionText()
+            )
+        }
+
+        // Hiệu chỉnh cần camera và 1 xe đỗ phía trước, nên làm ở màn riêng.
+        // Nút riêng cao 48dp để không bấm nhầm vào thẻ xe
+        TextButton(
+            onClick = onCalibrate,
+            contentPadding = PaddingValues(horizontal = 0.dp),
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) {
+            Text(
+                text = if (vehicle.isCalibrated) "Hiệu chỉnh lại" else "Hiệu chỉnh ngay",
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
     }
 }
 
@@ -321,7 +338,7 @@ private fun VehicleDialog(
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = StatusDanger
+                        color = dangerText()
                     )
                 }
 
@@ -330,7 +347,7 @@ private fun VehicleDialog(
                         onClick = { confirmDelete = true },
                         modifier = Modifier.align(Alignment.Start)
                     ) {
-                        Text("Xoá xe này", color = StatusDanger)
+                        Text("Xoá xe này", color = dangerText())
                     }
                 }
             }
@@ -360,7 +377,7 @@ private fun VehicleDialog(
                         onDismiss()
                     }
                 ) {
-                    Text("Xoá", color = StatusDanger)
+                    Text("Xoá", color = dangerText())
                 }
             },
             dismissButton = {

@@ -60,8 +60,6 @@ import com.example.drivingassistant.data.local.VehicleProfile
 import com.example.drivingassistant.detection.VehicleAnalyzer
 import com.example.drivingassistant.ui.LockLandscapeOrientation
 import com.example.drivingassistant.ui.components.ScreenHeader
-import com.example.drivingassistant.ui.theme.StatusDanger
-import com.example.drivingassistant.ui.theme.StatusGood
 import com.example.drivingassistant.widget.CameraPreview
 import com.example.drivingassistant.widget.DetectionOverlay
 import java.util.Locale

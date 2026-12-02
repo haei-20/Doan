@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,7 +42,6 @@ import com.example.drivingassistant.screen.auth.ErrorText
 import com.example.drivingassistant.screen.auth.PasswordField
 import com.example.drivingassistant.screen.auth.validatePassword
 import com.example.drivingassistant.ui.components.SectionCard
-import com.example.drivingassistant.ui.theme.StatusDanger
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 

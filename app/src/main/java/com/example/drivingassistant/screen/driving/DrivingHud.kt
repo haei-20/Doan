@@ -54,8 +54,8 @@ import com.example.drivingassistant.ui.theme.StatusAttention
  * Tất cả nhận tham số scale để to hơn trên màn hình ô tô / tablet.
  *
  * Quy ước: màu và hình dạng mang nghĩa như biển báo ngoài đường.
- * Đỏ chỉ dùng cho DANGER, vàng chỉ dùng cho ATTENTION. Khối HUD nền tối đặc,
- * không dùng hiệu ứng phát sáng (ngoài nắng không thấy được).
+ * Đỏ chỉ dùng cho DANGER, vàng chỉ dùng cho ATTENTION. Khối HUD nền tối đặc
+ * để đọc được cả khi ngoài trời nắng.
  */
 
 // Chữ số trên HUD: Barlow Semi Condensed, hẹp ngang để số to mà không che camera

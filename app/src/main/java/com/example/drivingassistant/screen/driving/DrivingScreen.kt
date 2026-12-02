@@ -6,7 +6,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.plus
 import androidx.compose.material.icons.filled.Stop
 import com.example.drivingassistant.ui.theme.HudScrim
 import java.util.Locale
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -215,13 +213,6 @@ fun DrivingScreen(
         }
     }
 
-    // Hiện banner + gửi backend, dùng chung cho nhánh biển báo và nhánh va chạm
-    // Đếm cảnh báo đã phát, dùng chung cho nhánh biển báo và nhánh va chạm.
-    // Nội dung cảnh báo hiện ở dải HazardBand, lấy thẳng từ collisionState
-    val onAlertShown = { _: String, _: WarningSeverity ->
-        warningCount++
-    }
-
     val onSendWarning = {
             warningType: String,
             severity: WarningSeverity,
@@ -300,7 +291,8 @@ fun DrivingScreen(
                         )
 
                     if (played) {
-                        onAlertShown(warning.message, warning.severity)
+                        // Nội dung cảnh báo hiện ở dải HazardBand, lấy từ collisionState
+                        warningCount++
 
                         onSendWarning(
                             warning.warningType,

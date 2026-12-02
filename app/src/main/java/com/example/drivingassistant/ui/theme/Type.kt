@@ -2,18 +2,34 @@ package com.example.drivingassistant.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.example.drivingassistant.R
 
 /*
  * Bộ cỡ chữ dùng chung cho toàn app.
- * Font mặc định của Android (Roboto) hiển thị đầy đủ dấu tiếng Việt.
+ * Barlow: họ chữ lấy cảm hứng từ chữ trên biển báo đường bộ, có đủ dấu tiếng Việt
+ * (res/font, giấy phép SIL Open Font License).
  * lineHeight đủ rộng để dấu (ặ, ữ, ỗ...) không bị cắt.
  */
 
+val Barlow = FontFamily(
+    Font(R.font.barlow_regular, FontWeight.Normal),
+    Font(R.font.barlow_medium, FontWeight.Medium),
+    Font(R.font.barlow_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_bold, FontWeight.Bold)
+)
+
+// Bản hẹp ngang cho số trên HUD (tốc độ, TTC, khoảng cách): số to mà không che camera
+val BarlowSemiCondensed = FontFamily(
+    Font(R.font.barlow_semicondensed_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_semicondensed_bold, FontWeight.Bold)
+)
+
 private val Base = TextStyle(
-    fontFamily = FontFamily.Default
+    fontFamily = Barlow
 )
 
 val Typography = Typography(

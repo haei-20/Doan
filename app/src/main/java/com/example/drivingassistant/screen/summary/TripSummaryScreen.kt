@@ -1,5 +1,9 @@
 package com.example.drivingassistant.screen.summary
 
+import com.example.drivingassistant.data.local.TripStore
+import com.example.drivingassistant.ui.theme.goodText
+import com.example.drivingassistant.ui.theme.attentionText
+import com.example.drivingassistant.ui.theme.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +51,9 @@ fun TripSummaryScreen(
     // Số liệu chuyến vừa kết thúc (null nếu app vừa khởi động lại)
     val summary = remember { TripSession.lastSummary }
 
+    // Kết thúc lúc mất mạng thì hành trình còn nằm trong máy, chưa có trong Lịch sử
+    val waitingToSync = remember { TripStore.pending().isNotEmpty() }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -81,7 +88,12 @@ fun TripSummaryScreen(
             )
 
             Text(
-                text = "Hành trình đã được lưu vào lịch sử.",
+                text =
+                    if (waitingToSync) {
+                        "Đã lưu trên máy. Hành trình sẽ tự gửi lên và hiện trong Lịch sử khi có mạng."
+                    } else {
+                        "Hành trình đã được lưu vào Lịch sử."
+                    },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -105,7 +117,7 @@ fun TripSummaryScreen(
         ) {
             Button(
                 onClick = onBackHome,
-                shape = RoundedCornerShape(18.dp),
+                shape = ControlShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
@@ -119,7 +131,7 @@ fun TripSummaryScreen(
 
             OutlinedButton(
                 onClick = onOpenHistory,
-                shape = RoundedCornerShape(18.dp),
+                shape = ControlShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
@@ -183,9 +195,9 @@ private fun TripSummaryStats(
                 label = "Cảnh báo",
                 value = summary.warningCount.toString(),
                 accent = if (summary.warningCount > 0) {
-                    StatusAttention
+                    attentionText()
                 } else {
-                    StatusGood
+                    goodText()
                 },
                 modifier = Modifier.weight(1f)
             )

@@ -29,7 +29,7 @@ private data class GuideSection(
 private val GuideSections = listOf(
     GuideSection(
         title = "Ứng dụng này làm gì?",
-        intro = "Driving Assistant dùng camera sau của điện thoại để quan sát đường phía trước " +
+        intro = "Trợ lý lái xe dùng camera sau của điện thoại để quan sát đường phía trước " +
                 "và nhắc bạn khi cần chú ý:",
         points = listOf(
             "Nhận diện biển báo giao thông Việt Nam và đèn tín hiệu, hiện lên màn hình và đọc " +

@@ -6,7 +6,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
-import androidx.compose.material.icons.filled.Stop
+import com.example.drivingassistant.ui.components.Stop
 import com.example.drivingassistant.ui.theme.HudScrim
 import java.util.Locale
 import androidx.activity.compose.BackHandler

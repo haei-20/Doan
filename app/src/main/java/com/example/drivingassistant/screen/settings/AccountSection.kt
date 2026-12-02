@@ -1,5 +1,7 @@
 package com.example.drivingassistant.screen.settings
 
+import com.example.drivingassistant.ui.theme.dangerText
+import com.example.drivingassistant.ui.theme.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -112,7 +114,7 @@ internal fun AccountSection() {
         ) {
             OutlinedButton(
                 onClick = { message = null; showEditProfile = true },
-                shape = RoundedCornerShape(14.dp),
+                shape = ControlShape,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
@@ -122,7 +124,7 @@ internal fun AccountSection() {
 
             OutlinedButton(
                 onClick = { message = null; showChangePassword = true },
-                shape = RoundedCornerShape(14.dp),
+                shape = ControlShape,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
@@ -133,12 +135,12 @@ internal fun AccountSection() {
 
         OutlinedButton(
             onClick = { showLogoutConfirm = true },
-            shape = RoundedCornerShape(14.dp),
+            shape = ControlShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
         ) {
-            Text("Đăng xuất", color = StatusDanger)
+            Text("Đăng xuất", color = dangerText())
         }
 
         // Google Play bắt buộc: app có tạo tài khoản thì phải cho xoá tài khoản trong app
@@ -148,7 +150,7 @@ internal fun AccountSection() {
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
         ) {
-            Text("Xoá tài khoản", color = StatusDanger)
+            Text("Xoá tài khoản", color = dangerText())
         }
     }
 
@@ -210,7 +212,7 @@ internal fun AccountSection() {
                         }
                     }
                 ) {
-                    Text("Đăng xuất", color = StatusDanger)
+                    Text("Đăng xuất", color = dangerText())
                 }
             },
             dismissButton = {
@@ -452,7 +454,7 @@ private fun DeleteAccountDialog(
             TextButton(onClick = ::delete, enabled = !isDeleting) {
                 Text(
                     text = if (isDeleting) "Đang xoá..." else "Xoá vĩnh viễn",
-                    color = StatusDanger
+                    color = dangerText()
                 )
             }
         },

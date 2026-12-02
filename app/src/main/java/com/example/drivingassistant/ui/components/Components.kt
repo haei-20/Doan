@@ -1,5 +1,11 @@
 package com.example.drivingassistant.ui.components
 
+import com.example.drivingassistant.ui.theme.SignBlue
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import com.example.drivingassistant.ui.theme.CardShape
+import com.example.drivingassistant.ui.theme.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +48,6 @@ import androidx.compose.ui.unit.dp
 fun isWideLayout(maxWidth: Dp, maxHeight: Dp): Boolean =
     maxWidth >= 600.dp && maxWidth > maxHeight
 
-private val CardShape = RoundedCornerShape(20.dp)
 
 /**
  * Tiêu đề màn hình + nút quay lại.
@@ -161,7 +166,7 @@ fun StatTile(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(ControlShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -210,7 +215,7 @@ fun TripRow(
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(ControlShape)
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
@@ -312,5 +317,31 @@ fun CenterMessage(
                 Text(actionLabel)
             }
         }
+    }
+}
+
+/**
+ * Biểu tượng app: biển hiệu lệnh "đi thẳng" (tròn xanh, mũi tên trắng),
+ * cùng hình với icon ngoài màn hình chính.
+ */
+@Composable
+fun AppMark(
+    modifier: Modifier = Modifier,
+    size: Dp = 64.dp
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(SignBlue)
+            .border(size * 0.06f, Color.White, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Filled.ArrowUpward,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(size * 0.6f)
+        )
     }
 }

@@ -1,5 +1,9 @@
 package com.example.drivingassistant.screen.auth
 
+import com.example.drivingassistant.ui.APP_NAME
+import com.example.drivingassistant.ui.components.AppMark
+import com.example.drivingassistant.ui.theme.dangerText
+import com.example.drivingassistant.ui.theme.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -578,24 +582,12 @@ private fun AuthLayout(
                 .padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(BrandBlue)
-                    .align(Alignment.CenterHorizontally),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(36.dp)
-                )
-            }
+            AppMark(
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
 
             Text(
-                text = "Driving Assistant",
+                text = APP_NAME,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -669,7 +661,7 @@ internal fun ErrorText(message: String?) {
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
-            color = StatusDanger
+            color = dangerText()
         )
     }
 }
@@ -684,7 +676,7 @@ private fun SubmitButton(
     Button(
         onClick = onClick,
         enabled = !isLoading,
-        shape = RoundedCornerShape(16.dp),
+        shape = ControlShape,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)

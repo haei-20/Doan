@@ -1,5 +1,12 @@
 package com.example.drivingassistant.widget
 
+import com.example.drivingassistant.ui.theme.LightGreen
+import com.example.drivingassistant.ui.theme.LightRed
+import com.example.drivingassistant.ui.theme.LightYellow
+import com.example.drivingassistant.ui.theme.SignBlueLight
+import com.example.drivingassistant.ui.theme.StatusAttention
+import com.example.drivingassistant.ui.theme.StatusDanger
+import com.example.drivingassistant.ui.theme.VehicleNeutral
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -23,10 +30,10 @@ import com.example.drivingassistant.model.WarningSeverity
 import java.util.Locale
 import kotlin.math.max
 
-// Màu khung xe: nguy hiểm, chú ý, bình thường
-private val VehicleDangerColor = Color(0xFFFF3B30)
-private val VehicleAttentionColor = Color(0xFFFFB020)
-private val VehicleNeutralColor = Color(0xFFCFD8DC)
+// Màu khung xe: nguy hiểm, chú ý, bình thường (cùng bảng màu với HUD, ui/theme/Color.kt)
+private val VehicleDangerColor = StatusDanger
+private val VehicleAttentionColor = StatusAttention
+private val VehicleNeutralColor = VehicleNeutral
 
 private val VietnameseLocale = Locale.forLanguageTag("vi")
 
@@ -49,7 +56,7 @@ fun DetectionOverlay(
     ) {
         val labelPaint = android.graphics.Paint().apply {
             color = android.graphics.Color.WHITE
-            textSize = 12.sp.toPx()
+            textSize = 13.sp.toPx()
             isAntiAlias = true
             isFakeBoldText = true
         }
@@ -88,10 +95,10 @@ private fun DrawScope.drawSigns(
 
         val color =
             when (TrafficSignCatalog.lightColor(detection.label)) {
-                TrafficLightColor.RED -> Color(0xFFFF3B30)
-                TrafficLightColor.YELLOW -> Color(0xFFFFCC00)
-                TrafficLightColor.GREEN -> Color(0xFF34C759)
-                null -> Color(0xFF00B0FF)
+                TrafficLightColor.RED -> LightRed
+                TrafficLightColor.YELLOW -> LightYellow
+                TrafficLightColor.GREEN -> LightGreen
+                null -> SignBlueLight
             }
 
         // Đèn ghi màu đèn, biển báo ghi mã biển cho gọn
@@ -110,7 +117,9 @@ private fun DrawScope.drawSigns(
             color = color,
             text = text,
             labelPaint = labelPaint,
-            labelBackground = labelBackground
+            labelBackground = labelBackground,
+            // Nền đỏ dùng chữ trắng, các nền sáng hơn dùng chữ tối
+            darkText = color != LightRed
         )
     }
 }
@@ -184,7 +193,7 @@ private fun vehicleLabel(obj: TrackedObject): String {
 
     if (obj.motion.ttcStatus == TtcStatus.VALID) {
         obj.motion.ttcSeconds?.let {
-            builder.append(String.format(VietnameseLocale, " · TTC %.1f s", it))
+            builder.append(String.format(VietnameseLocale, ", TTC %.1f s", it))
         }
     }
 
@@ -207,7 +216,7 @@ private fun DrawScope.drawLabeledBox(
         color = color,
         topLeft = Offset(left, top),
         size = Size(right - left, bottom - top),
-        style = Stroke(width = 2.dp.toPx())
+        style = Stroke(width = 2.5.dp.toPx())
     )
 
     val textWidth = labelPaint.measureText(text)

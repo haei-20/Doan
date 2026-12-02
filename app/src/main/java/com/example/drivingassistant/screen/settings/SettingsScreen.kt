@@ -1,5 +1,7 @@
 package com.example.drivingassistant.screen.settings
 
+import com.example.drivingassistant.ui.theme.goodText
+import com.example.drivingassistant.ui.theme.attentionText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -181,14 +183,14 @@ private fun DistanceMethodSection(
                             Text(
                                 text = "Chưa có xe. Thêm xe ở Trang chủ rồi quay lại hiệu chỉnh.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = StatusAttention
+                                color = attentionText()
                             )
 
                         vehicle.isCalibrated -> {
                             Text(
-                                text = "✓ Xe \"${vehicle.name}\" đã hiệu chỉnh.",
+                                text = "Xe \"${vehicle.name}\" đã hiệu chỉnh.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = StatusGood
+                                color = goodText()
                             )
 
                             OutlinedButton(
@@ -206,7 +208,7 @@ private fun DistanceMethodSection(
                                 text = "Xe \"${vehicle.name}\" chưa hiệu chỉnh. Khi lái sẽ tạm " +
                                         "dùng chiều cao trung bình cho tới khi hiệu chỉnh xong.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = StatusAttention
+                                color = attentionText()
                             )
 
                             Button(

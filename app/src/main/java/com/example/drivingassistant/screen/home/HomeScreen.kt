@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -71,7 +70,6 @@ import com.example.drivingassistant.ui.components.SectionTitle
 import com.example.drivingassistant.ui.components.TripRow
 import com.example.drivingassistant.ui.components.isWideLayout
 import com.example.drivingassistant.ui.theme.BrandBlue
-import com.example.drivingassistant.ui.theme.StatusDanger
 import com.example.drivingassistant.service.TripTracking
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch

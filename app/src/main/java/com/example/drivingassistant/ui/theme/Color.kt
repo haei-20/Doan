@@ -27,7 +27,7 @@ val SignInk = Color(0xFF1E2328)
 val Asphalt = Color(0xFF3A4046)
 val Marking = Color(0xFFF2F4F5)
 
-// Tên cũ, giữ để các màn hình dùng chung một bảng màu
+// Màu theo vai trò mà các màn hình dùng
 val BrandBlue = SignBlue
 val BrandBlueLight = SignBlueLight
 

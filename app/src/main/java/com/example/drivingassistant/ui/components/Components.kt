@@ -1,7 +1,6 @@
 package com.example.drivingassistant.ui.components
 
 import com.example.drivingassistant.ui.theme.SignBlue
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import com.example.drivingassistant.ui.theme.CardShape

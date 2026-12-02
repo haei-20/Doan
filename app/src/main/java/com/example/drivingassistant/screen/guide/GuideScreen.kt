@@ -91,14 +91,17 @@ private val GuideSections = listOf(
         title = "Khi lái xe",
         points = listOf(
             "Bấm \"Bắt đầu hành trình\" ở Trang chủ. Chờ có tín hiệu GPS để đo tốc độ.",
-            "Biển báo vừa nhận ra hiện thành thẻ trên màn hình và được đọc tên. Thẻ tự ẩn sau " +
-                    "vài giây khi không còn thấy biển.",
+            "Biển báo vừa nhận ra hiện ở góc trên bên phải màn hình và được đọc tên. Biển giới " +
+                    "hạn tốc độ hiện thành biển tròn viền đỏ, các biển khác hiện thành thẻ có " +
+                    "hình biển và tên. Thẻ tự ẩn sau vài giây khi không còn thấy biển.",
             "Khi thấy đèn tín hiệu hoặc đèn chuyển màu, ứng dụng đọc màu đèn (đỏ, vàng, xanh) và " +
                     "hiện ở góc trên bên phải màn hình.",
             "Khung quanh xe hoặc người phía trước ghi khoảng cách ước lượng và thời gian dự " +
                     "kiến tới va chạm (TTC) khi bạn đang tiến lại gần.",
             "Cảnh báo va chạm: \"Chú ý\" khi có thể chạm xe/người phía trước trong khoảng " +
-                    "3 giây, \"Nguy hiểm\" khi dưới 2 giây.",
+                    "3 giây, \"Nguy hiểm\" khi dưới 2 giây. Khi có cảnh báo, cạnh dưới màn hình " +
+                    "hiện dải vàng (chú ý) hoặc đỏ (nguy hiểm) ghi thời gian tới va chạm hoặc " +
+                    "khoảng cách, cho tới khi hết nguy cơ.",
             "Nhắc giữ khoảng cách khi bạn chạy từ 10 km/h và bám xe trước gần hơn quãng đường " +
                     "đi được trong 2 giây.",
             "Xe đi ngược chiều không được tính vào cảnh báo.",

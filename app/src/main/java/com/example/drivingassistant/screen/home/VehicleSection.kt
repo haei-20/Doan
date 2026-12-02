@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -49,9 +48,6 @@ import com.example.drivingassistant.data.local.DistanceMethod
 import com.example.drivingassistant.data.local.VehicleProfile
 import com.example.drivingassistant.ui.components.SectionTitle
 import com.example.drivingassistant.ui.theme.BrandBlue
-import com.example.drivingassistant.ui.theme.StatusAttention
-import com.example.drivingassistant.ui.theme.StatusDanger
-import com.example.drivingassistant.ui.theme.StatusGood
 import java.util.Locale
 
 private val VietnameseLocale = Locale.forLanguageTag("vi")
@@ -255,7 +251,7 @@ private fun CalibrationStatus(
             modifier = Modifier.heightIn(min = 48.dp)
         ) {
             Text(
-                text = if (vehicle.isCalibrated) "Hiệu chỉnh lại" else "Hiệu chỉnh ngay",
+                text = if (vehicle.isCalibrated) "Hiệu chỉnh lại" else "Hiệu chỉnh",
                 style = MaterialTheme.typography.labelLarge
             )
         }

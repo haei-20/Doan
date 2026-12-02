@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -38,7 +37,6 @@ import com.example.drivingassistant.network.TripSummary
 import com.example.drivingassistant.ui.components.StatTile
 import com.example.drivingassistant.ui.formatDecimal
 import com.example.drivingassistant.ui.formatDuration
-import com.example.drivingassistant.ui.theme.StatusAttention
 import com.example.drivingassistant.ui.theme.StatusGood
 import java.time.Duration
 

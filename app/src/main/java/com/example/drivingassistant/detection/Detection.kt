@@ -27,5 +27,6 @@ data class DetectionResult(
     val detections: List<Detection>,
     val frameWidth: Int,
     val frameHeight: Int,
-    val inferenceTimeMs: Long
+    val inferenceTimeMs: Long,
+    val stageTimes: StageTimes = StageTimes()
 )

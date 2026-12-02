@@ -165,6 +165,18 @@ class Trip(Base):
         nullable=True
     )
 
+    # Điện thoại ghi hành trình: mã máy do app tạo + tên máy lúc bắt đầu.
+    # NULL = hành trình tạo trước khi có thông tin máy
+    device_id: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True
+    )
+
+    device_name: Mapped[str | None] = mapped_column(
+        String(40),
+        nullable=True
+    )
+
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False

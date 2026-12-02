@@ -236,7 +236,14 @@ private fun TripOverview(
             )
 
             Text(
-                text = tripVehicleName(trip.vehicleId, trip.vehicleName, AppSettings.vehicles),
+                text = tripVehicleName(
+                    vehicleId = trip.vehicleId,
+                    vehicleName = trip.vehicleName,
+                    deviceId = trip.deviceId,
+                    deviceName = trip.deviceName,
+                    saved = AppSettings.vehicles,
+                    thisDeviceId = AppSettings.deviceId
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

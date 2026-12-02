@@ -2,6 +2,8 @@ package com.example.drivingassistant.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,6 +44,11 @@ object AppSettings {
     private const val KEY_FOCAL_LENGTH_PX = "focal_length_px"
     private const val KEY_VEHICLES = "vehicles"
     private const val KEY_ACTIVE_VEHICLE_ID = "active_vehicle_id"
+    private const val KEY_DEVICE_ID = "device_id"
+    private const val KEY_DEVICE_NAME = "device_name"
+
+    // Giới hạn cột device_name trên máy chủ
+    const val MAX_DEVICE_NAME_LENGTH = 40
 
     // Khoá của bản cũ (1 bộ thông số chung, chưa có hồ sơ xe); chỉ đọc để chuyển sang hồ sơ xe
     private const val LEGACY_KEY_CAMERA_HEIGHT_M = "camera_height_m"
@@ -100,6 +107,22 @@ object AppSettings {
     val bumperOffsetMeters: Double
         get() = activeVehicle?.bumperOffsetMeters ?: DEFAULT_BUMPER_OFFSET_M
 
+    // Mã điện thoại này, app tạo 1 lần khi cài. Gửi kèm hành trình để Lịch sử biết xe
+    // không có trong máy là xe của máy khác (cùng tài khoản) hay xe đã xoá trên máy này
+    var deviceId: String = ""
+        private set
+
+    // Tên máy lấy từ hệ thống (tên trong "Thông tin điện thoại", không có thì hãng + mã máy)
+    var defaultDeviceName: String = ""
+        private set
+
+    // Tên người dùng tự đặt; null = dùng [defaultDeviceName]
+    private var customDeviceName by mutableStateOf<String?>(null)
+
+    // Tên điện thoại này, hiện kèm tên xe trong Lịch sử khi xem trên máy khác
+    val deviceName: String
+        get() = customDeviceName ?: defaultDeviceName
+
     var themeMode by mutableStateOf(ThemeMode.SYSTEM)
         private set
 
@@ -123,6 +146,15 @@ object AppSettings {
             )
 
         prefs = preferences
+
+        deviceId =
+            preferences.getString(KEY_DEVICE_ID, null)
+                ?: UUID.randomUUID().toString().also {
+                    preferences.edit().putString(KEY_DEVICE_ID, it).apply()
+                }
+
+        defaultDeviceName = systemDeviceName(context)
+        customDeviceName = preferences.getString(KEY_DEVICE_NAME, null)
 
         themeMode =
             ThemeMode.entries.firstOrNull {
@@ -377,6 +409,49 @@ object AppSettings {
     fun updateThemeMode(value: ThemeMode) {
         themeMode = value
         prefs?.edit()?.putString(KEY_THEME_MODE, value.name)?.apply()
+    }
+
+    /** Đặt tên điện thoại này; để trống = quay về tên mặc định của hệ thống. */
+    fun updateDeviceName(name: String) {
+        val trimmed = name.trim().take(MAX_DEVICE_NAME_LENGTH)
+
+        customDeviceName = trimmed.takeIf { it.isNotEmpty() && it != defaultDeviceName }
+
+        val editor = prefs?.edit() ?: return
+
+        if (customDeviceName == null) {
+            editor.remove(KEY_DEVICE_NAME)
+        } else {
+            editor.putString(KEY_DEVICE_NAME, customDeviceName)
+        }
+
+        editor.apply()
+    }
+
+    private fun systemDeviceName(context: Context): String {
+        val userVisibleName =
+            try {
+                Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
+            } catch (e: Exception) {
+                null
+            }
+
+        val name =
+            userVisibleName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: run {
+                    val manufacturer = Build.MANUFACTURER.orEmpty().trim()
+                    val model = Build.MODEL.orEmpty().trim()
+
+                    if (model.startsWith(manufacturer, ignoreCase = true)) {
+                        model
+                    } else {
+                        "$manufacturer $model".trim()
+                    }
+                        .replaceFirstChar { it.uppercase() }
+                        .ifEmpty { "Điện thoại" }
+                }
+
+        return name.take(MAX_DEVICE_NAME_LENGTH)
     }
 
     fun updateVoiceAlerts(value: Boolean) {

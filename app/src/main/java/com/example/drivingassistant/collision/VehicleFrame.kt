@@ -1,5 +1,6 @@
 package com.example.drivingassistant.collision
 
+import com.example.drivingassistant.detection.StageTimes
 import com.example.drivingassistant.detection.boxIou
 
 /**
@@ -48,5 +49,6 @@ data class VehicleFrame(
     val sourceLongSidePx: Int,
     val deviceFocalPx: Double? = null,
     val timestampMs: Long,
-    val inferenceTimeMs: Long
+    val inferenceTimeMs: Long,
+    val stageTimes: StageTimes = StageTimes()
 )

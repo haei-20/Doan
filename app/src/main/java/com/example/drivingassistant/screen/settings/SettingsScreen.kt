@@ -66,6 +66,8 @@ fun SettingsScreen(
 
                 AccountSection()
 
+                DeviceSection()
+
                 SectionCard(
                     title = "Giao diện",
                     contentPadding = 8.dp
@@ -345,7 +347,7 @@ private fun SwitchRow(
 
 
 @Composable
-private fun NavigationRow(
+internal fun NavigationRow(
     title: String,
     description: String,
     onClick: () -> Unit

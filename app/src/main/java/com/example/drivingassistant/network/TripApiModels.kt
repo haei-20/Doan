@@ -17,7 +17,14 @@ data class TripCreateRequest(
     val vehicleId: String? = null,
 
     @SerializedName("vehicle_name")
-    val vehicleName: String? = null
+    val vehicleName: String? = null,
+
+    // Điện thoại ghi hành trình (xe lưu riêng theo từng máy)
+    @SerializedName("device_id")
+    val deviceId: String? = null,
+
+    @SerializedName("device_name")
+    val deviceName: String? = null
 )
 
 data class TripResponse(
@@ -58,7 +65,14 @@ data class TripResponse(
     val vehicleId: String? = null,
 
     @SerializedName("vehicle_name")
-    val vehicleName: String? = null
+    val vehicleName: String? = null,
+
+    // null = hành trình cũ, tạo trước khi có thông tin máy
+    @SerializedName("device_id")
+    val deviceId: String? = null,
+
+    @SerializedName("device_name")
+    val deviceName: String? = null
 )
 
 data class TripEndRequest(
@@ -119,6 +133,12 @@ data class TripDetailResponse(
 
     @SerializedName("vehicle_name")
     val vehicleName: String? = null,
+
+    @SerializedName("device_id")
+    val deviceId: String? = null,
+
+    @SerializedName("device_name")
+    val deviceName: String? = null,
 
     @SerializedName("total_warnings")
     val totalWarnings: Int,

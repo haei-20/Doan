@@ -39,13 +39,13 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 
 | Trường | Ý nghĩa | Thời gian giữ |
 | --- | --- | --- |
-| `currentSigns` | Danh sách biển báo đã xác nhận (không tính đèn), xếp theo ưu tiên `TrafficSignCatalog.priority`: giới hạn tốc độ, cấm (P), nguy hiểm (W), hiệu lệnh (R), chỉ dẫn/phụ (I, S); HUD hiện tối đa 3 thẻ | Mỗi biển 3 giây sau lần thấy cuối; biển giới hạn tốc độ 60 giây, bỏ ngay khi xác nhận biển giới hạn khác hoặc `DP.127`/`DP.135` |
+| `currentSigns` | Danh sách biển báo đã xác nhận (không tính đèn), xếp theo ưu tiên `TrafficSignCatalog.priority`: giới hạn tốc độ, cấm (P), nguy hiểm (W), hiệu lệnh (R), chỉ dẫn/phụ (I, S); HUD vẽ biển giới hạn tốc độ thành biển tròn riêng và hiện tối đa 3 biển khác thành thẻ | Mỗi biển 3 giây sau lần thấy cuối; biển giới hạn tốc độ 60 giây, bỏ ngay khi xác nhận biển giới hạn khác hoặc `DP.127`/`DP.135` |
 | `lightColor` | `RED` / `YELLOW` / `GREEN`, lấy đèn có box lớn nhất | 1,5 giây |
 | `newSigns` | Các biển vừa được xác nhận ở khung hình này, cùng thứ tự ưu tiên; giọng nói đọc nối tiếp (`QUEUE_ADD`), cảnh báo `DANGER` ngắt ngang (`QUEUE_FLUSH`) | 1 khung hình |
 
 ### 1.4. Quy ước nhãn
 
-- `P.127*NN` → biển giới hạn tốc độ `NN` km/h (`TrafficSignCatalog.speedLimitKmh`); hiển thị thẻ và đọc tên.
+- `P.127*NN` → biển giới hạn tốc độ `NN` km/h (`TrafficSignCatalog.speedLimitKmh`); hiển thị thành biển tròn viền đỏ ở góc trên phải HUD và đọc tên.
 - `DP.127` (hết hạn chế tốc độ tối đa), `DP.135` (hết tất cả các lệnh cấm) → chỉ hiển thị/đọc tên như biển khác.
 - Phần sau `*` là chú thích phụ của bộ dữ liệu (ví dụ `P.106a*Xe tải`); mã biển là phần trước `*`.
 - `light_*` là đèn giao thông; màu đèn hiển thị trên HUD.

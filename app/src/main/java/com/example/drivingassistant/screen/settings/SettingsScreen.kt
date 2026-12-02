@@ -35,8 +35,6 @@ import com.example.drivingassistant.data.local.DistanceMethod
 import com.example.drivingassistant.data.local.ThemeMode
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
-import com.example.drivingassistant.ui.theme.StatusAttention
-import com.example.drivingassistant.ui.theme.StatusGood
 
 @Composable
 fun SettingsScreen(

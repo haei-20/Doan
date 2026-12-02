@@ -22,14 +22,14 @@
 | G2 | GPS | Thu hồi quyền vị trí | Thông báo "Chưa cấp quyền vị trí", app không crash | | |
 | X1 | Hồ sơ xe | Trang chủ → Thêm xe (tên, chiều cao camera, camera → mũi xe), thêm xe thứ hai, chọn lại xe đầu, sửa, xoá | Lưu ngay; xe đang chọn có viền xanh và hiện trên thẻ Bắt đầu; nhập sai (tên trống, chiều cao ngoài 0,5–3 m, mũi xe ngoài 0–5 m) thì báo lỗi; xoá có hỏi lại | | |
 | X2 | Hồ sơ xe | Hiệu chỉnh cho xe A, chọn xe B rồi vào màn lái xe | Thông số của xe B được dùng (khoảng cách tới mũi xe, trạng thái hiệu chỉnh); xe A vẫn giữ hiệu chỉnh | | |
-| X3 | Hồ sơ xe | Sửa chiều cao camera của xe đã hiệu chỉnh | Hộp thoại báo cần hiệu chỉnh lại; thẻ xe đổi sang "Chưa hiệu chỉnh camera" | | |
+| X3 | Hồ sơ xe | Sửa chiều cao camera của xe đã hiệu chỉnh | Hộp thoại báo cần hiệu chỉnh lại; thẻ xe đổi sang "Chưa hiệu chỉnh, đang dùng chiều cao trung bình" | | |
 | B1 | Backend | Mở app khi backend tắt | Đăng nhập báo "Không kết nối được máy chủ..."; đã đăng nhập thì Trang chủ vẫn mở, mục Hành trình gần đây ẩn | | |
 | B2 | Backend | Bắt đầu / kết thúc hành trình | Hành trình xuất hiện trong Lịch sử với giờ đúng | | |
 | B3 | Đồng bộ offline | Tắt mạng → bắt đầu hành trình, có cảnh báo, kết thúc → bật mạng | Hành trình và cảnh báo được gửi lên, không mất | | |
 | B4 | Số liệu hành trình | Lái một đoạn đã biết độ dài (đo bằng Google Maps); dừng đèn đỏ giữa đường | Quãng đường lệch ít so với bản đồ, không tăng khi đứng yên; Tổng kết và Chi tiết hiện quãng đường, tốc độ trung bình, tốc độ cao nhất | | |
 | S1 | Biển báo | Đưa biển P.102, P.123a, W.224 vào khung hình | Đúng mã + tên, khung bám đúng biển | | |
 | S2 | Biển báo | Lia nhanh qua biển (1 khung hình) | Không đổi hiển thị do nhiễu 1 khung hình | | |
-| S3 | Biển giới hạn tốc độ | Biển P.127 40/50/60/80 | Thẻ hiện đúng mã + số, đọc đúng tên; thấy biển giới hạn khác thì thẻ cũ được thay | | |
+| S3 | Biển giới hạn tốc độ | Biển P.127 40/50/60/80 | Biển tròn ở góc trên phải hiện đúng số, đọc đúng tên; thấy biển giới hạn khác thì được thay ngay | | |
 | L1 | Đèn | Đèn đỏ / vàng / xanh | Chỉ báo đúng màu | | |
 | A1 | Âm thanh | Cảnh báo lặp liên tục | Có cooldown, không spam | | |
 | H1 | Lịch sử | Mở Lịch sử / Chi tiết | Có loading, lỗi, danh sách rỗng; thống kê theo loại đúng | | |
@@ -40,7 +40,7 @@
 | R2 | Sao lưu | `adb shell bmgr backupnow vn.edu.ptit.drivingassistant`, gỡ app, cài lại và khôi phục | Hồ sơ xe và hiệu chỉnh được khôi phục; phiên đăng nhập **không** (phải đăng nhập lại) | | |
 | P1 | Hiệu năng | Chạy 20–30 phút; Logcat lọc `tag:SignLightAnalyzer` và `tag:VehicleAnalyzer` | Ghi lại thời gian suy luận trung bình và FPS (in mỗi 5 giây); không crash, máy không quá nóng | | |
 | V1 | Vật cản | Hướng camera tới ô tô, xe máy, xe tải/buýt, xe đạp, người đi bộ | Khung đúng 1 trong 6 lớp COCO (person, bicycle, car, motorcycle, bus, truck); không có model thì app báo "Chưa có model phát hiện xe" và nhánh biển báo vẫn chạy | | |
-| V2 | Khoảng cách | Hiệu chỉnh với xe ở khoảng cách đã biết; sau đó đặt xe ở vài khoảng cách đo bằng thước (ví dụ 10/20/30 m) | HUD hết "chưa hiệu chỉnh"; ghi `d_thật`, `d_đo` từng điểm và tính MAE/RMSE/MRE theo `.claude/workflow.md` mục C (không điền số trước khi đo) | | |
+| V2 | Khoảng cách | Hiệu chỉnh với xe ở khoảng cách đã biết; sau đó đặt xe ở vài khoảng cách đo bằng thước (ví dụ 10/20/30 m) | Thẻ xe ghi "Đã hiệu chỉnh camera"; ghi `d_thật`, `d_đo` từng điểm và tính MAE/RMSE/MRE theo `.claude/workflow.md` mục C (không điền số trước khi đo) | | |
 | V3 | Cảnh báo khoảng cách | GPS `>= 10` km/h (xe chạy thật hoặc giả lập vị trí), xe phía trước trong vùng làn gần hơn `v × 2 s` | `DISTANCE` `ATTENTION`, cooldown 10 s, `details` có `distance_m` (tới mũi xe), `safe_distance_m`, `bumper_offset_m`. Đứng yên trong nhà (GPS < 10 km/h): không cảnh báo | | |
 | V4 | TTC | Cho vật trong vùng làn tiến lại gần camera (không cần GPS) | `COLLISION` `ATTENTION` khi TTC `< 3 s`, `DANGER` khi `< 2.0 s` (TTC tính tới mũi xe, `details.bumper_offset_m` đúng giá trị của xe đang chọn); vật đứng yên/đi xa: không có TTC. Ghi độ trễ và cảnh báo sai/bỏ sót | | |
 | V5 | Xe ngược chiều | Đường 2 chiều không dải phân cách, xe mình `>= 10` km/h, GPS tốt; xe ngược chiều đi tới ở làn bên trái | Không có `COLLISION` cho xe ngược chiều, ô "Xe trước" không lấy xe ngược chiều. Xe cùng chiều phía trước phanh: vẫn cảnh báo. Mất GPS hoặc xe mình đứng yên: cảnh báo như trước (không lọc) | | |

@@ -309,6 +309,42 @@ class DrivingViewModelTest {
         assertEquals(listOf("DISTANCE"), trip.sent.map { it.warningType })
     }
 
+    /** Cảnh báo vừa phát hiện lên banner; hết giờ thì ẩn, trừ khi đã có cảnh báo mới thay. */
+    @Test
+    fun playedWarningShowsBannerUntilTimeout() {
+        val viewModel = createViewModel()
+
+        vehiclesSeen(danger)
+
+        val first = viewModel.uiState.value.activeAlert!!
+        assertEquals("Nguy hiểm! Sắp va chạm với ô tô phía trước", first.message)
+        assertEquals(WarningSeverity.DANGER, first.severity)
+
+        vehiclesSeen(tooClose)
+
+        val second = viewModel.uiState.value.activeAlert!!
+        assertEquals("Giữ khoảng cách an toàn với xe phía trước", second.message)
+        assertTrue(second.id != first.id)
+
+        // Hẹn giờ của banner cũ hết: không ẩn banner mới
+        viewModel.onAlertTimeout(first.id)
+        assertEquals(second, viewModel.uiState.value.activeAlert)
+
+        viewModel.onAlertTimeout(second.id)
+        assertEquals(null, viewModel.uiState.value.activeAlert)
+    }
+
+    /** WarningPlayer chặn lặp (cooldown) thì không hiện banner. */
+    @Test
+    fun ignoredWarningShowsNoBanner() {
+        val viewModel = createViewModel()
+
+        player.accepts = false
+        vehiclesSeen(danger)
+
+        assertEquals(null, viewModel.uiState.value.activeAlert)
+    }
+
     /** Va chạm ưu tiên trước khoảng cách, tối đa 1 cảnh báo mỗi khung hình. */
     @Test
     fun oneWarningPerFrame() {

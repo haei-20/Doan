@@ -1,7 +1,5 @@
 package com.example.drivingassistant.ui.settings
 
-import com.example.drivingassistant.ui.theme.goodText
-import com.example.drivingassistant.ui.theme.attentionText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,6 +36,8 @@ import com.example.drivingassistant.data.local.ThemeMode
 import com.example.drivingassistant.data.local.VehicleProfile
 import com.example.drivingassistant.ui.components.ScreenHeader
 import com.example.drivingassistant.ui.components.SectionCard
+import com.example.drivingassistant.ui.theme.StatusAttention
+import com.example.drivingassistant.ui.theme.StatusGood
 
 @Composable
 fun SettingsScreen(
@@ -245,14 +245,14 @@ private fun DistanceMethodSection(
                             Text(
                                 text = "Chưa có xe. Thêm xe ở Trang chủ rồi quay lại hiệu chỉnh.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = attentionText()
+                                color = StatusAttention
                             )
 
                         vehicle.isCalibrated -> {
                             Text(
-                                text = "Xe \"${vehicle.name}\" đã hiệu chỉnh.",
+                                text = "✓ Xe \"${vehicle.name}\" đã hiệu chỉnh.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = goodText()
+                                color = StatusGood
                             )
 
                             OutlinedButton(
@@ -270,7 +270,7 @@ private fun DistanceMethodSection(
                                 text = "Xe \"${vehicle.name}\" chưa hiệu chỉnh. Khi lái sẽ tạm " +
                                         "dùng chiều cao trung bình cho tới khi hiệu chỉnh xong.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = attentionText()
+                                color = StatusAttention
                             )
 
                             Button(

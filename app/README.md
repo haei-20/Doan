@@ -29,7 +29,7 @@ Cách đặt địa chỉ backend theo từng loại thiết bị: [README gốc
 | --- | --- |
 | `src/main/java/` | Mã nguồn Kotlin (mục dưới) |
 | `src/main/assets/` | Hai model `sign_light_v3.tflite`, `vehicle_yolo11n.tflite`; danh sách lớp `labels.txt`; giấy phép font |
-| `src/main/res/` | Font Barlow, quy tắc sao lưu dữ liệu, icon, chuỗi và theme |
+| `src/main/res/` | Quy tắc sao lưu dữ liệu, icon, chuỗi và theme |
 | `src/main/keepRules/` | Quy tắc R8 cho bản release |
 | `src/test/` | Unit test chạy trên JVM |
 | `src/androidTest/` | Instrumented test cho model biển báo, kèm ảnh mẫu |
@@ -91,7 +91,7 @@ Cách tính khoảng cách chọn trong Cài đặt (`DistanceMethod`, lưu tron
 
 - Mở app khi đã đăng nhập thì vào Trang chủ, chưa đăng nhập thì vào màn Đăng nhập.
 - App theo MVVM. Mỗi màn có `XxxScreen` (Compose, chỉ vẽ), `XxxViewModel` và `XxxUiState`. ViewModel nhận repository ở `data/repository/` qua constructor, công bố `StateFlow<XxxUiState>` và được tạo bằng `XxxViewModel.Factory`; Screen thu state bằng `collectAsStateWithLifecycle()` và không gọi trực tiếp client API hay kho dữ liệu cục bộ. Quyền, CameraX và khoá hướng màn hình nằm ở Screen. Unit test ViewModel ở `src/test/.../ui/<màn>/`.
-- Màn lái xe khoá hướng ngang, giữ màn hình sáng và ẩn thanh hệ thống. Dải cảnh báo giữ thêm 1,2 giây sau khi hết nguy cơ để không nhấp nháy.
+- Màn lái xe khoá hướng ngang, giữ màn hình sáng và ẩn thanh hệ thống. Banner cảnh báo tự ẩn sau 4 giây.
 - Màn hình rộng từ 600 dp và nằm ngang thì bố cục chia hai cột.
 
 ## Kiểm thử

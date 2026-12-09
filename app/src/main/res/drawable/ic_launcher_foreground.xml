@@ -1,22 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icon app: biển hiệu lệnh "đi thẳng" (tròn xanh viền trắng, mũi tên trắng) -->
+<!-- Đồng hồ tốc độ: cung trắng, dải đỏ ở tốc độ cao, kim chỉ -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Viền ngoài mảnh màu mực để biển nổi trên nền sáng -->
     <path
-        android:fillColor="#1E2328"
-        android:pathData="M54,22a32,32 0,1 1,0 64a32,32 0,1 1,0 -64z" />
+        android:pathData="M39.86,72.14 A20,20 0 1,1 68.14,72.14"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,23.5a30.5,30.5 0,1 1,0 61a30.5,30.5 0,1 1,0 -61z" />
+        android:pathData="M74,58 A20,20 0 0,1 68.14,72.14"
+        android:strokeColor="#FFFF5A5F"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
     <path
-        android:fillColor="#0B5CAD"
-        android:pathData="M54,27a27,27 0,1 1,0 54a27,27 0,1 1,0 -54z" />
-    <!-- Mũi tên đi thẳng -->
+        android:pathData="M54,58 L63.64,46.51"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,36L67,51L58.5,51L58.5,72L49.5,72L49.5,51L41,51Z" />
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M50,58 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
 </vector>

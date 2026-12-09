@@ -1,8 +1,5 @@
 package com.example.drivingassistant.ui.history
 
-import com.example.drivingassistant.ui.theme.attentionText
-import com.example.drivingassistant.ui.theme.dangerText
-import com.example.drivingassistant.ui.theme.CardShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,7 +96,7 @@ private fun TripDetailScreenContent(
             title = start?.toLocalDate()?.let { formatDayLabel(it) } ?: "Chi tiết hành trình",
             subtitle = when {
                 start == null -> null
-                end == null -> "Từ ${formatTime(start)}, chưa kết thúc"
+                end == null -> "Từ ${formatTime(start)} · Chưa kết thúc"
                 else -> "${formatTime(start)} – ${formatTime(end)}"
             },
             onBack = onBack
@@ -283,14 +280,14 @@ private fun WarningSummary(
             StatTile(
                 label = "Chú ý",
                 value = trip.attentionWarnings.toString(),
-                accent = attentionText(),
+                accent = StatusAttention,
                 modifier = Modifier.weight(1f)
             )
 
             StatTile(
                 label = "Nguy hiểm",
                 value = trip.dangerWarnings.toString(),
-                accent = dangerText(),
+                accent = StatusDanger,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -365,7 +362,7 @@ private fun WarningItem(
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .clip(CardShape)
+            .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surface)
     ) {
         // Vạch màu bên trái theo mức độ
@@ -409,7 +406,7 @@ private fun WarningItem(
                     Text(
                         text = if (isDanger) "Nguy hiểm" else "Chú ý",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isDanger) dangerText() else attentionText(),
+                        color = color,
                         maxLines = 1,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
@@ -429,7 +426,7 @@ private fun WarningItem(
                     text = listOfNotNull(
                         formatTime(parseDateTime(warning.occurredAt)),
                         warning.speedKmh?.let { "${formatDecimal(it, digits = 0)} km/h" }
-                    ).joinToString(", "),
+                    ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

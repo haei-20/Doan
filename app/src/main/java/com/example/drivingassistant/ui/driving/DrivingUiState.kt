@@ -3,6 +3,7 @@ package com.example.drivingassistant.ui.driving
 import com.example.drivingassistant.collision.CollisionSceneState
 import com.example.drivingassistant.collision.VehicleFrame
 import com.example.drivingassistant.data.model.GpsStatus
+import com.example.drivingassistant.data.model.WarningSeverity
 import com.example.drivingassistant.detection.DetectionResult
 import com.example.drivingassistant.detection.TrafficSceneState
 
@@ -26,5 +27,16 @@ data class DrivingUiState(
     val vehicleError: String? = null,
     val isEndingTrip: Boolean = false,
     val endTripError: String? = null,
-    val tripEnded: Boolean = false
+    val tripEnded: Boolean = false,
+    val activeAlert: ActiveAlert? = null
+)
+
+/**
+ * Cảnh báo đang hiện trên banner.
+ * id tăng dần để cùng 1 nội dung phát lại vẫn hẹn giờ ẩn lại từ đầu.
+ */
+data class ActiveAlert(
+    val id: Long,
+    val message: String,
+    val severity: WarningSeverity
 )

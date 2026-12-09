@@ -215,7 +215,7 @@ private fun HistoryContent(
                             TripRow(
                                 title = tripTitle(trip, withDay = false),
                                 subtitle = listOfNotNull(vehicleNote, tripSubtitle(trip))
-                                    .joinToString(", "),
+                                    .joinToString(" · "),
                                 icon = Icons.Filled.DateRange,
                                 onClick = {
                                     onTripClick(trip.id)

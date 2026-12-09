@@ -1,6 +1,6 @@
 package com.example.drivingassistant.collision
 
-import com.example.drivingassistant.model.WarningSeverity
+import com.example.drivingassistant.data.model.WarningSeverity
 
 /**
  * Đánh giá nguy cơ từ các track đã có khoảng cách / TTC.

@@ -1,6 +1,6 @@
 package com.example.drivingassistant.collision
 
-import com.example.drivingassistant.model.WarningSeverity
+import com.example.drivingassistant.data.model.WarningSeverity
 import kotlin.math.round
 
 /**

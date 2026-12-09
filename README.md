@@ -100,7 +100,7 @@ Khoảng cách không được tính khi hộp chạm mép trên hoặc dưới 
 Tiêu cự $f$ được xác định theo thứ tự ưu tiên:
 
 1. Từ thông số ống kính và cảm biến do điện thoại cung cấp. Giá trị nằm ngoài khoảng 0,4 đến 1,6 lần cạnh dài ảnh bị loại.
-2. Từ hiệu chỉnh với một xe đặt ở khoảng cách đã biết, $f = d \cdot h / H$. Chỉ dùng khi điện thoại không cung cấp thông số.
+2. Từ hiệu chỉnh với một xe đặt ở khoảng cách đã biết, $f = d \cdot h / H$. Chỉ dùng khi điện thoại không cung cấp thông số và khi người dùng chọn phương pháp Đường chân trời.
 3. Ước lượng $f = 0{,}75 \times$ cạnh dài ảnh. Sai số của cách này khác nhau tuỳ thiết bị.
 
 Chiều cao thực $H$ được xác định theo một trong hai phương pháp, người dùng chọn trong Cài đặt:
@@ -121,7 +121,7 @@ Chiều cao thực $H$ được xác định theo một trong hai phương pháp
 
 $$y_h = y_b - h \cdot \frac{h_{cam}}{H_{ref}}$$
 
-Kết quả được lưu riêng cho từng xe. Không nhập $H_{ref}$ thì dùng chiều cao trung bình của ô tô (1,5 m).
+Kết quả được lưu riêng cho từng xe. Không nhập $H_{ref}$ thì dùng chiều cao trung bình theo loại của xe mẫu mà ứng dụng chọn (ô tô là 1,5 m). Khi điện thoại không báo thông số ống kính, màn hiệu chỉnh có thêm ô "Khoảng cách đã đo (m)" (2 đến 50 m, từ điện thoại tới đuôi xe mẫu) để tính tiêu cự $f = d \cdot h / H_{ref}$; điện thoại có báo thông số thì không cần nhập. Xe đang chọn chưa hiệu chỉnh thì khi lái vẫn tính theo chiều cao trung bình theo loại.
 
 **d) Làm mượt và tốc độ tiếp cận.** Khoảng cách của mỗi track được làm mượt bằng trung bình động hàm mũ với $\alpha = 0{,}4$:
 
@@ -193,7 +193,7 @@ Mỗi xe có hồ sơ riêng gồm tên, chiều cao camera so với mặt đư�
 
 - **Programming Language:** Kotlin 2.2.10 (ứng dụng Android); Python 3.11 (máy chủ, huấn luyện mô hình).
 - **Framework:**
-  - Ứng dụng: Jetpack Compose với Material 3 và Navigation Compose, CameraX 1.6.2, LiteRT 1.4.0, Room 2.8.5, WorkManager 2.12.0, Retrofit 3.0.0, OkHttp 5.5.0, Play Services Location 21.4.0.
+  - Ứng dụng: kiến trúc MVVM (Lifecycle ViewModel 2.11.1, `StateFlow`), Jetpack Compose với Material 3 và Navigation Compose, CameraX 1.6.2, LiteRT 1.4.0, Room 2.8.5, WorkManager 2.12.0, Retrofit 3.0.0, OkHttp 5.5.0, Play Services Location 21.4.0.
   - Máy chủ: FastAPI 0.143.0, SQLAlchemy 2.1.4, Uvicorn 0.54.0.
   - Huấn luyện: Ultralytics YOLO11.
 - **Database:** PostgreSQL trên máy chủ (driver psycopg 3.3.6); Room và SharedPreferences trên điện thoại.

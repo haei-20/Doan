@@ -10,13 +10,13 @@
 -keepattributes Signature, *Annotation*, InnerClasses, EnclosingMethod
 
 # Request/response của Retrofit (*ApiModels.kt)
--keep class com.example.drivingassistant.network.** { <fields>; <init>(...); }
+-keep class com.example.drivingassistant.data.remote.** { <fields>; <init>(...); }
 
 # StoredTrip lưu bằng Gson trong TripStore
 -keep class com.example.drivingassistant.data.local.StoredTrip { <fields>; <init>(...); }
 
 # Enum và lớp dữ liệu dùng chung (WarningSeverity, GpsData)
--keep class com.example.drivingassistant.model.** { *; }
+-keep class com.example.drivingassistant.data.model.** { *; }
 
 # TypeToken<List<StoredTrip>> trong TripStore là lớp con ẩn danh
 -keep class * extends com.google.gson.reflect.TypeToken

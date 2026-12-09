@@ -2,7 +2,7 @@ package com.example.drivingassistant.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.example.drivingassistant.network.TripEndRequest
+import com.example.drivingassistant.data.remote.TripEndRequest
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 

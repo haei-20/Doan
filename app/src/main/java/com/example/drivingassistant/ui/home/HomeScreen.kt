@@ -1,11 +1,5 @@
 package com.example.drivingassistant.ui.home
 
-import com.example.drivingassistant.utils.APP_NAME
-import com.example.drivingassistant.ui.theme.dangerText
-import com.example.drivingassistant.ui.theme.SignBlue
-import androidx.compose.foundation.layout.PaddingValues
-import com.example.drivingassistant.ui.theme.CardShape
-import com.example.drivingassistant.ui.theme.ControlShape
 import android.Manifest
 import android.os.Build
 import android.content.pm.PackageManager
@@ -24,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -47,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +57,7 @@ import com.example.drivingassistant.ui.history.tripTitle
 import com.example.drivingassistant.ui.components.SectionTitle
 import com.example.drivingassistant.ui.components.TripRow
 import com.example.drivingassistant.ui.components.isWideLayout
+import com.example.drivingassistant.ui.theme.StatusDanger
 import com.example.drivingassistant.ui.theme.BrandBlue
 import java.time.LocalTime
 
@@ -169,7 +166,6 @@ fun HomeScreen(
     HomeContent(
         uiState = uiState,
         onStart = ::onStartClick,
-        onRetryRecentTrips = viewModel::retryRecentTrips,
         onOpenHistory = onOpenHistory,
         onOpenTrip = onOpenTrip,
         onOpenSettings = onOpenSettings,
@@ -183,7 +179,6 @@ fun HomeScreen(
 private fun HomeContent(
     uiState: HomeUiState,
     onStart: () -> Unit,
-    onRetryRecentTrips: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenTrip: (Long) -> Unit,
     onOpenSettings: () -> Unit,
@@ -213,10 +208,7 @@ private fun HomeContent(
 
         val recent: @Composable (Modifier) -> Unit = { recentModifier ->
             RecentTrips(
-                trips = uiState.recentTrips,
-                failed = uiState.recentTripsFailed,
-                pendingCount = uiState.pendingTripCount,
-                onRetry = onRetryRecentTrips,
+                trips = uiState.recentTrips.takeUnless { uiState.recentTripsFailed },
                 onOpenTrip = onOpenTrip,
                 onOpenHistory = onOpenHistory,
                 modifier = recentModifier
@@ -306,7 +298,7 @@ private fun HomeHeader(
             )
 
             Text(
-                text = APP_NAME,
+                text = "Driving Assistant",
                 style = MaterialTheme.typography.headlineMedium
             )
         }
@@ -315,7 +307,7 @@ private fun HomeHeader(
             onClick = onOpenSettings,
             modifier = Modifier
                 .size(48.dp)
-                .clip(ControlShape)
+                .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surface)
         ) {
             Icon(
@@ -345,8 +337,12 @@ private fun StartCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(CardShape)
-                .background(SignBlue)
+                .clip(RoundedCornerShape(28.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(BrandBlue, Color(0xFF1A4FB0))
+                    )
+                )
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
@@ -362,7 +358,7 @@ private fun StartCard(
                 Text(
                     text = "Đặt điện thoại cố định trên giá, camera sau hướng về phía trước xe.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White
+                    color = Color.White.copy(alpha = 0.85f)
                 )
 
                 Text(
@@ -380,11 +376,11 @@ private fun StartCard(
             Button(
                 onClick = onStart,
                 enabled = !isStartingTrip,
-                shape = ControlShape,
+                shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White,
                     contentColor = BrandBlue,
-                    disabledContainerColor = Color.White,
+                    disabledContainerColor = Color.White.copy(alpha = 0.7f),
                     disabledContentColor = BrandBlue
                 ),
                 modifier = Modifier
@@ -418,7 +414,7 @@ private fun StartCard(
             Text(
                 text = errorMessage,
                 style = MaterialTheme.typography.bodyMedium,
-                color = dangerText(),
+                color = StatusDanger,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -430,9 +426,6 @@ private fun StartCard(
 @Composable
 private fun RecentTrips(
     trips: List<TripResponse>?,
-    failed: Boolean,
-    pendingCount: Int,
-    onRetry: () -> Unit,
     onOpenTrip: (Long) -> Unit,
     onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier
@@ -455,48 +448,15 @@ private fun RecentTrips(
             }
         }
 
-        // Hành trình kết thúc lúc mất mạng nằm trong máy, chưa có trên máy chủ
-        if (pendingCount > 0) {
-            Text(
-                text = "$pendingCount hành trình đã lưu trên máy, sẽ tự gửi lên khi có mạng.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
         when {
-            failed && trips == null -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(CardShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)
-                ) {
-                    Text(
-                        text = "Chưa tải được hành trình. Kiểm tra kết nối mạng rồi thử lại.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    TextButton(
-                        onClick = onRetry,
-                        contentPadding = PaddingValues(horizontal = 0.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Thử lại")
-                    }
-                }
-            }
-
-            // Đang tải lần đầu
+            // Đang tải hoặc không kết nối được: không hiện gì để màn hình gọn
             trips == null -> Unit
 
             trips.isEmpty() -> {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(CardShape)
+                        .clip(RoundedCornerShape(20.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(20.dp)
                 ) {

@@ -1,7 +1,7 @@
 package com.example.drivingassistant.ui.calibration
 
-import com.example.drivingassistant.ui.theme.goodText
-import com.example.drivingassistant.ui.theme.dangerText
+import com.example.drivingassistant.ui.theme.StatusDanger
+import com.example.drivingassistant.ui.theme.StatusGood
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -183,7 +183,7 @@ private fun CalibrationContent(
                 Text(
                     text = warning,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = dangerText()
+                    color = StatusDanger
                 )
             }
 
@@ -230,7 +230,7 @@ private fun CalibrationContent(
                 Text(
                     text = message.text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (message.isError) dangerText() else goodText()
+                    color = if (message.isError) StatusDanger else StatusGood
                 )
             }
 

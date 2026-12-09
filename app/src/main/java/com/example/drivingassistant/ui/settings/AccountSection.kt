@@ -1,7 +1,5 @@
 package com.example.drivingassistant.ui.settings
 
-import com.example.drivingassistant.ui.theme.dangerText
-import com.example.drivingassistant.ui.theme.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -31,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.drivingassistant.ui.auth.ErrorText
 import com.example.drivingassistant.ui.auth.PasswordField
 import com.example.drivingassistant.ui.components.SectionCard
+import com.example.drivingassistant.ui.theme.StatusDanger
 
 /**
  * Thẻ tài khoản trong Cài đặt: thông tin người dùng, sửa thông tin,
@@ -99,7 +99,7 @@ internal fun AccountSection(
         ) {
             OutlinedButton(
                 onClick = { viewModel.openDialog(AccountDialog.EDIT_PROFILE) },
-                shape = ControlShape,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
@@ -109,7 +109,7 @@ internal fun AccountSection(
 
             OutlinedButton(
                 onClick = { viewModel.openDialog(AccountDialog.CHANGE_PASSWORD) },
-                shape = ControlShape,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
@@ -120,12 +120,12 @@ internal fun AccountSection(
 
         OutlinedButton(
             onClick = { viewModel.openDialog(AccountDialog.LOGOUT) },
-            shape = ControlShape,
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
         ) {
-            Text("Đăng xuất", color = dangerText())
+            Text("Đăng xuất", color = StatusDanger)
         }
 
         // Google Play bắt buộc: app có tạo tài khoản thì phải cho xoá tài khoản trong app
@@ -135,7 +135,7 @@ internal fun AccountSection(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
         ) {
-            Text("Xoá tài khoản", color = dangerText())
+            Text("Xoá tài khoản", color = StatusDanger)
         }
     }
 
@@ -184,7 +184,7 @@ internal fun AccountSection(
                         // Báo backend huỷ token; mất mạng vẫn đăng xuất trên máy
                         onClick = viewModel::logout
                     ) {
-                        Text("Đăng xuất", color = dangerText())
+                        Text("Đăng xuất", color = StatusDanger)
                     }
                 },
                 dismissButton = {
@@ -344,7 +344,7 @@ private fun DeleteAccountDialog(
             TextButton(onClick = onDelete, enabled = !isDeleting) {
                 Text(
                     text = if (isDeleting) "Đang xoá..." else "Xoá vĩnh viễn",
-                    color = dangerText()
+                    color = StatusDanger
                 )
             }
         },

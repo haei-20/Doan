@@ -1,8 +1,5 @@
 package com.example.drivingassistant.ui.summary
 
-import com.example.drivingassistant.ui.theme.goodText
-import com.example.drivingassistant.ui.theme.attentionText
-import com.example.drivingassistant.ui.theme.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -37,6 +35,7 @@ import com.example.drivingassistant.data.remote.TripSummary
 import com.example.drivingassistant.ui.components.StatTile
 import com.example.drivingassistant.utils.formatDecimal
 import com.example.drivingassistant.utils.formatDuration
+import com.example.drivingassistant.ui.theme.StatusAttention
 import com.example.drivingassistant.ui.theme.StatusGood
 import java.time.Duration
 
@@ -67,9 +66,6 @@ private fun TripSummaryContent(
 ) {
     // Số liệu chuyến vừa kết thúc (null nếu app vừa khởi động lại)
     val summary = uiState.summary
-
-    // Kết thúc lúc mất mạng thì hành trình còn nằm trong máy, chưa có trong Lịch sử
-    val waitingToSync = uiState.waitingToSync
 
     Column(
         modifier = modifier
@@ -105,12 +101,7 @@ private fun TripSummaryContent(
             )
 
             Text(
-                text =
-                    if (waitingToSync) {
-                        "Đã lưu trên máy. Hành trình sẽ tự gửi lên và hiện trong Lịch sử khi có mạng."
-                    } else {
-                        "Hành trình đã được lưu vào Lịch sử."
-                    },
+                text = "Hành trình đã được lưu vào lịch sử.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -134,7 +125,7 @@ private fun TripSummaryContent(
         ) {
             Button(
                 onClick = onBackHome,
-                shape = ControlShape,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
@@ -148,7 +139,7 @@ private fun TripSummaryContent(
 
             OutlinedButton(
                 onClick = onOpenHistory,
-                shape = ControlShape,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
@@ -212,9 +203,9 @@ private fun TripSummaryStats(
                 label = "Cảnh báo",
                 value = summary.warningCount.toString(),
                 accent = if (summary.warningCount > 0) {
-                    attentionText()
+                    StatusAttention
                 } else {
-                    goodText()
+                    StatusGood
                 },
                 modifier = Modifier.weight(1f)
             )

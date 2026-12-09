@@ -35,10 +35,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.drivingassistant.ui.components.AppMark
-import com.example.drivingassistant.ui.theme.ControlShape
-import com.example.drivingassistant.ui.theme.dangerText
-import com.example.drivingassistant.utils.APP_NAME
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.example.drivingassistant.ui.theme.BrandBlue
+import com.example.drivingassistant.ui.theme.StatusDanger
 
 // Thành phần giao diện dùng chung của các màn Đăng nhập, Đăng ký, Quên mật khẩu
 // (PasswordField, ErrorText còn dùng ở mục Tài khoản trong Cài đặt).
@@ -73,12 +78,24 @@ internal fun AuthLayout(
                 .padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            AppMark(
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(BrandBlue)
+                    .align(Alignment.CenterHorizontally),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
 
             Text(
-                text = APP_NAME,
+                text = "Driving Assistant",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -152,7 +169,7 @@ internal fun ErrorText(message: String?) {
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
-            color = dangerText()
+            color = StatusDanger
         )
     }
 }
@@ -167,7 +184,7 @@ internal fun SubmitButton(
     Button(
         onClick = onClick,
         enabled = !isLoading,
-        shape = ControlShape,
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)

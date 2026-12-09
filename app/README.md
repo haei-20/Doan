@@ -42,13 +42,12 @@ Mã nguồn nằm trong `src/main/java/com/example/drivingassistant/`, chia theo
 | --- | --- |
 | `collision` | Logic cảnh báo va chạm: theo dõi đối tượng, ước lượng khoảng cách, TTC, vùng làn, quyết định cảnh báo. Kotlin thuần, không phụ thuộc Android |
 | `detection` | Chạy hai model LiteRT, tiền xử lý và hậu xử lý, theo dõi biển báo và đèn qua nhiều khung hình, đo thời gian xử lý |
-| `data` | Dữ liệu lưu trên máy: cài đặt, hồ sơ xe, phiên đăng nhập, hành trình chờ gửi, hàng đợi cảnh báo |
-| `network` | Giao tiếp với backend: client HTTP, mô hình dữ liệu API, phiên hành trình, gửi cảnh báo |
+| `di` | Khởi tạo phụ thuộc thủ công (không dùng Hilt): `AppContainer` giữ repository dùng chung, `DrivingModule`/`CalibrationModule` tạo phụ thuộc riêng của màn |
+| `data` | Tầng dữ liệu: `local` (cài đặt, hồ sơ xe, phiên đăng nhập, hành trình chờ gửi, hàng đợi cảnh báo Room), `remote` (client HTTP, mô hình dữ liệu API, phiên hành trình, gửi cảnh báo), `repository` (các repository ViewModel dùng), `model` (trạng thái GPS, mức cảnh báo) |
 | `worker` | Tác vụ nền gửi lại hành trình và cảnh báo khi có mạng |
 | `service` | GPS, thống kê hành trình, dịch vụ chạy nền, cảnh báo bằng giọng nói và rung |
-| `screen`, `navigation` | Các màn hình và điều hướng giữa chúng |
-| `ui`, `widget` | Theme, thành phần giao diện dùng chung, định dạng số và ngày; xem trước camera và lớp vẽ khung nhận diện |
-| `model` | Kiểu dữ liệu dùng chung: trạng thái GPS, mức cảnh báo |
+| `ui` | View và ViewModel theo từng màn (`auth`, `home`, `driving`, `calibration`, `history`, `settings`, `summary`, `guide`), điều hướng (`navigation`), theme, thành phần dùng chung (`components`), xem trước camera và lớp vẽ khung nhận diện (`widget`) |
+| `utils` | Định dạng số và ngày, thông tin app, xử lý hướng màn hình |
 
 ### Xử lý khung hình
 
@@ -70,7 +69,9 @@ Thuật toán của nhánh va chạm và các tham số: [README gốc, mục 2.
 | Hành trình đang chạy và hành trình chờ gửi | SharedPreferences |
 | Cảnh báo chưa gửi được | Cơ sở dữ liệu Room |
 
-Hồ sơ xe gồm tên (tối đa 40 ký tự), chiều cao camera (0,5–3 m), khoảng cách camera tới mũi xe (0–5 m), chiều cao xe mẫu khi hiệu chỉnh (0,8–4,5 m) và đường chân trời đã hiệu chỉnh. Cài đặt từ phiên bản cũ, khi cả app chỉ có một bộ thông số camera, được tự chuyển thành một xe tên "Xe của tôi".
+Hồ sơ xe gồm tên (tối đa 40 ký tự), chiều cao camera (0,5–3 m), khoảng cách camera tới mũi xe (0–5 m), chiều cao xe mẫu khi hiệu chỉnh (0,8–4,5 m) và đường chân trời đã hiệu chỉnh. Tiêu cự đã hiệu chỉnh thuộc về điện thoại nên lưu chung trong cài đặt, không nằm trong hồ sơ xe.
+
+Cách tính khoảng cách chọn trong Cài đặt (`DistanceMethod`, lưu trong cài đặt): "Chiều cao trung bình theo loại xe" (`CLASS_AVERAGE`, mặc định, không cần hiệu chỉnh) hoặc "Đường chân trời (cần hiệu chỉnh)" (`HORIZON`, đo chiều cao riêng từng đối tượng, cần hiệu chỉnh từng xe). Màn Hiệu chỉnh chỉ dùng được với cách thứ hai; xe đang chọn chưa hiệu chỉnh thì vẫn tính theo loại xe. Khi máy không báo tiêu cự ống kính, màn Hiệu chỉnh yêu cầu nhập "Khoảng cách đã đo (m)" (2–50 m) để tính tiêu cự; máy có báo tiêu cự thì dùng tiêu cự của máy và bỏ tiêu cự hiệu chỉnh cũ. Cài đặt từ phiên bản cũ, khi cả app chỉ có một bộ thông số camera, được tự chuyển thành một xe tên "Xe của tôi".
 
 ### Đồng bộ với backend
 
@@ -89,7 +90,7 @@ Hồ sơ xe gồm tên (tối đa 40 ký tự), chiều cao camera (0,5–3 m), 
 ### Giao diện
 
 - Mở app khi đã đăng nhập thì vào Trang chủ, chưa đăng nhập thì vào màn Đăng nhập.
-- Trạng thái giao diện được giữ ngay trong từng màn Compose; màn hình làm việc trực tiếp với client API và các đối tượng dữ liệu dùng chung, không có tầng ViewModel.
+- App theo MVVM. Mỗi màn có `XxxScreen` (Compose, chỉ vẽ), `XxxViewModel` và `XxxUiState`. ViewModel nhận repository ở `data/repository/` qua constructor, công bố `StateFlow<XxxUiState>` và được tạo bằng `XxxViewModel.Factory`; Screen thu state bằng `collectAsStateWithLifecycle()` và không gọi trực tiếp client API hay kho dữ liệu cục bộ. Quyền, CameraX và khoá hướng màn hình nằm ở Screen. Unit test ViewModel ở `src/test/.../ui/<màn>/`.
 - Màn lái xe khoá hướng ngang, giữ màn hình sáng và ẩn thanh hệ thống. Dải cảnh báo giữ thêm 1,2 giây sau khi hết nguy cơ để không nhấp nháy.
 - Màn hình rộng từ 600 dp và nằm ngang thì bố cục chia hai cột.
 

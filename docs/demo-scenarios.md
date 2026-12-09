@@ -13,7 +13,7 @@ Mỗi kịch bản gồm thao tác và kết quả mong đợi theo mã hiện c
 
 | # | Tên | Thao tác | Kết quả mong đợi |
 | --- | --- | --- | --- |
-| 1 | Hồ sơ xe | Trang chủ → **Xe của tôi** → **Thêm xe**: nhập tên, chiều cao camera, camera → mũi xe, bấm Lưu; thêm xe thứ hai rồi bấm chọn lại xe đầu | Thẻ xe hiện tên và thông số; xe đang chọn có viền xanh; thẻ Bắt đầu ghi "Xe: <tên xe>" |
+| 1 | Hồ sơ xe | Trang chủ → **Xe của tôi** → **Thêm xe**: nhập tên và camera → mũi xe, bấm Lưu; thêm xe thứ hai rồi bấm chọn lại xe đầu | Thẻ xe hiện tên và "Camera → mũi xe … m"; xe đang chọn có viền xanh; thẻ Bắt đầu ghi "Xe: <tên xe>" |
 | 2 | Bắt đầu hành trình | Bấm **Bắt đầu hành trình**, cấp quyền Camera và Vị trí nếu được hỏi | Chuyển sang màn lái xe nằm ngang, camera chạy; khi chưa có GPS tốt, HUD báo "Đang tìm tín hiệu GPS..." hoặc "Tín hiệu GPS yếu" |
 | 3 | Nhận diện biển báo | Đưa lần lượt 3–4 biển báo vào khung hình | Có khung quanh biển; HUD hiện hình biển, mã và tên tiếng Việt (tối đa 3 thẻ, không tính biển giới hạn tốc độ); app đọc tên biển mới một lần, không lặp liên tục |
 | 4 | Biển giới hạn tốc độ | Đưa biển P.127 "50" vào khung hình, sau đó biển "60" | Biển tròn "50" ở góc trên phải giữ lại sau khi biển khuất; thấy biển "60" thì được thay ngay |
@@ -29,7 +29,7 @@ Mỗi kịch bản gồm thao tác và kết quả mong đợi theo mã hiện c
 | Bước | Thao tác | Kết quả mong đợi |
 | --- | --- | --- |
 | 7a. Phát hiện | Hướng camera tới ô tô, xe máy, xe tải/buýt, xe đạp hoặc người đi bộ | Có khung đúng 1 trong 6 lớp COCO (person, bicycle, car, motorcycle, bus, truck); track giữ cùng ID khi vật di chuyển nhẹ |
-| 7b. Hiệu chỉnh | Bấm "Hiệu chỉnh" trên thẻ xe (hoặc **Cài đặt → Hiệu chỉnh khoảng cách**); đặt xe mẫu ở khoảng cách đã đo bằng thước (2–50 m), nhập khoảng cách | Thẻ xe ghi "Đã hiệu chỉnh camera" nếu xe có chiều cao camera |
+| 7b. Hiệu chỉnh (chỉ cho cách Đường chân trời) | **Cài đặt → Cách tính khoảng cách → Đường chân trời (cần hiệu chỉnh)**, rồi bấm "Hiệu chỉnh" trên thẻ xe (hoặc **Hiệu chỉnh ngay** trong Cài đặt); nhập chiều cao camera, chiều cao xe mẫu (để trống nếu không biết), đặt xe mẫu ở khoảng cách đã đo bằng thước (2–50 m) và nhập vào ô "Khoảng cách đã đo (m)" (ô này chỉ hiện khi máy không báo tiêu cự); bấm **Hiệu chỉnh** | Thông báo "Đã hiệu chỉnh xong..."; thẻ xe ghi "Đã hiệu chỉnh camera". Dùng cách mặc định (Chiều cao trung bình theo loại xe) thì bỏ qua bước này |
 | 7c. Kiểm tra khoảng cách | Đặt xe ở vài khoảng cách đã biết khác (ví dụ 10, 20, 30 m) | So khoảng cách hiển thị với số đo thật; ghi sai số thật |
 | 7d. TTC | Cho một vật tiến lại gần camera trong vùng làn trước mặt (người đi bộ tiến lại, hoặc video quay sẵn xe phía trước phanh) | Có TTC trên khung xe; TTC (tính tới mũi xe) `< 3 s` cảnh báo `COLLISION` `ATTENTION` (dải vàng ở cạnh dưới), `< 2.0 s` `DANGER` (dải đỏ), dải ghi TTC; vật đứng yên hoặc đi xa thì không có TTC |
 

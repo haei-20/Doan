@@ -10,8 +10,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.data.local.TripStore
-import com.example.drivingassistant.network.RetrofitClient
-import com.example.drivingassistant.network.TripCreateRequest
+import com.example.drivingassistant.data.remote.RetrofitClient
+import com.example.drivingassistant.data.remote.TripCreateRequest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull

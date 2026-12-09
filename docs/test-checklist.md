@@ -8,7 +8,7 @@
 
 | Lệnh | Nội dung | Ghi chú |
 | --- | --- | --- |
-| `gradlew :app:testDebugUnitTest` | `TrafficSignCatalogTest`: mã biển giới hạn tốc độ, màu đèn, tên biển, thứ tự ưu tiên; `TrafficSceneTrackerTest`: xác nhận biển/đèn qua nhiều khung hình; `TripStatsTrackerTest`: quãng đường, bỏ GPS trôi khi đứng yên, bỏ điểm sai số lớn / nhảy vị trí; `collision/*Test`: tracker, khoảng cách, TTC, vùng làn, hiệu chỉnh; `VehicleProfileTest`: hồ sơ xe; `WarningStatsResponseTest`, `TripTextsTest` | Chạy trên máy tính |
+| `gradlew :app:testDebugUnitTest` | `TrafficSignCatalogTest`: mã biển giới hạn tốc độ, màu đèn, tên biển, thứ tự ưu tiên; `TrafficSceneTrackerTest`: xác nhận biển/đèn qua nhiều khung hình; `TripStatsTrackerTest`: quãng đường, bỏ GPS trôi khi đứng yên, bỏ điểm sai số lớn / nhảy vị trí; `collision/*Test`: tracker, khoảng cách, TTC, vùng làn, hiệu chỉnh; `VehicleProfileTest`: hồ sơ xe; `GpsDataTest`; `WarningStatsResponseTest`, `TripTextsTest`; các `*ViewModelTest` của màn hình (đăng nhập, Trang chủ, hiệu chỉnh, lái xe, lịch sử, cài đặt...) | Chạy trên máy tính |
 | `gradlew :app:connectedDebugAndroidTest` | `SignLightDetectorTest`: nạp model thật, chạy trên ảnh cố định `test_speed_limit_40.jpg`, mong đợi `P.127*40`, confidence > 0.8, đúng vị trí | Cần điện thoại hoặc máy ảo |
 
 ## Kiểm thử thủ công
@@ -20,9 +20,9 @@
 | C3 | Camera | Xoay điện thoại khi ở màn lái xe và màn hiệu chỉnh | Màn hình giữ hướng ngang, khung AI bám đúng vật | | |
 | G1 | GPS | Bắt đầu hành trình ngoài trời | Không còn thông báo "Đang tìm tín hiệu GPS..." / "Tín hiệu GPS yếu" | | |
 | G2 | GPS | Thu hồi quyền vị trí | Thông báo "Chưa cấp quyền vị trí", app không crash | | |
-| X1 | Hồ sơ xe | Trang chủ → Thêm xe (tên, chiều cao camera, camera → mũi xe), thêm xe thứ hai, chọn lại xe đầu, sửa, xoá | Lưu ngay; xe đang chọn có viền xanh và hiện trên thẻ Bắt đầu; nhập sai (tên trống, chiều cao ngoài 0,5–3 m, mũi xe ngoài 0–5 m) thì báo lỗi; xoá có hỏi lại | | |
-| X2 | Hồ sơ xe | Hiệu chỉnh cho xe A, chọn xe B rồi vào màn lái xe | Thông số của xe B được dùng (khoảng cách tới mũi xe, trạng thái hiệu chỉnh); xe A vẫn giữ hiệu chỉnh | | |
-| X3 | Hồ sơ xe | Sửa chiều cao camera của xe đã hiệu chỉnh | Hộp thoại báo cần hiệu chỉnh lại; thẻ xe đổi sang "Chưa hiệu chỉnh, đang dùng chiều cao trung bình" | | |
+| X1 | Hồ sơ xe | Trang chủ → Thêm xe (tên, camera → mũi xe), thêm xe thứ hai, chọn lại xe đầu, sửa, xoá | Lưu ngay; xe đang chọn có viền xanh và hiện trên thẻ Bắt đầu; nhập sai (tên trống hoặc quá 40 ký tự, mũi xe ngoài 0–5 m) thì báo lỗi; xoá có hỏi lại | | |
+| X2 | Hồ sơ xe | Chọn cách Đường chân trời, hiệu chỉnh cho xe A, chọn xe B rồi vào màn lái xe | Thông số của xe B được dùng (khoảng cách tới mũi xe, trạng thái hiệu chỉnh); xe A vẫn giữ hiệu chỉnh | | |
+| X3 | Hồ sơ xe | Chọn cách Đường chân trời; ở màn Hiệu chỉnh của xe đã hiệu chỉnh bấm **Xoá hiệu chỉnh** | Thẻ xe đổi sang "Chưa hiệu chỉnh, đang dùng chiều cao trung bình"; khi lái tạm dùng `H` theo loại; chiều cao đã nhập được giữ để điền sẵn lần sau | | |
 | B1 | Backend | Mở app khi backend tắt | Đăng nhập báo "Không kết nối được máy chủ..."; đã đăng nhập thì Trang chủ vẫn mở, mục Hành trình gần đây ẩn | | |
 | B2 | Backend | Bắt đầu / kết thúc hành trình | Hành trình xuất hiện trong Lịch sử với giờ đúng | | |
 | B3 | Đồng bộ offline | Tắt mạng → bắt đầu hành trình, có cảnh báo, kết thúc → bật mạng | Hành trình và cảnh báo được gửi lên, không mất | | |
@@ -40,10 +40,10 @@
 | R2 | Sao lưu | `adb shell bmgr backupnow vn.edu.ptit.drivingassistant`, gỡ app, cài lại và khôi phục | Hồ sơ xe và hiệu chỉnh được khôi phục; phiên đăng nhập **không** (phải đăng nhập lại) | | |
 | P1 | Hiệu năng | Chạy 20–30 phút; Logcat lọc `tag:SignLightAnalyzer` và `tag:VehicleAnalyzer` | Ghi lại thời gian suy luận trung bình và FPS (in mỗi 5 giây); không crash, máy không quá nóng | | |
 | V1 | Vật cản | Hướng camera tới ô tô, xe máy, xe tải/buýt, xe đạp, người đi bộ | Khung đúng 1 trong 6 lớp COCO (person, bicycle, car, motorcycle, bus, truck); không có model thì app báo "Chưa có model phát hiện xe" và nhánh biển báo vẫn chạy | | |
-| V2 | Khoảng cách | Hiệu chỉnh với xe ở khoảng cách đã biết; sau đó đặt xe ở vài khoảng cách đo bằng thước (ví dụ 10/20/30 m) | Thẻ xe ghi "Đã hiệu chỉnh camera"; ghi `d_thật`, `d_đo` từng điểm và tính MAE/RMSE/MRE theo `.claude/workflow.md` mục C (không điền số trước khi đo) | | |
+| V2 | Khoảng cách | Cách mặc định: đặt xe ở vài khoảng cách đo bằng thước (ví dụ 10/20/30 m). Cách Đường chân trời: hiệu chỉnh với xe ở khoảng cách đã biết rồi đo tương tự | Cách Đường chân trời: thẻ xe ghi "Đã hiệu chỉnh camera"; ghi `d_thật`, `d_đo` từng điểm và tính MAE/RMSE/MRE theo `.claude/workflow.md` mục C (không điền số trước khi đo) | | |
 | V3 | Cảnh báo khoảng cách | GPS `>= 10` km/h (xe chạy thật hoặc giả lập vị trí), xe phía trước trong vùng làn gần hơn `v × 2 s` | `DISTANCE` `ATTENTION`, cooldown 10 s, `details` có `distance_m` (tới mũi xe), `safe_distance_m`, `bumper_offset_m`. Đứng yên trong nhà (GPS < 10 km/h): không cảnh báo | | |
 | V4 | TTC | Cho vật trong vùng làn tiến lại gần camera (không cần GPS) | `COLLISION` `ATTENTION` khi TTC `< 3 s`, `DANGER` khi `< 2.0 s` (TTC tính tới mũi xe, `details.bumper_offset_m` đúng giá trị của xe đang chọn); vật đứng yên/đi xa: không có TTC. Ghi độ trễ và cảnh báo sai/bỏ sót | | |
-| V5 | Xe ngược chiều | Đường 2 chiều không dải phân cách, xe mình `>= 10` km/h, GPS tốt; xe ngược chiều đi tới ở làn bên trái | Không có `COLLISION` cho xe ngược chiều, ô "Xe trước" không lấy xe ngược chiều. Xe cùng chiều phía trước phanh: vẫn cảnh báo. Mất GPS hoặc xe mình đứng yên: cảnh báo như trước (không lọc) | | |
+| V5 | Xe ngược chiều | Đường 2 chiều không dải phân cách, xe mình `>= 10` km/h, GPS tốt; xe ngược chiều đi tới ở làn bên trái | Không có `COLLISION` cho xe ngược chiều, xe ngược chiều không được chọn làm xe phía trước (không có `DISTANCE` cho nó). Xe cùng chiều phía trước phanh: vẫn cảnh báo. Mất GPS hoặc xe mình đứng yên: cảnh báo như trước (không lọc) | | |
 
 ## Ghi chú kết quả đã biết
 

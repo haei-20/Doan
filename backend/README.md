@@ -63,7 +63,7 @@ Mã lỗi chính: `401` sai thông tin đăng nhập hoặc token không hợp l
 
 ## Email
 
-Mã khôi phục mật khẩu được gửi qua SMTP, mặc định là Gmail với App password. Ở môi trường phát triển, khi chưa cấu hình SMTP, nội dung email được ghi ra log của máy chủ để vẫn thử được luồng quên mật khẩu.
+Mã khôi phục mật khẩu được gửi qua SMTP, mặc định là Gmail với App password. Khi chưa cấu hình SMTP (thiếu `SMTP_HOST`, `SMTP_USER` hoặc `SMTP_PASSWORD`) và `APP_ENV=development` (giá trị mặc định), nội dung email được ghi ra log của máy chủ để vẫn thử được luồng quên mật khẩu; ở môi trường khác, gửi email báo lỗi chưa cấu hình SMTP.
 
 ## Migration
 
@@ -80,7 +80,7 @@ Các file viết theo kiểu `IF NOT EXISTS` nên chạy lại nhiều lần kh�
 
 1. Cập nhật mô hình trong `app/models.py` và thêm file migration kế tiếp trong `sql/`, viết theo kiểu `IF NOT EXISTS`.
 2. Cập nhật `app/schemas.py` và endpoint trong `app/main.py`.
-3. Cập nhật mô hình dữ liệu API phía ứng dụng trong package `network`.
+3. Cập nhật mô hình dữ liệu API phía ứng dụng trong package `data/remote` (`TripApiModels.kt`, `WarningApiModels.kt`, `StatsApiModels.kt`, `AuthApiModels.kt`).
 4. Cập nhật hợp đồng dữ liệu `docs/ai-output-interface.md` và bảng API ở trên.
 
 Schema được quản lý bằng các file SQL đánh số, không dùng Alembic.

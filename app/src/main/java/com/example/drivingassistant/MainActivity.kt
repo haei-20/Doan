@@ -6,39 +6,34 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
-import com.example.drivingassistant.data.local.AppSettings
-import com.example.drivingassistant.data.local.AuthSession
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.drivingassistant.data.local.ThemeMode
-import com.example.drivingassistant.data.local.TripStore
-import com.example.drivingassistant.navigation.DrivingAssistantApp
-import com.example.drivingassistant.service.TripTracking
-import com.example.drivingassistant.worker.TripSync
+import com.example.drivingassistant.ui.navigation.DrivingAssistantApp
 import com.example.drivingassistant.ui.theme.DrivingAssistantTheme
+import com.example.drivingassistant.ui.navigation.AppViewModel
 
 class MainActivity : ComponentActivity() {
+
+    private val appViewModel: AppViewModel by viewModels { AppViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        AppSettings.init(applicationContext)
-        AuthSession.init(applicationContext)
-        TripStore.init(applicationContext)
-
         // Lần trước app bị tắt khi đang lái -> kết thúc hộ hành trình đó;
         // còn hành trình chưa gửi được lên máy chủ -> gửi khi có mạng
-        TripTracking.recoverInterruptedTrip(applicationContext)
-
-        if (TripStore.pending().isNotEmpty()) {
-            TripSync.schedule(applicationContext)
-        }
+        appViewModel.onAppStarted()
 
         enableEdgeToEdge()
 
         setContent {
 
-            val isDarkMode = when (AppSettings.themeMode) {
+            val themeMode by appViewModel.themeMode.collectAsStateWithLifecycle()
+
+            val isDarkMode = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
@@ -62,7 +57,7 @@ class MainActivity : ComponentActivity() {
             DrivingAssistantTheme(
                 darkTheme = isDarkMode
             ) {
-                DrivingAssistantApp()
+                DrivingAssistantApp(appViewModel = appViewModel)
             }
         }
     }

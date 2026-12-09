@@ -53,7 +53,7 @@ Các con số trong tài liệu này là tham số thiết kế, không phải k
 | --- | --- |
 | Đăng nhập, Đăng ký, Quên mật khẩu | Tài khoản theo email; đặt lại mật khẩu bằng mã gửi qua email |
 | Trang chủ | Bắt đầu hành trình, quản lý hồ sơ xe, xem các hành trình gần đây |
-| Lái xe | Camera toàn màn hình nằm ngang, khung nhận diện, biển báo và đèn đang có hiệu lực, dải cảnh báo, giọng nói và rung |
+| Lái xe | Camera toàn màn hình nằm ngang, khung nhận diện, biển báo và đèn đang có hiệu lực, banner cảnh báo, giọng nói và rung |
 | Tổng kết | Quãng đường, thời lượng, tốc độ trung bình và cao nhất, số cảnh báo của chuyến vừa đi |
 | Lịch sử, Chi tiết hành trình | Danh sách hành trình lọc theo xe; thống kê và danh sách cảnh báo của từng chuyến |
 | Cài đặt | Tài khoản, tên thiết bị, giao diện sáng hoặc tối, bật tắt giọng nói và khung nhận diện, cách tính khoảng cách |
@@ -152,7 +152,7 @@ TTC ít phụ thuộc sai số của $H$: khoảng cách và tốc độ tiếp 
 - Cảnh báo va chạm xét mọi đối tượng trong vùng làn, kể cả người, lấy TTC nhỏ nhất, và không phụ thuộc GPS.
 - Cảnh báo khoảng cách chỉ xét xe phía trước, tức phương tiện cùng chiều gần nhất trong vùng làn (không tính người).
 - Mỗi khung hình phát tối đa một cảnh báo; cảnh báo va chạm được ưu tiên.
-- Hình thức: dải màu ở cạnh dưới màn hình (vàng cho Chú ý, đỏ cho Nguy hiểm) ghi TTC hoặc khoảng cách; giọng nói tiếng Việt; rung ở mức Nguy hiểm. Cùng một loại cảnh báo không được đọc lặp lại trong 5 s.
+- Hình thức: banner ở giữa phía trên màn hình (vàng cho Chú ý, đỏ cho Nguy hiểm) ghi nội dung cảnh báo, tự ẩn sau 4 giây; giọng nói tiếng Việt; rung ở mức Nguy hiểm. Cùng một loại cảnh báo không được đọc lặp lại trong 5 s.
 
 ### 2.3. Hồ sơ xe
 
@@ -317,7 +317,7 @@ Kiểm tra máy chủ tại `http://127.0.0.1:8000/health`; tài liệu API tự
 2. Ở Trang chủ, thêm xe: nhập tên xe, chiều cao camera so với mặt đường và khoảng cách camera tới mũi xe. Chạm vào thẻ xe để chọn.
 3. Chọn cách tính khoảng cách trong Cài đặt. Nếu chọn Đường chân trời, thực hiện hiệu chỉnh cho xe đang chọn theo mục 2.2.
 4. Gắn điện thoại nằm ngang giữa kính lái, camera nhìn thẳng về trước, rồi bấm bắt đầu hành trình.
-5. Trong khi lái, ứng dụng hiển thị biển báo, đèn và khung nhận diện, phát cảnh báo bằng dải màu, giọng nói và rung.
+5. Trong khi lái, ứng dụng hiển thị biển báo, đèn và khung nhận diện, phát cảnh báo bằng banner, giọng nói và rung.
 6. Bấm Kết thúc để xem tổng kết chuyến đi. Các chuyến trước xem ở màn Lịch sử.
 
 ### Chạy thử ngoài đường
@@ -358,7 +358,7 @@ Repository chưa có ảnh chụp màn hình. Các ảnh cần bổ sung:
 
 | Màn hình | Nội dung cần thể hiện |
 | --- | --- |
-| Lái xe | Khung nhận diện, biển báo đang có hiệu lực, dải cảnh báo |
+| Lái xe | Khung nhận diện, biển báo đang có hiệu lực, banner cảnh báo |
 | Hiệu chỉnh | Xe mẫu được chọn và đường chân trời tính được |
 | Trang chủ | Hồ sơ xe và các hành trình gần đây |
 | Tổng kết, Lịch sử | Số liệu chuyến đi và thống kê cảnh báo |
@@ -379,6 +379,5 @@ Thành phần của bên thứ ba:
 | Thành phần | Giấy phép | Ghi chú |
 | --- | --- | --- |
 | Ultralytics YOLO11 | AGPL-3.0 | Cả hai mô hình đều dựa trên YOLO11. Phân phối ứng dụng có kèm mô hình cần tuân thủ AGPL-3.0 hoặc dùng giấy phép Enterprise của Ultralytics |
-| Font Barlow | SIL Open Font License 1.1 | Bản giấy phép đi kèm trong tài nguyên ứng dụng |
 
-Danh sách biển báo và bảng màu giao diện dựa trên QCVN 41, Quy chuẩn kỹ thuật quốc gia về báo hiệu đường bộ.
+Danh sách biển báo dựa trên QCVN 41, Quy chuẩn kỹ thuật quốc gia về báo hiệu đường bộ.

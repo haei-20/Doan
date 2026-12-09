@@ -29,7 +29,7 @@
 | B4 | Số liệu hành trình | Lái một đoạn đã biết độ dài (đo bằng Google Maps); dừng đèn đỏ giữa đường | Quãng đường lệch ít so với bản đồ, không tăng khi đứng yên; Tổng kết và Chi tiết hiện quãng đường, tốc độ trung bình, tốc độ cao nhất | | |
 | S1 | Biển báo | Đưa biển P.102, P.123a, W.224 vào khung hình | Đúng mã + tên, khung bám đúng biển | | |
 | S2 | Biển báo | Lia nhanh qua biển (1 khung hình) | Không đổi hiển thị do nhiễu 1 khung hình | | |
-| S3 | Biển giới hạn tốc độ | Biển P.127 40/50/60/80 | Biển tròn ở góc trên phải hiện đúng số, đọc đúng tên; thấy biển giới hạn khác thì được thay ngay | | |
+| S3 | Biển giới hạn tốc độ | Biển P.127 40/50/60/80 | Thẻ hiện đúng mã + số, đọc đúng tên; thấy biển giới hạn khác thì thẻ cũ được thay ngay | | |
 | L1 | Đèn | Đèn đỏ / vàng / xanh | Chỉ báo đúng màu | | |
 | A1 | Âm thanh | Cảnh báo lặp liên tục | Có cooldown, không spam | | |
 | H1 | Lịch sử | Mở Lịch sử / Chi tiết | Có loading, lỗi, danh sách rỗng; thống kê theo loại đúng | | |

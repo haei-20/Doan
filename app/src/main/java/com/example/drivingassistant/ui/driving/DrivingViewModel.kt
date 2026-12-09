@@ -138,6 +138,13 @@ class DrivingViewModel(
         }
     }
 
+    /** Banner cảnh báo [id] đã hiện đủ lâu; ẩn nếu chưa bị cảnh báo mới thay. */
+    fun onAlertTimeout(id: Long) {
+        _uiState.update {
+            if (it.activeAlert?.id == id) it.copy(activeAlert = null) else it
+        }
+    }
+
     /** Màn đã chuyển sang Tóm tắt sau khi kết thúc hành trình. */
     fun onNavigated() {
         _uiState.update { it.copy(tripEnded = false) }
@@ -167,8 +174,18 @@ class DrivingViewModel(
             return
         }
 
-        // Nội dung cảnh báo hiện ở dải HazardBand, lấy từ collisionState
         warningCount++
+
+        // Hiện banner cảnh báo; id tăng dần để cùng 1 nội dung phát lại vẫn hẹn giờ ẩn từ đầu
+        _uiState.update {
+            it.copy(
+                activeAlert = ActiveAlert(
+                    id = (it.activeAlert?.id ?: 0L) + 1,
+                    message = warning.message,
+                    severity = warning.severity
+                )
+            )
+        }
 
         viewModelScope.launch {
             // Vị trí và tốc độ lúc gửi

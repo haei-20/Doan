@@ -1,6 +1,6 @@
 package com.example.drivingassistant.collision
 
-import com.example.drivingassistant.model.WarningSeverity
+import com.example.drivingassistant.data.model.WarningSeverity
 
 /**
  * 1 đối tượng đã xác nhận đang thấy ở khung hình hiện tại.

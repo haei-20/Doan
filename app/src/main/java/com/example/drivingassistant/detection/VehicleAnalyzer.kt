@@ -8,7 +8,6 @@ import com.example.drivingassistant.collision.CameraGeometry
 import com.example.drivingassistant.collision.CollisionPipeline
 import com.example.drivingassistant.collision.CollisionSceneState
 import com.example.drivingassistant.collision.VehicleFrame
-import com.example.drivingassistant.widget.CameraFrame
 import java.io.FileNotFoundException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors

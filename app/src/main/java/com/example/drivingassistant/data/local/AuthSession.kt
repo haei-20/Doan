@@ -4,15 +4,15 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import com.example.drivingassistant.network.UserResponse
+import com.example.drivingassistant.data.remote.UserResponse
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Người dùng đang đăng nhập (token + thông tin cơ bản), lưu trong SharedPreferences
  * để mở lại app không phải đăng nhập lại.
- * Các giá trị là Compose state: đăng xuất / hết phiên thì app tự về màn Đăng nhập.
+ * Người dùng có StateFlow [userFlow]: đăng xuất / hết phiên thì app tự về màn Đăng nhập.
  */
 object AuthSession {
 
@@ -37,8 +37,10 @@ object AuthSession {
     var token: String? = null
         private set
 
-    var user by mutableStateOf<User?>(null)
-        private set
+    private val _user = MutableStateFlow<User?>(null)
+    val userFlow: StateFlow<User?> = _user.asStateFlow()
+    val user: User?
+        get() = _user.value
 
     val isLoggedIn: Boolean
         get() = user != null
@@ -61,7 +63,7 @@ object AuthSession {
 
         if (savedToken != null && savedEmail != null) {
             token = savedToken
-            user = User(
+            _user.value = User(
                 id = preferences.getLong(KEY_USER_ID, 0L),
                 email = savedEmail,
                 fullName = preferences.getString(KEY_FULL_NAME, null) ?: savedEmail
@@ -80,7 +82,7 @@ object AuthSession {
     }
 
     fun updateUser(user: UserResponse) {
-        this.user = User(
+        _user.value = User(
             id = user.id,
             email = user.email,
             fullName = user.fullName
@@ -101,9 +103,9 @@ object AuthSession {
         prefs?.edit()?.clear()?.apply()
 
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            user = null
+            _user.value = null
         } else {
-            mainHandler.post { user = null }
+            mainHandler.post { _user.value = null }
         }
     }
 }

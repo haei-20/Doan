@@ -3,10 +3,10 @@ package com.example.drivingassistant.service
 import android.content.Context
 import android.os.SystemClock
 import com.example.drivingassistant.data.local.TripStore
-import com.example.drivingassistant.model.GpsData
-import com.example.drivingassistant.network.TripEndRequest
-import com.example.drivingassistant.network.TripSession
-import com.example.drivingassistant.network.TripSummary
+import com.example.drivingassistant.data.model.GpsData
+import com.example.drivingassistant.data.remote.TripEndRequest
+import com.example.drivingassistant.data.remote.TripSession
+import com.example.drivingassistant.data.remote.TripSummary
 import com.example.drivingassistant.worker.TripSync
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

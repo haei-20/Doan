@@ -5,8 +5,8 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.drivingassistant.data.local.AppDatabase
 import com.example.drivingassistant.data.local.AuthSession
-import com.example.drivingassistant.network.RetrofitClient
-import com.example.drivingassistant.network.WarningCreateRequest
+import com.example.drivingassistant.data.remote.RetrofitClient
+import com.example.drivingassistant.data.remote.WarningCreateRequest
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import retrofit2.HttpException

@@ -39,9 +39,10 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 
 | Trường | Ý nghĩa | Thời gian giữ |
 | --- | --- | --- |
-| `currentSigns` | Danh sách biển báo đã xác nhận (không tính đèn), xếp theo ưu tiên `TrafficSignCatalog.priority`: giới hạn tốc độ, cấm (P), nguy hiểm (W), hiệu lệnh (R), chỉ dẫn/phụ (I, S); HUD vẽ biển giới hạn tốc độ thành biển tròn riêng và hiện tối đa 3 biển khác thành thẻ | Mỗi biển 3 giây sau lần thấy cuối; biển giới hạn tốc độ 60 giây, bỏ ngay khi xác nhận biển giới hạn khác hoặc `DP.127`/`DP.135` |
+| `currentSigns` | Danh sách biển báo đã xác nhận (không tính đèn), xếp theo ưu tiên `TrafficSignCatalog.priority`: giới hạn tốc độ, cấm (P), nguy hiểm (W), hiệu lệnh (R), chỉ dẫn/phụ (I, S); HUD vẽ biển giới hạn tốc độ thành biển tròn riêng và hiện tối đa 3 biển khác thành thẻ | Mỗi biển 3 giây sau lần thấy cuối, kể cả biển giới hạn tốc độ; thẻ giới hạn tốc độ đang giữ bị bỏ ngay khi xác nhận biển giới hạn khác hoặc `DP.127`/`DP.135` |
 | `lightColor` | `RED` / `YELLOW` / `GREEN`, lấy đèn có box lớn nhất | 1,5 giây |
 | `newSigns` | Các biển vừa được xác nhận ở khung hình này, cùng thứ tự ưu tiên; giọng nói đọc nối tiếp (`QUEUE_ADD`), cảnh báo `DANGER` ngắt ngang (`QUEUE_FLUSH`) | 1 khung hình |
+| `newLightColor` | Màu đèn vừa đổi ở khung hình này (thấy đèn mới hoặc đèn chuyển màu); `null` khi màu không đổi hoặc không thấy đèn. Dùng để đọc màu đèn | 1 khung hình |
 
 ### 1.4. Quy ước nhãn
 
@@ -52,7 +53,7 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 
 ## 2. Sự kiện cảnh báo gửi backend
 
-`POST /trips/{trip_id}/warnings`, gửi qua `network/WarningSender.kt`; khi lỗi mạng thì lưu Room và đồng bộ lại bằng WorkManager.
+`POST /trips/{trip_id}/warnings`, gửi qua `data/remote/WarningSender.kt`; khi lỗi mạng thì lưu Room và đồng bộ lại bằng WorkManager.
 
 | Trường | Bắt buộc | Ghi chú |
 | --- | --- | --- |
@@ -69,13 +70,13 @@ Tạo bởi `detection/TrafficSceneTracker.kt`; mỗi nhãn biển được theo
 | `COLLISION` | Đối tượng trong vùng làn trước mặt (kể cả người, trừ xe ngược chiều), TTC nhỏ nhất (tính tới mũi xe) `< 3 s` ATTENTION (cooldown 6 s), `< 2.0 s` DANGER (cooldown 4 s); không phụ thuộc tốc độ GPS | `ATTENTION` hoặc `DANGER` | `{"track_id", "class", "distance_m", "ttc_s", "closing_speed_mps", "focal_calibrated", "focal_source", "bumper_offset_m", "center_x"}` |
 | `DISTANCE` | Tốc độ GPS `>= 10` km/h và xe phía trước (tính tới mũi xe) gần hơn `v × 2 s`; cooldown 10 s; chỉ khi không có `COLLISION` cùng lúc | `ATTENTION` | `{"track_id", "class", "distance_m", "safe_distance_m", "speed_kmh", "focal_calibrated", "focal_source", "bumper_offset_m", "center_x"}` |
 
-Với `COLLISION`/`DISTANCE`, `confidence` là confidence của đối tượng liên quan; `class` là khóa lớp (`person`, `bicycle`, `car`, `motorcycle`, `bus`, `truck` theo `VehicleClass`); `focal_source` là nguồn tiêu cự: `device` (tính từ thông số ống kính / cảm biến điện thoại báo, ưu tiên), `calibrated` (hiệu chỉnh bằng xe ở khoảng cách đã biết, chỉ dùng khi máy không báo thông số) hoặc `estimated` (ước lượng chung); `focal_calibrated = false` nghĩa là `focal_source = estimated`.
+Với `COLLISION`/`DISTANCE`, `confidence` là confidence của đối tượng liên quan; `class` là khóa lớp (`person`, `bicycle`, `car`, `motorcycle`, `bus`, `truck` theo `VehicleClass`); `focal_source` là nguồn tiêu cự: `device` (tính từ thông số ống kính / cảm biến điện thoại báo, ưu tiên), `calibrated` (hiệu chỉnh bằng xe ở khoảng cách đã biết, chỉ dùng khi máy không báo thông số và chỉ khi đang chọn cách tính theo đường chân trời) hoặc `estimated` (ước lượng chung); `focal_calibrated = false` nghĩa là `focal_source = estimated`.
 
 `distance_m` và `ttc_s` tính tới mũi xe mình (khoảng cách từ camera trừ `bumper_offset_m`, không âm). `bumper_offset_m` lấy từ hồ sơ xe đang chọn (`VehicleProfile.bumperOffsetMeters`), chưa chọn xe thì 2.0 m. `distance_m` không có khi đối tượng chưa đo được khoảng cách. `center_x` là tâm ngang của hộp (0 = mép trái khung hình), dùng đối chiếu bộ lọc xe ngược chiều.
 
 Các ngưỡng 10 km/h, 2 s, 2.0 s, 3 s, các cooldown và `bumper_offset_m` mặc định 2.0 m là giá trị khởi đầu, **chưa hiệu chỉnh** trên dữ liệu kiểm thử.
 
-Thống kê: `GET /trips/{trip_id}` trả thêm `warnings_by_type`; `GET /stats/warnings` trả số cảnh báo theo loại trên toàn bộ hành trình (thêm `?vehicle_id=` để chỉ tính 1 xe; `GET /trips` cũng nhận tham số này). Hành trình lưu `vehicle_id`, `vehicle_name` của xe đang chọn lúc bắt đầu (`sql/003_trip_vehicle.sql`). App chỉ hiển thị các loại trong `ACTIVE_WARNING_TYPES` (`COLLISION`, `DISTANCE`, `network/StatsApiModels.kt`).
+Thống kê: `GET /trips/{trip_id}` trả thêm `warnings_by_type`; `GET /stats/warnings` trả số cảnh báo theo loại trên toàn bộ hành trình (thêm `?vehicle_id=` để chỉ tính 1 xe; `GET /trips` cũng nhận tham số này). Hành trình lưu `vehicle_id`, `vehicle_name` của xe đang chọn lúc bắt đầu (`sql/003_trip_vehicle.sql`) và `device_id`, `device_name` của điện thoại ghi hành trình (`sql/004_trip_device.sql`). App chỉ hiển thị các loại trong `ACTIVE_WARNING_TYPES` (`COLLISION`, `DISTANCE`, `data/remote/StatsApiModels.kt`).
 
 ## 3. Nhánh va chạm
 
@@ -88,8 +89,10 @@ Mã: `collision/` (logic thuần Kotlin, chạy được trong unit test JVM), `
 | `detections` | `List<VehicleDetection>` | Mỗi phần tử: `vehicleClass`, `confidence`, `box` |
 | `frameWidth`, `frameHeight` | `Int` | Kích thước khung hình đưa vào model (pixel) |
 | `sourceLongSidePx` | `Int` | Cạnh dài ảnh camera trước khi cắt theo vùng preview; dùng cho tiêu cự mặc định |
+| `deviceFocalPx` | `Double?` | Tiêu cự (pixel) tính từ thông số máy báo; `null` = máy không báo |
 | `timestampMs` | `Long` | Timestamp cảm biến camera, không dùng FPS danh nghĩa |
 | `inferenceTimeMs` | `Long` | |
+| `stageTimes` | `StageTimes` | Thời gian từng bước (chuẩn bị ảnh, model, lọc kết quả), phục vụ log hiệu năng |
 
 `box` là `NormBox(left, top, right, bottom)` chuẩn hóa 0..1 theo khung hình, cùng quy ước `Detection.box` ở mục 1.2. `vehicleClass` là `VehicleClass`: `PERSON` (COCO 0), `BICYCLE` (1), `CAR` (2), `MOTORCYCLE` (3), `BUS` (5), `TRUCK` (7).
 
@@ -98,11 +101,14 @@ Mã: `collision/` (logic thuần Kotlin, chạy được trong unit test JVM), `
 | Trường | Kiểu | Ý nghĩa |
 | --- | --- | --- |
 | `objects` | `List<TrackedObject>` | Các track đã xác nhận đang thấy ở khung hình này |
-| `leadVehicle` | `TrackedObject?` | Phương tiện (không tính người) gần nhất trong vùng làn trước mặt có khoảng cách |
+| `leadVehicle` | `TrackedObject?` | Phương tiện cùng chiều (không tính người, không tính xe ngược chiều) gần nhất trong vùng làn trước mặt có khoảng cách |
 | `collisionRisk` | `CollisionRisk?` | `null` khi không có nguy cơ TTC |
 | `distanceRisk` | `DistanceRisk?` | `null` khi không vi phạm quy tắc 2 giây |
 | `focal` | `FocalLength?` | `pixels`, `source` (`DEVICE` / `CALIBRATED` / `ESTIMATED`) và `calibrated` (false = `ESTIMATED`) |
 | `frameTimestampMs` | `Long` | |
+| `frontZone` | `FrontZone` | Vùng làn đã dùng ở khung hình này (đã dời theo đường chân trời đã hiệu chỉnh nếu có) |
+| `geometryApplied` | `Boolean` | Đã dùng hiệu chỉnh vị trí camera (`CameraGeometry`) ở khung hình này |
+| `bumperOffsetMeters` | `Double` | Khoảng cách camera → mũi xe đã trừ; khoảng cách và TTC trong `objects` tính tới mũi xe. 0 = tính từ camera |
 
 `TrackedObject`:
 
@@ -114,6 +120,8 @@ Mã: `collision/` (logic thuần Kotlin, chạy được trong unit test JVM), `
 | `box` | `NormBox` | |
 | `inFrontZone` | `Boolean` | Trong vùng làn trước mặt cố định (`FrontZone`) |
 | `motion` | `MotionState` | Xem dưới |
+| `height` | `ObjectHeight` | Chiều cao `H` đã dùng để tính khoảng cách (`meters`) và nguồn của nó (`source`: `CLASS_DEFAULT` = trung bình theo lớp, `MEASURED` = đo riêng cho track, chỉ khi chọn cách đường chân trời và xe đã hiệu chỉnh) |
+| `oncoming` | `Boolean` | Xe ngược chiều (`CollisionRiskEvaluator.isOncoming`); không được chọn làm xe phía trước và không gây cảnh báo |
 
 `MotionState`:
 
@@ -130,4 +138,4 @@ Mã: `collision/` (logic thuần Kotlin, chạy được trong unit test JVM), `
 
 - Mức cảnh báo chỉ có `ATTENTION`/`DANGER` (`WarningSeverity`).
 - Track mất dấu quá 1000 ms bị xoá; xuất hiện lại thì nhận ID mới, lịch sử khoảng cách và TTC bắt đầu lại.
-- Khoảng cách tính từ chiều cao hộp (`d = f × H / h`), không phải đầu ra của detector; chỉ đo được khi hộp không chạm mép trên/dưới, cao `>= 8` px và `d <= 150` m.
+- Khoảng cách tính từ chiều cao hộp (`d = f × H / h`), không phải đầu ra của detector; `H` là trung bình theo lớp (cách mặc định `CLASS_AVERAGE`) hoặc đo riêng theo track khi chọn `HORIZON` và xe đã hiệu chỉnh; chỉ đo được khi hộp không chạm mép trên/dưới, cao `>= 8` px và `d <= 150` m.

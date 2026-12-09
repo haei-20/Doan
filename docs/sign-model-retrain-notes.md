@@ -14,7 +14,7 @@ Quy ước:
 | File | `app/src/main/assets/sign_light_v3.tflite` (YOLO11n), nhãn ở `app/src/main/assets/labels.txt` |
 | Lớp | 64 lớp: id 0–51 biển báo, 52–54 `light_green`, `light_red`, `light_yellow`, 55–62 `DP.127`, `DP.135`, `P.127*30/70/90/100/110/120`, 63 `sign_other` |
 | `sign_other` | Gom khoảng 35 loại biển VNSign không thuộc danh sách; app bỏ cả box khi lớp cao nhất là `sign_other` |
-| Nguồn | Thư mục `D:\trainAI3` (`README_model_v3.md`, `release_model_v3/`) |
+| Nguồn | Notebook `training/sign_light_v3/train-v3.ipynb` trong repo; thư mục `D:\trainAI3` (`README_model_v3.md`, `release_model_v3/`) nằm ngoài repo |
 | Kết quả theo README v3 | Trên tập TEST 792 ảnh (VNSign + S2TLD, không dùng chọn checkpoint): biển chưa học bị gán nhầm thành biển đã biết 0%; đèn vàng LISA gần như không bắt (R 0.01). Tập này chưa phải video quay trên xe |
 
 ## 2. Hợp đồng với app — bắt buộc giữ khi xuất model mới [Đã kiểm tra]
@@ -34,7 +34,7 @@ App đọc model theo `detection/SignLightDetector.kt`:
 - Biển tốc độ phải có dạng `P.127*<số>` để `TrafficSignCatalog.speedLimitKmh` đọc được; `DP.127`, `DP.135` làm app bỏ ngay thẻ giới hạn tốc độ đang giữ.
 - Đèn giữ tên `light_red`, `light_yellow`, `light_green`.
 - Lớp mới phải thêm tên tiếng Việt vào `signNames` trong `TrafficSignCatalog.kt`; test `everyModelLabelHasName` báo nếu thiếu.
-- Thứ tự ưu tiên đọc/hiển thị dựa vào chữ cái đầu mã (`P`, `W`, `R`, `I`, `S`); mã khác xếp cuối.
+- Thứ tự ưu tiên đọc/hiển thị: biển giới hạn tốc độ và `DP.127`/`DP.135` trước, rồi theo chữ cái đầu mã (`P`, `W`, `R`, `I`/`S`); mã khác xếp cuối.
 
 ## 3. Lỗi đã quan sát
 

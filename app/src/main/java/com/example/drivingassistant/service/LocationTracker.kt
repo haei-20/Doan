@@ -6,8 +6,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Looper
 import androidx.core.content.ContextCompat
-import com.example.drivingassistant.model.GpsData
-import com.example.drivingassistant.model.GpsStatus
+import com.example.drivingassistant.data.model.GpsData
+import com.example.drivingassistant.data.model.GpsStatus
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
@@ -16,7 +16,7 @@ import com.google.android.gms.location.Priority
 
 class LocationTracker(
     private val context: Context
-) {
+) : LocationSource {
 
     private val fusedLocationClient =
         LocationServices.getFusedLocationProviderClient(context)
@@ -24,7 +24,7 @@ class LocationTracker(
     private var locationCallback: LocationCallback? = null
 
     @SuppressLint("MissingPermission")
-    fun start(
+    override fun start(
         onLocationUpdate: (GpsData) -> Unit
     ) {
 
@@ -102,7 +102,7 @@ class LocationTracker(
         )
     }
 
-    fun stop() {
+    override fun stop() {
         locationCallback?.let { callback ->
             fusedLocationClient.removeLocationUpdates(callback)
         }

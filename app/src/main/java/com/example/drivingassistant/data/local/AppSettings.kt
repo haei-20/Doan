@@ -4,10 +4,10 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.example.drivingassistant.collision.CameraGeometry
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -32,7 +32,8 @@ enum class DistanceMethod {
 
 /**
  * Cài đặt của người dùng, lưu trong SharedPreferences.
- * Các giá trị là Compose state nên giao diện tự cập nhật khi đổi.
+ * Mỗi giá trị theo dõi được có một StateFlow (`xxxFlow`) để ViewModel lắng nghe, kèm getter đọc
+ * giá trị hiện tại cho mã không phải giao diện (VehicleAnalyzer đọc ở mỗi khung hình, worker, test).
  */
 object AppSettings {
 
@@ -64,21 +65,29 @@ object AppSettings {
     private var prefs: SharedPreferences? = null
 
     // Cách tính khoảng cách người dùng chọn trong Cài đặt
-    var distanceMethod by mutableStateOf(DistanceMethod.CLASS_AVERAGE)
-        private set
+    private val _distanceMethod = MutableStateFlow<DistanceMethod>(DistanceMethod.CLASS_AVERAGE)
+    val distanceMethodFlow: StateFlow<DistanceMethod> = _distanceMethod.asStateFlow()
+    val distanceMethod: DistanceMethod
+        get() = _distanceMethod.value
 
     // Tiêu cự camera (pixel) hiệu chỉnh bằng xe mẫu, chỉ cần khi máy không báo tiêu cự.
     // null: chưa hiệu chỉnh. Thuộc cách đường chân trời, xem [drivingCalibratedFocalPx]
-    var calibratedFocalPx by mutableStateOf<Double?>(null)
-        private set
+    private val _calibratedFocalPx = MutableStateFlow<Double?>(null)
+    val calibratedFocalPxFlow: StateFlow<Double?> = _calibratedFocalPx.asStateFlow()
+    val calibratedFocalPx: Double?
+        get() = _calibratedFocalPx.value
 
     // Các xe của người dùng, mỗi xe một bộ thông số (chiều cao camera, mũi xe, đường chân trời)
-    var vehicles by mutableStateOf<List<VehicleProfile>>(emptyList())
-        private set
+    private val _vehicles = MutableStateFlow<List<VehicleProfile>>(emptyList())
+    val vehiclesFlow: StateFlow<List<VehicleProfile>> = _vehicles.asStateFlow()
+    val vehicles: List<VehicleProfile>
+        get() = _vehicles.value
 
     // Xe đang chọn ở Trang chủ; màn lái xe và màn hiệu chỉnh dùng thông số của xe này
-    var activeVehicleId by mutableStateOf<String?>(null)
-        private set
+    private val _activeVehicleId = MutableStateFlow<String?>(null)
+    val activeVehicleIdFlow: StateFlow<String?> = _activeVehicleId.asStateFlow()
+    val activeVehicleId: String?
+        get() = _activeVehicleId.value
 
     val activeVehicle: VehicleProfile?
         get() = vehicles.firstOrNull { it.id == activeVehicleId }
@@ -117,22 +126,31 @@ object AppSettings {
         private set
 
     // Tên người dùng tự đặt; null = dùng [defaultDeviceName]
-    private var customDeviceName by mutableStateOf<String?>(null)
+    private var customDeviceName: String? = null
 
-    // Tên điện thoại này, hiện kèm tên xe trong Lịch sử khi xem trên máy khác
+    // Tên điện thoại này, hiện kèm tên xe trong Lịch sử khi xem trên máy khác;
+    // luôn bằng customDeviceName ?: defaultDeviceName (cập nhật cùng lúc đổi tên)
+    private val _deviceName = MutableStateFlow("")
+    val deviceNameFlow: StateFlow<String> = _deviceName.asStateFlow()
     val deviceName: String
-        get() = customDeviceName ?: defaultDeviceName
+        get() = _deviceName.value
 
-    var themeMode by mutableStateOf(ThemeMode.SYSTEM)
-        private set
+    private val _themeMode = MutableStateFlow<ThemeMode>(ThemeMode.SYSTEM)
+    val themeModeFlow: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+    val themeMode: ThemeMode
+        get() = _themeMode.value
 
     // Đọc tên biển báo và cảnh báo bằng giọng nói
-    var voiceAlerts by mutableStateOf(true)
-        private set
+    private val _voiceAlerts = MutableStateFlow<Boolean>(true)
+    val voiceAlertsFlow: StateFlow<Boolean> = _voiceAlerts.asStateFlow()
+    val voiceAlerts: Boolean
+        get() = _voiceAlerts.value
 
     // Vẽ khung quanh biển báo / đèn nhận diện được trên camera
-    var showDetections by mutableStateOf(true)
-        private set
+    private val _showDetections = MutableStateFlow<Boolean>(true)
+    val showDetectionsFlow: StateFlow<Boolean> = _showDetections.asStateFlow()
+    val showDetections: Boolean
+        get() = _showDetections.value
 
     fun init(context: Context) {
         if (prefs != null) {
@@ -155,21 +173,22 @@ object AppSettings {
 
         defaultDeviceName = systemDeviceName(context)
         customDeviceName = preferences.getString(KEY_DEVICE_NAME, null)
+        _deviceName.value = customDeviceName ?: defaultDeviceName
 
-        themeMode =
+        _themeMode.value =
             ThemeMode.entries.firstOrNull {
                 it.name == preferences.getString(KEY_THEME_MODE, null)
             } ?: ThemeMode.SYSTEM
 
-        voiceAlerts = preferences.getBoolean(KEY_VOICE_ALERTS, true)
-        showDetections = preferences.getBoolean(KEY_SHOW_DETECTIONS, true)
+        _voiceAlerts.value = preferences.getBoolean(KEY_VOICE_ALERTS, true)
+        _showDetections.value = preferences.getBoolean(KEY_SHOW_DETECTIONS, true)
 
-        distanceMethod =
+        _distanceMethod.value =
             DistanceMethod.entries.firstOrNull {
                 it.name == preferences.getString(KEY_DISTANCE_METHOD, null)
             } ?: DistanceMethod.CLASS_AVERAGE
 
-        calibratedFocalPx =
+        _calibratedFocalPx.value =
             if (preferences.contains(KEY_FOCAL_LENGTH_PX)) {
                 preferences.getFloat(KEY_FOCAL_LENGTH_PX, 0f).toDouble()
             } else {
@@ -215,8 +234,8 @@ object AppSettings {
             bumperOffsetMeters = bumperOffsetMeters
         )
 
-        vehicles = vehicles + vehicle
-        activeVehicleId = vehicle.id
+        _vehicles.value = vehicles + vehicle
+        _activeVehicleId.value = vehicle.id
         saveVehicles()
 
         return vehicle
@@ -234,10 +253,10 @@ object AppSettings {
 
     /** Xoá xe; xoá đúng xe đang chọn thì chọn xe đầu tiên còn lại. */
     fun deleteVehicle(id: String) {
-        vehicles = vehicles.filterNot { it.id == id }
+        _vehicles.value = vehicles.filterNot { it.id == id }
 
         if (activeVehicleId == id) {
-            activeVehicleId = vehicles.firstOrNull()?.id
+            _activeVehicleId.value = vehicles.firstOrNull()?.id
         }
 
         saveVehicles()
@@ -248,12 +267,12 @@ object AppSettings {
             return
         }
 
-        activeVehicleId = id
+        _activeVehicleId.value = id
         saveVehicles()
     }
 
     private fun replaceVehicle(vehicle: VehicleProfile) {
-        vehicles = vehicles.map { if (it.id == vehicle.id) vehicle else it }
+        _vehicles.value = vehicles.map { if (it.id == vehicle.id) vehicle else it }
         saveVehicles()
     }
 
@@ -265,7 +284,7 @@ object AppSettings {
             return
         }
 
-        vehicles =
+        _vehicles.value =
             try {
                 val array = JSONArray(json)
 
@@ -277,7 +296,7 @@ object AppSettings {
                 emptyList()
             }
 
-        activeVehicleId =
+        _activeVehicleId.value =
             preferences.getString(KEY_ACTIVE_VEHICLE_ID, null)
                 ?.takeIf { id -> vehicles.any { it.id == id } }
                 ?: vehicles.firstOrNull()?.id
@@ -328,8 +347,8 @@ object AppSettings {
                     }
             )
 
-            vehicles = listOf(vehicle)
-            activeVehicleId = vehicle.id
+            _vehicles.value = listOf(vehicle)
+            _activeVehicleId.value = vehicle.id
         }
 
         saveVehicles()
@@ -390,7 +409,7 @@ object AppSettings {
     fun updateCalibratedFocalPx(value: Double?) {
         require(value == null || value > 0.0) { "Tiêu cự phải lớn hơn 0" }
 
-        calibratedFocalPx = value
+        _calibratedFocalPx.value = value
 
         prefs?.edit()?.apply {
             if (value == null) {
@@ -402,12 +421,12 @@ object AppSettings {
     }
 
     fun updateDistanceMethod(value: DistanceMethod) {
-        distanceMethod = value
+        _distanceMethod.value = value
         prefs?.edit()?.putString(KEY_DISTANCE_METHOD, value.name)?.apply()
     }
 
     fun updateThemeMode(value: ThemeMode) {
-        themeMode = value
+        _themeMode.value = value
         prefs?.edit()?.putString(KEY_THEME_MODE, value.name)?.apply()
     }
 
@@ -416,6 +435,7 @@ object AppSettings {
         val trimmed = name.trim().take(MAX_DEVICE_NAME_LENGTH)
 
         customDeviceName = trimmed.takeIf { it.isNotEmpty() && it != defaultDeviceName }
+        _deviceName.value = customDeviceName ?: defaultDeviceName
 
         val editor = prefs?.edit() ?: return
 
@@ -455,12 +475,12 @@ object AppSettings {
     }
 
     fun updateVoiceAlerts(value: Boolean) {
-        voiceAlerts = value
+        _voiceAlerts.value = value
         prefs?.edit()?.putBoolean(KEY_VOICE_ALERTS, value)?.apply()
     }
 
     fun updateShowDetections(value: Boolean) {
-        showDetections = value
+        _showDetections.value = value
         prefs?.edit()?.putBoolean(KEY_SHOW_DETECTIONS, value)?.apply()
     }
 }

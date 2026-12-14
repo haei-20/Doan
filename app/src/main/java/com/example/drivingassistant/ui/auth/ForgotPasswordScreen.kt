@@ -88,13 +88,13 @@ private fun ForgotPasswordContent(
         title = "Quên mật khẩu",
         subtitle =
             if (uiState.isCodeSent) "Nhập mã 6 số trong email và mật khẩu mới"
-            else "Nhập Gmail đã đăng ký để nhận mã khôi phục",
+            else "Nhập email đã đăng ký để nhận mã khôi phục",
         modifier = modifier
     ) {
         OutlinedTextField(
             value = uiState.email,
             onValueChange = onEmailChange,
-            label = { Text("Gmail") },
+            label = { Text("Email") },
             singleLine = true,
             // Đã gửi mã thì khoá email, muốn đổi thì bấm "Đổi email"
             enabled = !uiState.isLoading && !uiState.isCodeSent,

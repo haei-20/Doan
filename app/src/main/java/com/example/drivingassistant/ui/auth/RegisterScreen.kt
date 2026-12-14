@@ -71,7 +71,7 @@ private fun RegisterContent(
 
     AuthLayout(
         title = "Tạo tài khoản",
-        subtitle = "Dùng Gmail để lấy lại mật khẩu khi quên",
+        subtitle = "Dùng email để lấy lại mật khẩu khi quên",
         modifier = modifier
     ) {
         OutlinedTextField(
@@ -88,7 +88,7 @@ private fun RegisterContent(
         OutlinedTextField(
             value = uiState.email,
             onValueChange = onEmailChange,
-            label = { Text("Gmail") },
+            label = { Text("Email") },
             placeholder = { Text("ten@gmail.com") },
             supportingText = { Text("Mã khôi phục mật khẩu sẽ gửi tới địa chỉ này") },
             singleLine = true,

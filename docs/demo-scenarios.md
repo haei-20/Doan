@@ -34,7 +34,7 @@ Mỗi kịch bản gồm thao tác và kết quả mong đợi theo mã hiện c
 | 7d. TTC | Cho một vật tiến lại gần camera trong vùng làn trước mặt (người đi bộ tiến lại, hoặc video quay sẵn xe phía trước phanh) | Có TTC trên khung xe; TTC (tính tới mũi xe) `< 3 s` cảnh báo `COLLISION` `ATTENTION` (banner vàng ở giữa phía trên), `< 2.0 s` `DANGER` (banner đỏ), banner tự ẩn sau 4 giây; vật đứng yên hoặc đi xa thì không có TTC |
 
 **Lưu ý trong nhà / GPS đứng yên:**
-- Cảnh báo khoảng cách `DISTANCE` (quy tắc 2 giây) chỉ chạy khi tốc độ GPS `>= 10` km/h; trong phòng GPS cho tốc độ 0 nên cảnh báo này không kích hoạt.
+- Cảnh báo khoảng cách `DISTANCE` (quy tắc 4 giây) chỉ chạy khi tốc độ GPS `>= 10` km/h; trong phòng GPS cho tốc độ 0 nên cảnh báo này không kích hoạt.
 - TTC (`COLLISION`) không phụ thuộc GPS, nên demo được trong nhà bằng vật tiến lại gần camera.
 - Vùng làn trước mặt là hình thang giữa khung hình (không vẽ trên màn hình); đặt vật gần giữa khung, đáy hộp dưới đường chân trời, nếu không vật không tính vào cảnh báo.
 

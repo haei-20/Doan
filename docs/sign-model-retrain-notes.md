@@ -26,7 +26,7 @@ App đọc model theo `detection/SignLightDetector.kt`:
 | Định dạng | TFLite float32 |
 | Input | `[1, 3, 640, 640]`, RGB 0..1, NCHW, letterbox nền xám 114 |
 | Output | `[1, 4 + số lớp, 8400]`: `cx, cy, w, h` chuẩn hóa 0..1 + điểm từng lớp |
-| Hậu xử lý trong app | Lọc điểm < 0.4, NMS IoU 0.5 theo lớp, tối đa 50 box |
+| Hậu xử lý trong app | Lọc điểm < 0.25, NMS IoU 0.5 theo lớp, tối đa 50 box |
 | Nhãn | `labels.txt`, **đúng thứ tự chỉ số lớp của model** |
 
 - Đổi `imgsz` thì số box (8400) và `INPUT_SIZE` trong `SignLightDetector.kt` phải đổi theo.
@@ -64,7 +64,7 @@ YOLO11n, `fliplr=0.0` (biển có chiều), không lật/xoay ảnh offline, kh�
 
 ## 5. Đánh giá và so sánh model
 
-- So sánh model hiện tại và model mới trên **cùng một tập test quay thật**, cùng `imgsz`, cùng ngưỡng confidence / NMS như app (0.4 / 0.5); tập này không dùng để chọn checkpoint.
+- So sánh model hiện tại và model mới trên **cùng một tập test quay thật**, cùng `imgsz`, cùng ngưỡng confidence / NMS như app (0.25 / 0.5); tập này không dùng để chọn checkpoint.
 - Báo Precision, Recall, mAP50, mAP50-95 tổng và **theo từng lớp**; xem riêng confusion matrix giữa `P.127*40/50/60/80` và recall đèn vàng.
 - Đo thời gian suy luận trên điện thoại (Logcat tag `SignLightAnalyzer` in thời gian trung bình và FPS mỗi 5 giây).
 - Ghi lại cấu hình train, seed, danh sách split, phiên bản Ultralytics, hash checkpoint để lặp lại được.

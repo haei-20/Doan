@@ -56,7 +56,7 @@ Các con số trong tài liệu này là tham số thiết kế, không phải k
 | Lái xe | Camera toàn màn hình nằm ngang, khung nhận diện, biển báo và đèn đang có hiệu lực, banner cảnh báo, giọng nói và rung |
 | Tổng kết | Quãng đường, thời lượng, tốc độ trung bình và cao nhất, số cảnh báo của chuyến vừa đi |
 | Lịch sử, Chi tiết hành trình | Danh sách hành trình lọc theo xe; thống kê và danh sách cảnh báo của từng chuyến |
-| Cài đặt | Tài khoản, tên thiết bị, giao diện sáng hoặc tối, bật tắt giọng nói và khung nhận diện, cách tính khoảng cách |
+| Cài đặt | Tài khoản, giao diện sáng hoặc tối, bật tắt giọng nói và khung nhận diện, cách tính khoảng cách |
 | Hướng dẫn, Hiệu chỉnh | Hướng dẫn sử dụng; hiệu chỉnh vị trí camera cho xe đang chọn |
 
 Bảng màu theo hệ màu biển báo QCVN 41: đỏ chỉ dùng cho mức Nguy hiểm, vàng chỉ dùng cho mức Chú ý, xanh cho thao tác chính.
@@ -64,7 +64,7 @@ Bảng màu theo hệ màu biển báo QCVN 41: đỏ chỉ dùng cho mức Nguy
 ### 2.1. Nhận diện biển báo và đèn tín hiệu
 
 - **Mô hình:** YOLO11n do nhóm huấn luyện lại trên dữ liệu biển báo Việt Nam (VNSign) kết hợp dữ liệu đèn giao thông, gồm 64 lớp: biển báo theo QCVN 41, biển hết hạn chế DP.127 và DP.135, ba trạng thái đèn xanh, đỏ, vàng, và một lớp gom các biển ngoài danh sách. Kết quả thuộc lớp gom này bị bỏ qua.
-- **Suy luận:** chạy trên thiết bị bằng LiteRT, ảnh đầu vào 640 × 640, ngưỡng độ tin cậy 0,4, loại trùng (NMS) với IoU 0,5.
+- **Suy luận:** chạy trên thiết bị bằng LiteRT, ảnh đầu vào 640 × 640, ngưỡng độ tin cậy 0,25 (mặc định của Ultralytics), loại trùng (NMS) với IoU 0,5.
 - **Lọc theo thời gian:** một biển chỉ được xác nhận khi xuất hiện ở 2 khung hình liên tiếp, và được giữ thêm 3 s sau khi khuất khỏi khung hình (đèn: 1,5 s). Biển giới hạn tốc độ mới hoặc biển hết hạn chế thay thế ngay biển cũ.
 - **Thông báo:** mỗi biển mới được đọc tên tiếng Việt một lần; đèn được đọc khi xuất hiện hoặc đổi màu.
 
@@ -87,7 +87,7 @@ Mỗi khung hình đi qua các bước: phát hiện đối tượng, theo dõi 
 | $v_c$ | Tốc độ tiếp cận giữa xe và đối tượng | m/s |
 | $v$ | Tốc độ xe, lấy từ GPS | m/s |
 
-**a) Phát hiện đối tượng.** Mô hình YOLO11n huấn luyện sẵn trên COCO, giữ 6 lớp: người, xe đạp, ô tô, xe máy, xe buýt, xe tải. Ngưỡng độ tin cậy 0,4; NMS theo từng lớp với IoU 0,5; các hộp cùng nhóm phương tiện chồng lấn nhau (IoU > 0,7) được gộp lại. Mọi đại lượng theo thời gian dùng thời điểm chụp do cảm biến camera ghi lại, không dùng tốc độ khung hình danh nghĩa.
+**a) Phát hiện đối tượng.** Mô hình YOLO11n huấn luyện sẵn trên COCO, giữ 6 lớp: người, xe đạp, ô tô, xe máy, xe buýt, xe tải. Ngưỡng độ tin cậy 0,25 (mặc định của Ultralytics); NMS theo từng lớp với IoU 0,5; các hộp cùng nhóm phương tiện chồng lấn nhau (IoU > 0,7) được gộp lại. Mọi đại lượng theo thời gian dùng thời điểm chụp do cảm biến camera ghi lại, không dùng tốc độ khung hình danh nghĩa.
 
 **b) Theo dõi đối tượng.** Hộp ở khung hình mới được ghép tham lam với track hiện có theo IoU giảm dần, với IoU ≥ 0,25 và chỉ trong cùng nhóm {người}, {xe đạp, xe máy}, {ô tô, xe buýt, xe tải}. Track được xác nhận sau 3 lần xuất hiện và bị xoá khi mất quá 1 s. Loại của track là loại có tổng độ tin cậy lớn nhất qua các khung hình.
 
@@ -147,22 +147,26 @@ TTC ít phụ thuộc sai số của $H$: khoảng cách và tốc độ tiếp 
 | --- | --- | --- | --- |
 | Va chạm | Nguy hiểm (`DANGER`) | TTC < 2,0 s | 4 s |
 | Va chạm | Chú ý (`ATTENTION`) | TTC < 3,0 s | 6 s |
-| Khoảng cách | Chú ý (`ATTENTION`) | $D < v \times 2$ s (quy tắc 2 giây), khi $v \ge 10$ km/h | 10 s |
+| Khoảng cách | Chú ý (`ATTENTION`) | $D < v \times 4$ s (quy tắc 4 giây), khi $v \ge 10$ km/h | 10 s |
 
-- Cảnh báo va chạm xét mọi đối tượng trong vùng làn, kể cả người, lấy TTC nhỏ nhất, và không phụ thuộc GPS.
+- Cảnh báo va chạm xét mọi đối tượng trong vùng làn, kể cả người, lấy TTC nhỏ nhất, và không phụ thuộc GPS: xe đứng yên mà có vật lao tới vẫn báo.
 - Cảnh báo khoảng cách chỉ xét xe phía trước, tức phương tiện cùng chiều gần nhất trong vùng làn (không tính người).
 - Mỗi khung hình phát tối đa một cảnh báo; cảnh báo va chạm được ưu tiên.
 - Hình thức: banner ở giữa phía trên màn hình (vàng cho Chú ý, đỏ cho Nguy hiểm) ghi nội dung cảnh báo, tự ẩn sau 4 giây; giọng nói tiếng Việt; rung ở mức Nguy hiểm. Cùng một loại cảnh báo không được đọc lặp lại trong 5 s.
 
 ### 2.3. Hồ sơ xe
 
-Mỗi xe có hồ sơ riêng gồm tên, chiều cao camera so với mặt đường (0,5 đến 3 m), khoảng cách camera tới mũi xe (0 đến 5 m), chiều cao xe mẫu dùng khi hiệu chỉnh (0,8 đến 4,5 m) và đường chân trời đã hiệu chỉnh. Thay đổi chiều cao camera hoặc chiều cao xe mẫu sẽ xoá kết quả hiệu chỉnh của xe đó. Hành trình được lưu kèm xe đã dùng để lọc lịch sử theo xe.
+Mỗi xe có hồ sơ riêng gồm tên, chiều cao camera so với mặt đường (0,5 đến 3 m), khoảng cách camera tới mũi xe (0 đến 5 m), chiều cao xe mẫu dùng khi hiệu chỉnh (0,8 đến 4,5 m) đường chân trời và tiêu cự đã hiệu chỉnh. Xe thuộc tài khoản và được đồng bộ qua máy chủ, nên đăng nhập trên điện thoại khác vẫn thấy; thêm, sửa xe được cả khi mất mạng. Một người không đặt hai xe trùng tên.
+
+Kết quả hiệu chỉnh chỉ đúng với camera của điện thoại đã hiệu chỉnh. Mở trên điện thoại khác thì ứng dụng báo cần hiệu chỉnh lại và tạm dùng chiều cao trung bình. Ứng dụng không tự nhận ra khi góc gắn điện thoại thay đổi; người dùng phải tự hiệu chỉnh lại.
+
+Mỗi hành trình thuộc một xe, nên phải có xe mới bắt đầu được hành trình. Xoá xe sẽ xoá luôn toàn bộ hành trình và cảnh báo của xe đó, không khôi phục được, và cần có mạng.
 
 ### 2.4. Hành trình, lịch sử và thống kê
 
 - GPS ở chế độ độ chính xác cao, cập nhật mỗi giây. Quãng đường bỏ các điểm có sai số trên 30 m, không cộng khi tốc độ dưới 3 km/h (tránh vị trí trôi khi xe đứng yên) và bỏ các đoạn có tốc độ suy ra trên 200 km/h.
-- Hành trình được ghi trong một dịch vụ chạy nền có thông báo thường trực, nên vẫn tiếp tục khi người dùng chuyển sang ứng dụng khác.
-- Sau mỗi chuyến, ứng dụng hiển thị tổng kết; màn Lịch sử thống kê cảnh báo theo từng chuyến và theo xe. Xe tạo trên điện thoại khác được hiển thị kèm tên thiết bị.
+- Hành trình được ghi trong một dịch vụ chạy nền có thông báo thường trực, nên vẫn nhận GPS khi người dùng tạm chuyển sang ứng dụng khác. Quay lại trong 1 phút thì chuyến chạy tiếp; quá 1 phút thì hành trình tự kết thúc tại thời điểm rời ứng dụng. Tắt hẳn ứng dụng thì hành trình kết thúc ngay.
+- Sau mỗi chuyến, ứng dụng hiển thị tổng kết; màn Lịch sử thống kê cảnh báo theo từng chuyến và theo xe.
 
 ### 2.5. Hoạt động khi mất mạng
 
@@ -172,7 +176,7 @@ Mỗi xe có hồ sơ riêng gồm tên, chiều cao camera so với mặt đư�
 
 ### 2.6. Tài khoản và bảo mật
 
-- Đăng ký, đăng nhập bằng email; đổi mật khẩu; xoá tài khoản cùng toàn bộ hành trình và cảnh báo.
+- Đăng ký, đăng nhập bằng email; đổi mật khẩu; xoá tài khoản cùng toàn bộ xe, hành trình và cảnh báo.
 - Khôi phục mật khẩu bằng mã 6 chữ số gửi qua email, hiệu lực 15 phút, tối đa 5 lần nhập sai.
 - Mật khẩu được băm bằng PBKDF2-SHA256 với 200 000 vòng lặp và salt riêng. Token đăng nhập có hiệu lực 30 ngày; máy chủ chỉ lưu giá trị băm SHA-256 của token.
 - Sai mật khẩu 5 lần trong 15 phút thì tạm khoá đăng nhập của email đó 15 phút.
@@ -273,10 +277,9 @@ cd Doan
    CREATE DATABASE driving_assistant OWNER driving_app;
    ```
 
-4. Tạo bảng, rồi áp dụng các bước cập nhật cấu trúc. Trên cơ sở dữ liệu trống phải chạy đủ cả hai lệnh, theo đúng thứ tự:
+4. Tạo bảng và áp dụng các bước cập nhật cấu trúc. Lệnh dùng được cho cả cơ sở dữ liệu trống lẫn đã có dữ liệu; đã có dữ liệu thì sao lưu trước, vì `005_account_vehicles.sql` bỏ các cột không dùng:
 
    ```powershell
-   .\.venv\Scripts\python.exe -c "import app.models; from app.database import Base, engine; Base.metadata.create_all(engine)"
    .\.venv\Scripts\python.exe -m app.migrate
    ```
 
@@ -314,7 +317,7 @@ Kiểm tra máy chủ tại `http://127.0.0.1:8000/health`; tài liệu API tự
 ### Sử dụng ứng dụng
 
 1. Đăng ký tài khoản bằng email, rồi đăng nhập.
-2. Ở Trang chủ, thêm xe: nhập tên xe, chiều cao camera so với mặt đường và khoảng cách camera tới mũi xe. Chạm vào thẻ xe để chọn.
+2. Ở Trang chủ, thêm xe: nhập tên xe và khoảng cách camera tới mũi xe. Chạm vào thẻ xe để chọn.
 3. Chọn cách tính khoảng cách trong Cài đặt. Nếu chọn Đường chân trời, thực hiện hiệu chỉnh cho xe đang chọn theo mục 2.2.
 4. Gắn điện thoại nằm ngang giữa kính lái, camera nhìn thẳng về trước, rồi bấm bắt đầu hành trình.
 5. Trong khi lái, ứng dụng hiển thị biển báo, đèn và khung nhận diện, phát cảnh báo bằng banner, giọng nói và rung.

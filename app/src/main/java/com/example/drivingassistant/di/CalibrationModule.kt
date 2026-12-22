@@ -7,7 +7,7 @@ import com.example.drivingassistant.detection.CameraCalibrationVision
 fun AppContainer.createCalibrationVision(listener: CalibrationVision.Listener): CalibrationVision =
     CameraCalibrationVision(
         context = appContext,
-        calibratedFocalPx = { settingsRepository.calibratedFocalPx.value },
+        calibratedFocalPx = { vehicleRepository.calibratedFocalPx },
         cameraGeometry = { vehicleRepository.cameraGeometry },
         listener = listener
     )

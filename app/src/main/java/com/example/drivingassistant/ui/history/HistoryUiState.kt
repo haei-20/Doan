@@ -18,14 +18,12 @@ data class HistoryUiState(
     /** null = tất cả xe. */
     val selectedVehicleId: String? = null,
     /** Xe đang lưu trong máy (giữ thứ tự ở Trang chủ). */
-    val savedVehicles: List<VehicleProfile> = emptyList(),
-    /** Mã điện thoại đang dùng, để ghi "đã xoá" / tên máy khác sau tên xe. */
-    val deviceId: String? = null
+    val savedVehicles: List<VehicleProfile> = emptyList()
 ) {
 
     /** Các xe chọn được trong ô "Xe"; rỗng thì không hiện ô chọn. */
     val options: List<VehicleOption>
-        get() = vehicleOptions(savedVehicles, trips, deviceId)
+        get() = vehicleOptions(savedVehicles, trips)
 
     /** Hành trình của xe đang chọn. */
     val visibleTrips: List<TripResponse>
@@ -41,10 +39,7 @@ data class HistoryUiState(
             tripVehicleName(
                 vehicleId = trip.vehicleId,
                 vehicleName = trip.vehicleName,
-                deviceId = trip.deviceId,
-                deviceName = trip.deviceName,
-                saved = savedVehicles,
-                thisDeviceId = deviceId
+                saved = savedVehicles
             )
         } else {
             null

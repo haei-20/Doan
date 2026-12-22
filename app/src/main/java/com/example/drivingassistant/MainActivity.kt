@@ -61,4 +61,18 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        appViewModel.onAppForeground()
+    }
+
+    override fun onStop() {
+        super.onStop()
+
+        // Activity dựng lại (đổi ngôn ngữ, cỡ chữ...) không phải là rời app
+        if (!isChangingConfigurations) {
+            appViewModel.onAppBackground()
+        }
+    }
 }

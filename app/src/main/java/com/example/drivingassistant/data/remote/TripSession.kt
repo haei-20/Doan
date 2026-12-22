@@ -11,7 +11,9 @@ import java.util.UUID
  */
 data class TripSummary(
     val stats: TripStats,
-    val warningCount: Int
+    val warningCount: Int,
+    // Tự kết thúc vì rời app quá 1 phút, không phải người dùng bấm Kết thúc
+    val autoEnded: Boolean = false
 )
 
 /**
@@ -35,12 +37,7 @@ object TripSession {
     fun startTrip(
         serverId: Long?,
         startedAt: String,
-        startLatitude: Double?,
-        startLongitude: Double?,
-        vehicleId: String?,
-        vehicleName: String?,
-        deviceId: String?,
-        deviceName: String?
+        vehicleId: String
     ) {
         TripStore.saveActive(
             StoredTrip(
@@ -48,12 +45,7 @@ object TripSession {
                 userId = AuthSession.user?.id,
                 serverId = serverId,
                 startedAt = startedAt,
-                startLatitude = startLatitude,
-                startLongitude = startLongitude,
-                vehicleId = vehicleId,
-                vehicleName = vehicleName,
-                deviceId = deviceId,
-                deviceName = deviceName
+                vehicleId = vehicleId
             )
         )
 

@@ -4,7 +4,6 @@ import android.content.ContextWrapper
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.example.drivingassistant.data.local.AppSettings
-import com.example.drivingassistant.data.repository.SettingsRepository
 import com.example.drivingassistant.data.repository.TripRepository
 import com.example.drivingassistant.data.repository.VehicleRepository
 import com.example.drivingassistant.testing.FakeApi
@@ -39,7 +38,7 @@ class HistoryViewModelTest {
     private val viewModels = mutableListOf<HistoryViewModel>()
 
     private fun history(handle: SavedStateHandle = SavedStateHandle()) =
-        HistoryViewModel(handle, tripRepository, VehicleRepository(), SettingsRepository())
+        HistoryViewModel(handle, tripRepository, VehicleRepository(api))
             .also { viewModels += it }
 
     // Dừng coroutine lắng nghe danh sách xe, không để rò sang test sau
@@ -144,7 +143,7 @@ class HistoryViewModelTest {
         assertEquals(listOf<String?>(vehicle.id), api.statsVehicleIds)
     }
 
-    /** Xe đã xoá nhưng còn hành trình thì vẫn chọn được, hết hành trình thì về "Tất cả xe". */
+    /** Xe chưa đồng bộ về máy nhưng có hành trình thì vẫn chọn được, không thì về "Tất cả xe". */
     @Test
     fun missingVehicleFallsBackToAll() {
         val handle = SavedStateHandle(mapOf("vehicle_id" to "xe-da-xoa"))
@@ -197,16 +196,16 @@ class HistoryViewModelTest {
 
         api.trips = listOf(
             trip(1, "2026-11-01T08:00:00+07:00", vehicleId = vehicle.id, vehicleName = "Tên cũ"),
-            trip(2, "2026-11-02T08:00:00+07:00")
+            trip(2, "2026-11-02T08:00:00+07:00", vehicleId = "xe-2", vehicleName = "Xe tải")
         )
 
         val viewModel = history()
         val all = viewModel.uiState.value
 
-        assertEquals(listOf(vehicle.id), all.options.map { it.id })
+        assertEquals(listOf(vehicle.id, "xe-2"), all.options.map { it.id })
         assertEquals(listOf(2L, 1L), all.visibleTrips.map { it.id })
         assertEquals("Vios", all.vehicleNote(all.trips.last()))
-        assertEquals(NO_VEHICLE_LABEL, all.vehicleNote(all.trips.first()))
+        assertEquals("Xe tải", all.vehicleNote(all.trips.first()))
         assertEquals(2, all.tripsByDay.size)
 
         viewModel.selectVehicle(vehicle.id)

@@ -15,6 +15,8 @@ import com.example.drivingassistant.data.remote.TripEndRequest
 import com.example.drivingassistant.data.remote.TripResponse
 import com.example.drivingassistant.data.remote.UpdateProfileRequest
 import com.example.drivingassistant.data.remote.UserResponse
+import com.example.drivingassistant.data.remote.VehicleRequest
+import com.example.drivingassistant.data.remote.VehicleResponse
 import com.example.drivingassistant.data.remote.WarningCreateRequest
 import com.example.drivingassistant.data.remote.WarningResponse
 import com.example.drivingassistant.data.remote.WarningStatsResponse
@@ -46,6 +48,12 @@ class FakeApi : ApiService {
     var trips: List<TripResponse> = emptyList()
     var tripDetail: TripDetailResponse? = null
     var warnings: List<WarningResponse> = emptyList()
+
+    /** Xe trên máy chủ, theo thứ tự thêm. */
+    val vehicles = linkedMapOf<String, VehicleResponse>()
+
+    /** Lỗi trả lần lượt cho các lệnh saveVehicle tới (trùng tên, trùng mã...). */
+    val saveVehicleErrors = ArrayDeque<Throwable>()
 
     val statsVehicleIds = mutableListOf<String?>()
 
@@ -89,6 +97,32 @@ class FakeApi : ApiService {
     override suspend fun changePassword(request: ChangePasswordRequest) =
         reply("changePassword", request) { unitResponse }
 
+    override suspend fun getVehicles() =
+        reply("getVehicles") { vehicles.values.toList() }
+
+    override suspend fun saveVehicle(vehicleId: String, request: VehicleRequest): VehicleResponse =
+        reply("saveVehicle", request) {
+            saveVehicleErrors.removeFirstOrNull()?.let { throw it }
+
+            VehicleResponse(
+                id = vehicleId,
+                name = request.name,
+                bumperOffsetMeters = request.bumperOffsetMeters,
+                cameraHeightMeters = request.cameraHeightMeters,
+                referenceHeightMeters = request.referenceHeightMeters,
+                horizonOffsetPx = request.horizonOffsetPx,
+                horizonLandscape = request.horizonLandscape,
+                calibratedFocalPx = request.calibratedFocalPx,
+                calibratedDeviceId = request.calibratedDeviceId
+            ).also { vehicles[vehicleId] = it }
+        }
+
+    override suspend fun deleteVehicle(vehicleId: String) =
+        reply("deleteVehicle", vehicleId) {
+            if (unitResponse.isSuccessful) vehicles.remove(vehicleId)
+            unitResponse
+        }
+
     override suspend fun createTrip(request: TripCreateRequest) =
         reply("createTrip", request) { trip(id = 42) }
 
@@ -125,16 +159,13 @@ fun serverError(code: Int, detail: String) =
 fun trip(
     id: Long,
     startedAt: String = "2026-11-10T08:00:00+07:00",
-    vehicleId: String? = null,
-    vehicleName: String? = null
+    vehicleId: String = "xe-1",
+    vehicleName: String = "Xe 1"
 ) = TripResponse(
     id = id,
     startedAt = startedAt,
     endedAt = null,
-    startLatitude = null, startLongitude = null,
-    endLatitude = null, endLongitude = null,
     distanceKm = null, averageSpeedKmh = null, maxSpeedKmh = null,
-    createdAt = startedAt,
     vehicleId = vehicleId,
     vehicleName = vehicleName
 )
@@ -143,10 +174,8 @@ fun tripDetail(id: Long) = TripDetailResponse(
     id = id,
     startedAt = "2026-11-10T08:00:00+07:00",
     endedAt = null,
-    startLatitude = null, startLongitude = null,
-    endLatitude = null, endLongitude = null,
     distanceKm = null, averageSpeedKmh = null, maxSpeedKmh = null,
-    createdAt = "2026-11-10T08:00:00+07:00",
+    vehicleId = "xe-1", vehicleName = "Xe 1",
     totalWarnings = 2, attentionWarnings = 1, dangerWarnings = 1
 )
 
@@ -156,7 +185,6 @@ fun warning(id: Long, occurredAt: String = "2026-11-10T08:05:00+07:00") = Warnin
     warningType = "COLLISION",
     severity = "DANGER",
     message = null,
-    speedKmh = null, latitude = null, longitude = null,
-    confidence = null, details = null,
+    speedKmh = null, details = null,
     occurredAt = occurredAt
 )

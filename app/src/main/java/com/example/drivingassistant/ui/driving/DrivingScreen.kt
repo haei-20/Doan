@@ -136,6 +136,7 @@ fun DrivingScreen(
         uiState = uiState,
         showDetections = showDetections,
         analysisExecutor = viewModel.frameExecutor,
+        needsFrame = viewModel::needsFrame,
         onFrame = viewModel::onFrame,
         onEndTripClick = { showEndTripDialog = true },
         modifier = modifier
@@ -177,6 +178,7 @@ private fun DrivingContent(
     uiState: DrivingUiState,
     showDetections: Boolean,
     analysisExecutor: Executor,
+    needsFrame: () -> Boolean,
     onFrame: (CameraFrame) -> Unit,
     onEndTripClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -216,6 +218,7 @@ private fun DrivingContent(
             CameraPreview(
                 modifier = Modifier.fillMaxSize(),
                 analysisExecutor = analysisExecutor,
+                needsFrame = needsFrame,
                 onFrame = onFrame
             )
 

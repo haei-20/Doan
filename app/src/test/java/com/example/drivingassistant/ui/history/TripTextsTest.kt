@@ -10,10 +10,8 @@ class TripTextsTest {
         id = 1,
         startedAt = "2026-11-10T08:00:00+07:00",
         endedAt = endedAt,
-        startLatitude = null, startLongitude = null,
-        endLatitude = null, endLongitude = null,
         distanceKm = 12.4, averageSpeedKmh = null, maxSpeedKmh = null,
-        createdAt = "2026-11-10T08:00:00+07:00"
+        vehicleId = "xe-1", vehicleName = "Xe 1"
     )
 
     @Test

@@ -13,12 +13,6 @@ data class WarningCreateRequest(
     @SerializedName("speed_kmh")
     val speedKmh: Double? = null,
 
-    val latitude: Double? = null,
-
-    val longitude: Double? = null,
-
-    val confidence: Double? = null,
-
     val details: Map<String, Any>? = null,
 
     @SerializedName("occurred_at")
@@ -40,12 +34,6 @@ data class WarningResponse(
 
     @SerializedName("speed_kmh")
     val speedKmh: Double?,
-
-    val latitude: Double?,
-
-    val longitude: Double?,
-
-    val confidence: Double?,
 
     val details: Map<String, Any>?,
 

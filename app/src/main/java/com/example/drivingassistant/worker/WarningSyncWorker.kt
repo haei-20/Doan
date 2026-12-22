@@ -75,15 +75,6 @@ class WarningSyncWorker(
                         speedKmh =
                             warning.speedKmh,
 
-                        latitude =
-                            warning.latitude,
-
-                        longitude =
-                            warning.longitude,
-
-                        confidence =
-                            warning.confidence,
-
                         details =
                             details,
 

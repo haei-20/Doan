@@ -15,13 +15,12 @@ data class CollisionWarning(
     val key: String,
     val cooldownMs: Long,
     val message: String,
-    val confidence: Float,
     val details: Map<String, Any>
 )
 
 /**
  * Quyết định cảnh báo từ [CollisionSceneState] của 1 khung hình: tối đa 1 cảnh báo,
- * cảnh báo va chạm (TTC) được ưu tiên hơn cảnh báo khoảng cách (quy tắc 2 giây).
+ * cảnh báo va chạm (TTC) được ưu tiên hơn cảnh báo khoảng cách (quy tắc 4 giây).
  * Hàm thuần, không giữ trạng thái; chống lặp theo cooldown do WarningNotifier làm.
  */
 object CollisionWarnings {
@@ -47,9 +46,9 @@ object CollisionWarnings {
             val name = target.vehicleClass.displayName.lowercase()
             val danger = risk.severity == WarningSeverity.DANGER
 
+            // Không lưu TTC: suy ra được bằng distance_m / closing_speed_mps
             val details =
                 baseDetails(target, focalSource, state.bumperOffsetMeters) + mapOf<String, Any>(
-                    "ttc_s" to round(risk.ttcSeconds, 2),
                     "closing_speed_mps" to round(target.motion.closingSpeedMps ?: 0.0, 2)
                 )
 
@@ -65,7 +64,6 @@ object CollisionWarnings {
                     } else {
                         "Chú ý, $name phía trước đang đến gần"
                     },
-                confidence = target.confidence,
                 details = details
             )
         }
@@ -88,7 +86,6 @@ object CollisionWarnings {
                 key = KEY_DISTANCE,
                 cooldownMs = COOLDOWN_DISTANCE_MS,
                 message = "Giữ khoảng cách an toàn với xe phía trước",
-                confidence = target.confidence,
                 details = details
             )
         }
@@ -96,7 +93,7 @@ object CollisionWarnings {
         return null
     }
 
-    // distance_m và ttc_s tính tới mũi xe; bumper_offset_m là đoạn camera → mũi xe đã trừ
+    // distance_m tính tới mũi xe; bumper_offset_m là đoạn camera → mũi xe đã trừ
     private fun baseDetails(
         target: TrackedObject,
         focalSource: FocalSource,

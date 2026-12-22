@@ -8,10 +8,13 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.data.local.TripStore
 import com.example.drivingassistant.data.remote.RetrofitClient
 import com.example.drivingassistant.data.remote.TripCreateRequest
+import com.example.drivingassistant.data.repository.VehicleSync
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -39,6 +42,15 @@ object TripSync {
 
         val userId = AuthSession.user?.id
 
+        // Gửi xe trước: hành trình tham chiếu tới xe. Lỗi thì giữ hành trình, thử lại sau
+        try {
+            VehicleSync.uploadPending(RetrofitClient.api)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return false
+        }
+
         // Hành trình của tài khoản khác giữ lại, đăng nhập đúng tài khoản sẽ gửi tiếp
         val trips =
             TripStore.pending().filter { it.userId == null || it.userId == userId }
@@ -51,16 +63,15 @@ object TripSync {
                 var serverId = trip.serverId
 
                 if (serverId == null) {
+                    // Hành trình bản cũ chưa gán xe: ghi cho xe đang chọn; chưa có xe thì chờ
+                    val vehicleId =
+                        trip.vehicleId ?: AppSettings.activeVehicleId ?: continue
+
                     serverId =
                         RetrofitClient.api.createTrip(
                             TripCreateRequest(
                                 startedAt = trip.startedAt,
-                                startLatitude = trip.startLatitude,
-                                startLongitude = trip.startLongitude,
-                                vehicleId = trip.vehicleId,
-                                vehicleName = trip.vehicleName,
-                                deviceId = trip.deviceId,
-                                deviceName = trip.deviceName
+                                vehicleId = vehicleId
                             )
                         ).id
 
@@ -74,7 +85,7 @@ object TripSync {
 
             } catch (e: HttpException) {
 
-                // 400: đã kết thúc rồi / dữ liệu sai, 404: không còn hành trình,
+                // 400: đã kết thúc rồi / dữ liệu sai, 404: không còn hành trình hoặc xe,
                 // 422: dữ liệu hỏng -> gửi lại cũng không được, bỏ
                 if (e.code() == 400 || e.code() == 404 || e.code() == 422) {
                     TripStore.removePending(trip.localId)

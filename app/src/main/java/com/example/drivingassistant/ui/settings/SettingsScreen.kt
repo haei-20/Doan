@@ -49,11 +49,9 @@ fun SettingsScreen(
     accountViewModel: AccountViewModel = viewModel(factory = AccountViewModel.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val deviceNameDraft by viewModel.deviceNameDraft.collectAsStateWithLifecycle()
 
     SettingsContent(
         uiState = uiState,
-        deviceNameDraft = deviceNameDraft,
         accountSection = { AccountSection(viewModel = accountViewModel) },
         onBack = onBack,
         onOpenGuide = onOpenGuide,
@@ -62,11 +60,6 @@ fun SettingsScreen(
         onVoiceAlertsChange = viewModel::updateVoiceAlerts,
         onShowDetectionsChange = viewModel::updateShowDetections,
         onDistanceMethodChange = viewModel::updateDistanceMethod,
-        onEditDeviceName = viewModel::openDeviceNameDialog,
-        onDeviceNameChange = viewModel::onDeviceNameChange,
-        onUseDefaultDeviceName = viewModel::useDefaultDeviceName,
-        onSaveDeviceName = viewModel::saveDeviceName,
-        onDismissDeviceName = viewModel::dismissDeviceNameDialog,
         modifier = modifier
     )
 }
@@ -76,7 +69,6 @@ fun SettingsScreen(
 @Composable
 private fun SettingsContent(
     uiState: SettingsUiState,
-    deviceNameDraft: String?,
     accountSection: @Composable () -> Unit,
     onBack: () -> Unit,
     onOpenGuide: () -> Unit,
@@ -85,11 +77,6 @@ private fun SettingsContent(
     onVoiceAlertsChange: (Boolean) -> Unit,
     onShowDetectionsChange: (Boolean) -> Unit,
     onDistanceMethodChange: (DistanceMethod) -> Unit,
-    onEditDeviceName: () -> Unit,
-    onDeviceNameChange: (String) -> Unit,
-    onUseDefaultDeviceName: () -> Unit,
-    onSaveDeviceName: () -> Unit,
-    onDismissDeviceName: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -114,17 +101,6 @@ private fun SettingsContent(
             ) {
 
                 accountSection()
-
-                DeviceSection(
-                    deviceName = uiState.deviceName,
-                    defaultDeviceName = uiState.defaultDeviceName,
-                    nameDraft = deviceNameDraft,
-                    onEdit = onEditDeviceName,
-                    onNameChange = onDeviceNameChange,
-                    onUseDefaultName = onUseDefaultDeviceName,
-                    onSave = onSaveDeviceName,
-                    onDismiss = onDismissDeviceName
-                )
 
                 SectionCard(
                     title = "Giao diện",
@@ -250,7 +226,8 @@ private fun DistanceMethodSection(
 
                         vehicle.isCalibrated -> {
                             Text(
-                                text = "✓ Xe \"${vehicle.name}\" đã hiệu chỉnh.",
+                                text = "✓ Xe \"${vehicle.name}\" đã hiệu chỉnh. Đổi vị trí gắn điện " +
+                                        "thoại thì hiệu chỉnh lại.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = StatusGood
                             )
@@ -267,7 +244,7 @@ private fun DistanceMethodSection(
 
                         else -> {
                             Text(
-                                text = "Xe \"${vehicle.name}\" chưa hiệu chỉnh. Khi lái sẽ tạm " +
+                                text = "Xe \"${vehicle.name}\" chưa hiệu chỉnh trên điện thoại này. Khi lái sẽ tạm " +
                                         "dùng chiều cao trung bình cho tới khi hiệu chỉnh xong.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = StatusAttention

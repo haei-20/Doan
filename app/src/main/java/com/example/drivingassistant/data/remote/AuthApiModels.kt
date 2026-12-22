@@ -20,10 +20,7 @@ data class UserResponse(
     val email: String,
 
     @SerializedName("full_name")
-    val fullName: String,
-
-    @SerializedName("created_at")
-    val createdAt: String
+    val fullName: String
 )
 
 data class AuthResponse(

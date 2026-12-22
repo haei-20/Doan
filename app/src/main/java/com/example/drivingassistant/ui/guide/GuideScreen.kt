@@ -100,10 +100,11 @@ private val GuideSections = listOf(
             "Cảnh báo va chạm: \"Chú ý\" khi có thể chạm xe/người phía trước trong khoảng " +
                     "3 giây, \"Nguy hiểm\" khi dưới 2 giây.",
             "Nhắc giữ khoảng cách khi bạn chạy từ 10 km/h và bám xe trước gần hơn quãng đường " +
-                    "đi được trong 2 giây.",
+                    "đi được trong 4 giây.",
             "Xe đi ngược chiều không được tính vào cảnh báo.",
-            "Có thể tắt màn hình hoặc mở ứng dụng khác: hành trình vẫn được ghi, thông báo " +
-                    "\"Đang ghi hành trình\" hiện trên thanh thông báo, chạm vào để quay lại."
+            "Nếu mở ứng dụng khác hoặc tắt màn hình, hãy quay lại trong 1 phút để chạy tiếp hành " +
+                    "trình. Quá 1 phút, hành trình tự kết thúc tại lúc bạn rời ứng dụng.",
+            "Tắt hẳn ứng dụng thì hành trình kết thúc ngay."
         )
     ),
     GuideSection(

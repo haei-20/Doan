@@ -5,15 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.data.local.TripStore
-import com.example.drivingassistant.data.model.GpsData
 import com.example.drivingassistant.data.remote.TripCreateRequest
 import com.example.drivingassistant.data.remote.TripEndRequest
 import com.example.drivingassistant.data.remote.TripSession
+import com.example.drivingassistant.data.remote.VehicleResponse
 import com.example.drivingassistant.data.repository.AuthRepository
-import com.example.drivingassistant.data.repository.SettingsRepository
 import com.example.drivingassistant.data.repository.TripRepository
 import com.example.drivingassistant.data.repository.VehicleRepository
-import com.example.drivingassistant.service.LocationSource
 import com.example.drivingassistant.testing.FakeApi
 import com.example.drivingassistant.testing.MainDispatcherRule
 import com.example.drivingassistant.testing.offline
@@ -39,20 +37,7 @@ class HomeViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private class FakeLocation : LocationSource {
-        var callback: ((GpsData) -> Unit)? = null
-
-        override fun start(onLocationUpdate: (GpsData) -> Unit) {
-            callback = onLocationUpdate
-        }
-
-        override fun stop() {
-            callback = null
-        }
-    }
-
     private val api = FakeApi()
-    private val location = FakeLocation()
     private var tripRunning = false
 
     // Home không gọi hàm nào của TripRepository cần Context (theo dõi GPS, gửi nền)
@@ -61,11 +46,9 @@ class HomeViewModelTest {
     // Tạo khi test chạy (sau khi MainDispatcherRule đặt Dispatchers.Main), không tạo lúc khởi tạo lớp
     private val viewModel by lazy {
         HomeViewModel(
-            locationSource = location,
             tripRepository = tripRepository,
             authRepository = AuthRepository(api),
-            vehicleRepository = VehicleRepository(),
-            settingsRepository = SettingsRepository(),
+            vehicleRepository = VehicleRepository(api),
             isTripRunning = { tripRunning }
         )
     }
@@ -141,12 +124,7 @@ class HomeViewModelTest {
         TripSession.startTrip(
             serverId = null,
             startedAt = "2026-11-10T08:00:00+07:00",
-            startLatitude = null,
-            startLongitude = null,
-            vehicleId = null,
-            vehicleName = null,
-            deviceId = null,
-            deviceName = null
+            vehicleId = "xe-1"
         )
         TripStore.finishActive(endRequest())
 
@@ -169,20 +147,13 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun startTrip_sendsLocationVehicleAndDevice() {
+    fun startTrip_sendsActiveVehicle() {
         val vehicle = AppSettings.addVehicle("Vios", 1.8)
 
-        viewModel.startLocation()
-        location.callback!!(GpsData(latitude = 21.0, longitude = 105.8))
         viewModel.startTrip()
 
         val request = api.lastRequest as TripCreateRequest
-        assertEquals(21.0, request.startLatitude)
-        assertEquals(105.8, request.startLongitude)
         assertEquals(vehicle.id, request.vehicleId)
-        assertEquals("Vios", request.vehicleName)
-        assertEquals(AppSettings.deviceId, request.deviceId)
-        assertEquals(AppSettings.deviceName, request.deviceName)
 
         assertTrue(state.openDriving)
         assertFalse(state.isStartingTrip)
@@ -190,20 +161,39 @@ class HomeViewModelTest {
         assertEquals(42L, TripSession.currentTripId)
     }
 
-    /** Mất mạng vẫn lái được: lưu hành trình trong máy với vị trí mới nhất, chưa có mã máy chủ. */
+    /** Hành trình luôn thuộc 1 xe: chưa có xe thì nhắc thêm xe, không gọi máy chủ. */
     @Test
-    fun startTrip_offline_stillOpensDriving() = runTest {
-        signIn()
-        api.error = offline
-        val gate = CompletableDeferred<Unit>()
-        api.gate = gate
-
-        viewModel.startLocation()
+    fun startTrip_withoutVehicle_asksToAddOne() {
         viewModel.startTrip()
-        location.callback!!(GpsData(latitude = 21.5, longitude = 105.5))
 
-        gate.complete(Unit)
-        runCurrent()
+        assertEquals(HomeViewModel.NO_VEHICLE_MESSAGE, state.errorMessage)
+        assertFalse(state.openDriving)
+        assertFalse(state.isStartingTrip)
+        assertTrue(api.calls.isEmpty())
+        assertFalse(TripSession.hasActiveTrip)
+    }
+
+    /** Máy chủ phải có xe trước khi có hành trình của xe đó. */
+    @Test
+    fun startTrip_uploadsNewVehicleFirst() {
+        signIn()
+        val vehicle = AppSettings.addVehicle("Vios", 1.8)
+
+        viewModel.startTrip()
+
+        assertEquals(listOf("saveVehicle", "createTrip"), api.calls)
+        assertEquals(setOf(vehicle.id), api.vehicles.keys)
+        assertTrue(state.openDriving)
+    }
+
+    /** Mất mạng vẫn lái được: lưu hành trình trong máy, chưa có mã máy chủ. */
+    @Test
+    fun startTrip_offline_stillOpensDriving() {
+        signIn()
+        val vehicle = AppSettings.addVehicle("Vios", 1.8)
+        api.error = offline
+
+        viewModel.startTrip()
 
         assertTrue(state.openDriving)
         assertNull(state.errorMessage)
@@ -211,11 +201,23 @@ class HomeViewModelTest {
         val stored = TripStore.active()!!
         assertNull(stored.serverId)
         assertEquals(1L, stored.userId)
-        assertEquals(21.5, stored.startLatitude)
+        assertEquals(vehicle.id, stored.vehicleId)
+    }
+
+    /** Mở Trang chủ thì thấy xe đã thêm ở điện thoại khác cùng tài khoản. */
+    @Test
+    fun shown_loadsVehiclesOfAccount() {
+        signIn()
+        api.vehicles["xe-1"] = VehicleResponse("xe-1", "Vios", 1.8)
+
+        viewModel.onScreenShown()
+
+        assertEquals("Vios", state.activeVehicleName)
     }
 
     @Test
     fun startTrip_serverError_staysOnHome() {
+        AppSettings.addVehicle("Vios", 1.8)
         api.error = serverError(500, "Lỗi máy chủ")
 
         viewModel.startTrip()
@@ -228,6 +230,7 @@ class HomeViewModelTest {
 
     @Test
     fun startTrip_doubleTap_startsOneTrip() = runTest {
+        AppSettings.addVehicle("Vios", 1.8)
         val gate = CompletableDeferred<Unit>()
         api.gate = gate
 
@@ -244,6 +247,7 @@ class HomeViewModelTest {
     /** Sang màn khác khi chưa bắt đầu xong: không được tự nhảy sang màn lái xe. */
     @Test
     fun leavingScreen_cancelsStart() = runTest {
+        AppSettings.addVehicle("Vios", 1.8)
         val gate = CompletableDeferred<Unit>()
         api.gate = gate
 
@@ -271,6 +275,7 @@ class HomeViewModelTest {
 
     @Test
     fun startTrip_clearsPreviousError() {
+        AppSettings.addVehicle("Vios", 1.8)
         viewModel.onPermissionDenied()
 
         viewModel.startTrip()
@@ -294,16 +299,10 @@ class HomeViewModelTest {
         AppSettings.selectVehicle(vios.id)
         assertEquals("Vios", state.activeVehicleName)
 
+        // Xe thuộc tài khoản: đăng xuất là không còn thấy
         AuthSession.clear()
         assertNull(state.userFirstName)
-    }
-
-    @Test
-    fun stopLocation_stopsGps() {
-        viewModel.startLocation()
-        viewModel.stopLocation()
-
-        assertNull(location.callback)
+        assertNull(state.activeVehicleName)
     }
 
     private fun endRequest() =

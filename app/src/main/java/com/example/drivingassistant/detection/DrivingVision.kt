@@ -19,6 +19,10 @@ interface DrivingVision {
 
     fun analyze(frame: CameraFrame)
 
+    /** false = mọi model đang bận, camera khỏi mất công chuyển khung hình này. */
+    val needsFrame: Boolean
+        get() = true
+
     fun close()
 
     interface Listener {
@@ -74,17 +78,23 @@ class CameraVision(
             onError = listener::onVehiclesError
         )
 
+    private val frameExecutor = newFrameExecutor()
+
     override val executor: Executor
-        get() = signLightAnalyzer.executor
+        get() = frameExecutor
+
+    override val needsFrame: Boolean
+        get() = vehicleAnalyzer.isIdle || signLightAnalyzer.isIdle
 
     override fun analyze(frame: CameraFrame) {
-        // Nhánh va chạm chạy luồng riêng, nhánh biển báo chạy ngay trên luồng này
+        // Mỗi nhánh 1 luồng riêng, nhánh nào rảnh thì nhận khung này, không chờ nhau
         vehicleAnalyzer.offer(frame)
-        signLightAnalyzer.analyze(frame.bitmap)
+        signLightAnalyzer.offer(frame)
     }
 
     override fun close() {
         signLightAnalyzer.close()
         vehicleAnalyzer.close()
+        frameExecutor.shutdown()
     }
 }

@@ -56,9 +56,6 @@ class DrivingViewModelTest {
         val severity: String,
         val message: String,
         val speedKmh: Double?,
-        val latitude: Double?,
-        val longitude: Double?,
-        val confidence: Double?,
         val details: Map<String, Any>?
     )
 
@@ -69,6 +66,8 @@ class DrivingViewModelTest {
             )
 
         override var isTracking = false
+        override var warningCount = 0
+        override val autoEnded = MutableStateFlow(false)
 
         val sent = mutableListOf<Sent>()
         val finished = mutableListOf<Int>()
@@ -98,12 +97,9 @@ class DrivingViewModelTest {
             severity: String,
             message: String,
             speedKmh: Double?,
-            latitude: Double?,
-            longitude: Double?,
-            confidence: Double?,
             details: Map<String, Any>?
         ): Boolean {
-            sent += Sent(warningType, severity, message, speedKmh, latitude, longitude, confidence, details)
+            sent += Sent(warningType, severity, message, speedKmh, details)
             return true
         }
     }
@@ -142,6 +138,8 @@ class DrivingViewModelTest {
         override val executor = Executor { it.run() }
 
         var closed = false
+
+        override var needsFrame = true
 
         override fun analyze(frame: CameraFrame) = Unit
 
@@ -218,12 +216,16 @@ class DrivingViewModelTest {
         assertEquals(GpsStatus.WEAK, viewModel.uiState.value.gpsStatus)
     }
 
-    /** Camera chạy phân tích ảnh trên executor của nhánh biển báo. */
+    /** Camera gửi ảnh trên luồng nhận ảnh của vision và bỏ khung khi mọi model đang bận. */
     @Test
     fun frameExecutorComesFromVision() {
         val viewModel = createViewModel()
 
         assertEquals(vision.executor, viewModel.frameExecutor)
+        assertTrue(viewModel.needsFrame())
+
+        vision.needsFrame = false
+        assertFalse(viewModel.needsFrame())
     }
 
     @Test
@@ -282,10 +284,7 @@ class DrivingViewModelTest {
         assertEquals("DANGER", sent.severity)
         assertEquals("Nguy hiểm! Sắp va chạm với ô tô phía trước", sent.message)
         assertEquals(40.0, sent.speedKmh!!, 1e-9)
-        assertEquals(21.0, sent.latitude!!, 1e-9)
-        assertEquals(105.8, sent.longitude!!, 1e-9)
-        assertEquals(0.9f.toDouble(), sent.confidence!!, 1e-9)
-        assertEquals(1.5, sent.details!!["ttc_s"])
+        assertEquals(8.0, sent.details!!["closing_speed_mps"])
     }
 
     @Test
@@ -464,6 +463,32 @@ class DrivingViewModelTest {
         viewModel.onNavigated()
 
         assertFalse(viewModel.uiState.value.tripEnded)
+    }
+
+    /** Rời app quá 1 phút: hành trình đã tự kết thúc, màn lái xe chuyển sang Tổng kết. */
+    @Test
+    fun autoEndedTripOpensSummaryWithoutFinishingAgain() {
+        val viewModel = createViewModel()
+        assertFalse(viewModel.uiState.value.tripEnded)
+
+        trip.isTracking = false
+        trip.autoEnded.value = true
+
+        assertTrue(viewModel.uiState.value.tripEnded)
+        assertTrue(trip.finished.isEmpty())
+        assertTrue(trip.finishedLater.isEmpty())
+    }
+
+    /** Màn lái xe bị dựng lại giữa chuyến thì số cảnh báo vẫn đếm tiếp. */
+    @Test
+    fun warningCountSurvivesNewViewModel() {
+        leaveScreen(createViewModel().also { vehiclesSeen(danger) })
+
+        val viewModel = createViewModel()
+        vehiclesSeen(danger)
+        viewModel.endTrip()
+
+        assertEquals(listOf(2), trip.finished)
     }
 
     @Test

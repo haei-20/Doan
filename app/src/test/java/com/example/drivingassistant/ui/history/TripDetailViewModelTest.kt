@@ -4,7 +4,6 @@ import android.content.ContextWrapper
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.example.drivingassistant.data.local.AppSettings
-import com.example.drivingassistant.data.repository.SettingsRepository
 import com.example.drivingassistant.data.repository.TripRepository
 import com.example.drivingassistant.data.repository.VehicleRepository
 import com.example.drivingassistant.testing.FakeApi
@@ -30,8 +29,6 @@ class TripDetailViewModelTest {
     // Các hàm xem lại không dùng Context
     private val tripRepository = TripRepository(ContextWrapper(null), api)
 
-    private val settingsRepository = SettingsRepository()
-
     private val viewModels = mutableListOf<TripDetailViewModel>()
 
     /** Giống Navigation: tham số `tripId` của route nằm trong SavedStateHandle. */
@@ -39,8 +36,7 @@ class TripDetailViewModelTest {
         TripDetailViewModel(
             SavedStateHandle(mapOf(TripDetailViewModel.KEY_TRIP_ID to tripId)),
             tripRepository,
-            VehicleRepository(),
-            settingsRepository
+            VehicleRepository(api)
         ).also { viewModels += it }
 
     // Dừng coroutine lắng nghe danh sách xe, không để rò sang test sau
@@ -87,8 +83,7 @@ class TripDetailViewModelTest {
         assertEquals(
             TripDetailUiState(
                 trip = tripDetail(7),
-                isLoading = false,
-                deviceId = settingsRepository.deviceId
+                isLoading = false
             ),
             viewModel.uiState.value
         )
@@ -105,13 +100,13 @@ class TripDetailViewModelTest {
         assertEquals(listOf("getTripDetail"), api.calls)
     }
 
-    /** Hành trình chưa gán xe hiện "Chưa gán xe"; danh sách xe đang lưu cập nhật theo cài đặt. */
+    /** Tên xe do máy chủ trả; danh sách xe đang lưu cập nhật theo cài đặt. */
     @Test
     fun vehicleNameFollowsSavedVehicles() {
         api.tripDetail = tripDetail(7)
         val viewModel = detail(7)
 
-        assertEquals(NO_VEHICLE_LABEL, viewModel.uiState.value.vehicleName)
+        assertEquals("Xe 1", viewModel.uiState.value.vehicleName)
 
         val vehicle = AppSettings.addVehicle("Vios", 1.8)
 
@@ -123,8 +118,7 @@ class TripDetailViewModelTest {
         TripDetailViewModel(
             SavedStateHandle(),
             tripRepository,
-            VehicleRepository(),
-            settingsRepository
+            VehicleRepository(api)
         )
     }
 }

@@ -9,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.drivingassistant.DrivingAssistantApplication
-import com.example.drivingassistant.data.repository.SettingsRepository
 import com.example.drivingassistant.data.repository.TripRepository
 import com.example.drivingassistant.data.repository.VehicleRepository
 import kotlinx.coroutines.CancellationException
@@ -27,8 +26,7 @@ import kotlinx.coroutines.launch
 class TripDetailViewModel(
     savedStateHandle: SavedStateHandle,
     private val tripRepository: TripRepository,
-    vehicleRepository: VehicleRepository,
-    settingsRepository: SettingsRepository
+    vehicleRepository: VehicleRepository
 ) : ViewModel() {
 
     private val tripId: Long =
@@ -38,8 +36,7 @@ class TripDetailViewModel(
 
     private val _uiState = MutableStateFlow(
         TripDetailUiState(
-            savedVehicles = vehicleRepository.vehicles.value,
-            deviceId = settingsRepository.deviceId
+            savedVehicles = vehicleRepository.vehicles.value
         )
     )
     val uiState: StateFlow<TripDetailUiState> = _uiState.asStateFlow()
@@ -95,8 +92,7 @@ class TripDetailViewModel(
                 TripDetailViewModel(
                     createSavedStateHandle(),
                     app.container.tripRepository,
-                    app.container.vehicleRepository,
-                    app.container.settingsRepository
+                    app.container.vehicleRepository
                 )
             }
         }

@@ -306,7 +306,7 @@ private fun ChangePasswordDialog(
 
 /**
  * Xoá tài khoản: nhập lại mật khẩu để xác nhận. Máy chủ xoá tài khoản cùng
- * toàn bộ hành trình và cảnh báo; thao tác không hoàn tác được.
+ * toàn bộ xe, hành trình và cảnh báo; thao tác không hoàn tác được.
  */
 @Composable
 private fun DeleteAccountDialog(
@@ -323,7 +323,7 @@ private fun DeleteAccountDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Tài khoản, toàn bộ hành trình và cảnh báo đã lưu trên máy chủ " +
+                    text = "Tài khoản, toàn bộ xe, hành trình và cảnh báo đã lưu trên máy chủ " +
                         "sẽ bị xoá vĩnh viễn và không khôi phục được.",
                     style = MaterialTheme.typography.bodyMedium
                 )

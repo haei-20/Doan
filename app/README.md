@@ -52,8 +52,8 @@ Mã nguồn nằm trong `src/main/java/com/example/drivingassistant/`, chia theo
 ### Xử lý khung hình
 
 - Mỗi khung hình được cắt theo vùng đang hiển thị, xoay đúng chiều, rồi chuyển đồng thời cho hai nhánh nhận diện.
-- Nhánh biển báo chạy ngay trên luồng phân tích ảnh. CameraX chỉ giữ khung mới nhất, nên khi nhánh này chưa xử lý xong thì các khung cũ bị bỏ.
-- Nhánh phát hiện xe chạy trên một luồng riêng. Khung đến khi luồng đang bận bị bỏ, không xếp hàng, để độ trễ không cộng dồn.
+- Nhánh biển báo và nhánh phát hiện xe chạy trên hai luồng riêng, tách khỏi luồng nhận ảnh camera, nên không phải chờ nhau: nhánh nào xong thì nhận ngay khung mới nhất.
+- Khung đến khi một nhánh đang bận thì nhánh đó bỏ qua, không xếp hàng, để độ trễ không cộng dồn. Cả hai cùng bận thì khung không được chuyển sang ảnh để đỡ tốn CPU.
 - Model được nạp ở khung hình đầu tiên. Một model lỗi chỉ dừng nhánh của nó, nhánh còn lại vẫn chạy.
 - Ảnh đầu vào được letterbox về 640 × 640 với nền xám; hộp kết quả được chuẩn hoá 0..1 theo khung hình gốc. Kết quả được trả về luồng giao diện.
 - Màn hiệu chỉnh dùng riêng nhánh phát hiện xe, không chạy nhánh biển báo.
@@ -64,14 +64,16 @@ Thuật toán của nhánh va chạm và các tham số: [README gốc, mục 2.
 
 | Dữ liệu | Nơi lưu |
 | --- | --- |
-| Cài đặt và hồ sơ xe | SharedPreferences; hồ sơ xe lưu dạng JSON |
+| Cài đặt | SharedPreferences |
+| Hồ sơ xe | Máy chủ giữ bản chính; SharedPreferences giữ bản sao riêng cho từng tài khoản (JSON) và danh sách xe chờ gửi |
+| Mã điện thoại (app tự tạo) | SharedPreferences riêng, loại khỏi sao lưu tự động |
 | Phiên đăng nhập | SharedPreferences riêng, loại khỏi sao lưu tự động |
 | Hành trình đang chạy và hành trình chờ gửi | SharedPreferences |
 | Cảnh báo chưa gửi được | Cơ sở dữ liệu Room |
 
-Hồ sơ xe gồm tên (tối đa 40 ký tự), chiều cao camera (0,5–3 m), khoảng cách camera tới mũi xe (0–5 m), chiều cao xe mẫu khi hiệu chỉnh (0,8–4,5 m) và đường chân trời đã hiệu chỉnh. Tiêu cự đã hiệu chỉnh thuộc về điện thoại nên lưu chung trong cài đặt, không nằm trong hồ sơ xe.
+Hồ sơ xe gồm tên (tối đa 40 ký tự), chiều cao camera (0,5–3 m), khoảng cách camera tới mũi xe (0–5 m), chiều cao xe mẫu khi hiệu chỉnh (0,8–4,5 m) đường chân trời, tiêu cự đã hiệu chỉnh và mã điện thoại đã hiệu chỉnh. `VehicleSync` gửi xe đã sửa rồi tải danh sách xe của tài khoản; hành trình chỉ được gửi sau khi xe của nó đã có trên máy chủ. Hiệu chỉnh làm trên điện thoại khác được giữ nguyên nhưng không dùng (`VehicleProfile.calibratedElsewhere`).
 
-Cách tính khoảng cách chọn trong Cài đặt (`DistanceMethod`, lưu trong cài đặt): "Chiều cao trung bình theo loại xe" (`CLASS_AVERAGE`, mặc định, không cần hiệu chỉnh) hoặc "Đường chân trời (cần hiệu chỉnh)" (`HORIZON`, đo chiều cao riêng từng đối tượng, cần hiệu chỉnh từng xe). Màn Hiệu chỉnh chỉ dùng được với cách thứ hai; xe đang chọn chưa hiệu chỉnh thì vẫn tính theo loại xe. Khi máy không báo tiêu cự ống kính, màn Hiệu chỉnh yêu cầu nhập "Khoảng cách đã đo (m)" (2–50 m) để tính tiêu cự; máy có báo tiêu cự thì dùng tiêu cự của máy và bỏ tiêu cự hiệu chỉnh cũ. Cài đặt từ phiên bản cũ, khi cả app chỉ có một bộ thông số camera, được tự chuyển thành một xe tên "Xe của tôi".
+Cách tính khoảng cách chọn trong Cài đặt (`DistanceMethod`, lưu trong cài đặt): "Chiều cao trung bình theo loại xe" (`CLASS_AVERAGE`, mặc định, không cần hiệu chỉnh) hoặc "Đường chân trời (cần hiệu chỉnh)" (`HORIZON`, đo chiều cao riêng từng đối tượng, cần hiệu chỉnh từng xe). Màn Hiệu chỉnh chỉ dùng được với cách thứ hai; xe đang chọn chưa hiệu chỉnh thì vẫn tính theo loại xe. Khi máy không báo tiêu cự ống kính, màn Hiệu chỉnh yêu cầu nhập "Khoảng cách đã đo (m)" (2–50 m) để tính tiêu cự; máy có báo tiêu cự thì dùng tiêu cự của máy và bỏ tiêu cự hiệu chỉnh cũ. Cài đặt từ phiên bản cũ, khi cả app chỉ có một bộ thông số camera, được tự chuyển thành một xe tên "Xe của tôi". Xe của phiên bản cũ (lưu chung cho máy) thuộc về tài khoản đăng nhập đầu tiên sau khi cập nhật.
 
 ### Đồng bộ với backend
 
@@ -84,7 +86,7 @@ Cách tính khoảng cách chọn trong Cài đặt (`DistanceMethod`, lưu tron
 
 - GPS chạy ở chế độ độ chính xác cao, cập nhật mỗi giây. Tín hiệu được coi là tốt khi sai số không quá 30 m; tốc độ chỉ được dùng để lọc xe ngược chiều khi tín hiệu tốt và bản đo không cũ quá 3 giây.
 - Thống kê quãng đường bỏ các điểm sai số trên 30 m, không cộng khi tốc độ dưới 3 km/h (tránh vị trí trôi lúc dừng đèn) và bỏ các đoạn có tốc độ suy ra trên 200 km/h. Số liệu tạm được lưu mỗi 5 giây.
-- Hành trình ghi trong một foreground service loại `location`, có thông báo thường trực. Vuốt tắt app khi đang lái thì hành trình được kết thúc; mở lại app mà còn hành trình dang dở thì hành trình được kết thúc bằng số liệu đã lưu gần nhất.
+- Hành trình ghi trong một foreground service loại `location`, có thông báo thường trực. App xuống nền (kể cả tắt màn hình) thì `TripTracking` giữ số liệu lúc rời (`BackgroundExit`) và chờ 1 phút: quay lại kịp thì chạy tiếp, không thì kết thúc tại thời điểm rời. Vuốt tắt app khi đang lái thì hành trình kết thúc ngay; mở lại app mà còn hành trình dang dở thì hành trình được kết thúc bằng số liệu đã lưu gần nhất.
 - Cảnh báo được đọc bằng giọng tiếng Việt (thiếu dữ liệu giọng thì dùng ngôn ngữ của máy). Mức `DANGER` ngắt câu đang đọc và kèm rung; mức `ATTENTION` chỉ đọc. Cùng một loại cảnh báo không lặp lại trong 5 giây.
 
 ### Giao diện

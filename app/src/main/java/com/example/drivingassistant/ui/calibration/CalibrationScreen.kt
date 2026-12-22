@@ -106,6 +106,7 @@ fun CalibrationScreen(
         uiState = uiState,
         hasCameraPermission = hasCameraPermission,
         analysisExecutor = viewModel.frameExecutor,
+        needsFrame = viewModel::needsFrame,
         onFrame = viewModel::onFrame,
         onCameraHeightChange = viewModel::onCameraHeightChange,
         onReferenceHeightChange = viewModel::onReferenceHeightChange,
@@ -123,6 +124,7 @@ private fun CalibrationContent(
     uiState: CalibrationUiState,
     hasCameraPermission: Boolean,
     analysisExecutor: Executor,
+    needsFrame: () -> Boolean,
     onFrame: (CameraFrame) -> Unit,
     onCameraHeightChange: (String) -> Unit,
     onReferenceHeightChange: (String) -> Unit,
@@ -140,6 +142,7 @@ private fun CalibrationContent(
                 CameraPreview(
                     modifier = Modifier.fillMaxSize(),
                     analysisExecutor = analysisExecutor,
+                    needsFrame = needsFrame,
                     onFrame = onFrame
                 )
 

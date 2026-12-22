@@ -9,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.drivingassistant.DrivingAssistantApplication
-import com.example.drivingassistant.data.repository.SettingsRepository
 import com.example.drivingassistant.data.repository.TripRepository
 import com.example.drivingassistant.data.repository.VehicleRepository
 import kotlinx.coroutines.CancellationException
@@ -30,15 +29,13 @@ import kotlinx.coroutines.launch
 class HistoryViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val tripRepository: TripRepository,
-    vehicleRepository: VehicleRepository,
-    settingsRepository: SettingsRepository
+    vehicleRepository: VehicleRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         HistoryUiState(
             selectedVehicleId = savedStateHandle[KEY_VEHICLE_ID],
-            savedVehicles = vehicleRepository.vehicles.value,
-            deviceId = settingsRepository.deviceId
+            savedVehicles = vehicleRepository.vehicles.value
         )
     )
     val uiState: StateFlow<HistoryUiState> = _uiState.asStateFlow()
@@ -121,7 +118,7 @@ class HistoryViewModel(
         }
     }
 
-    /** Xe đang chọn không còn (đã xoá và hết hành trình) -> về "Tất cả xe". */
+    /** Xe đang chọn không còn (đã bị xoá) -> về "Tất cả xe". */
     private fun clearMissingVehicle() {
         val state = _uiState.value
         val selectedId = state.selectedVehicleId ?: return
@@ -142,8 +139,7 @@ class HistoryViewModel(
                 HistoryViewModel(
                     createSavedStateHandle(),
                     app.container.tripRepository,
-                    app.container.vehicleRepository,
-                    app.container.settingsRepository
+                    app.container.vehicleRepository
                 )
             }
         }

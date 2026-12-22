@@ -3,10 +3,8 @@ package com.example.drivingassistant.data.local
 import com.example.drivingassistant.collision.CameraGeometry
 
 /**
- * Thông số của 1 xe của người dùng. Người dùng có thể có nhiều xe; mỗi xe gắn điện thoại
- * ở vị trí khác nhau nên chiều cao camera, khoảng cách tới mũi xe và đường chân trời
- * (hiệu chỉnh bằng camera) lưu riêng theo xe. Tiêu cự camera thuộc về điện thoại, không
- * thuộc về xe, nên vẫn lưu chung trong [AppSettings.calibratedFocalPx].
+ * Thông số của 1 xe của người dùng. Xe thuộc tài khoản và đồng bộ qua máy chủ; mỗi xe gắn
+ * điện thoại ở vị trí khác nhau nên cấu hình camera lưu riêng theo xe.
  *
  * bumperOffsetMeters: khoảng cách ngang từ camera tới mũi xe; cảnh báo và TTC tính tới mũi xe.
  *
@@ -17,6 +15,13 @@ import com.example.drivingassistant.collision.CameraGeometry
  * null = dùng chiều cao trung bình theo lớp của xe mẫu.
  * horizonOffsetPx, horizonLandscape: đường chân trời do màn hiệu chỉnh tính ra, xem
  * [CameraGeometry]; null = chưa hiệu chỉnh với xe này.
+ * calibratedFocalPx: tiêu cự (pixel) tính từ xe mẫu, chỉ có khi máy không báo tiêu cự.
+ * calibratedDeviceId: điện thoại đã hiệu chỉnh. Đường chân trời và tiêu cự chỉ đúng với
+ * camera của máy đó, xem [calibratedElsewhere].
+ *
+ * calibratedElsewhere: hiệu chỉnh làm trên điện thoại khác, máy này không dùng được. Không
+ * lưu lại; [AppSettings] tính khi nạp xe ([forDevice]). Các số vẫn giữ nguyên để sửa tên xe
+ * trên máy này không làm mất hiệu chỉnh của máy kia.
  */
 data class VehicleProfile(
     val id: String,
@@ -25,12 +30,19 @@ data class VehicleProfile(
     val bumperOffsetMeters: Double,
     val horizonOffsetPx: Double? = null,
     val horizonLandscape: Boolean? = null,
-    val referenceHeightMeters: Double? = null
+    val referenceHeightMeters: Double? = null,
+    val calibratedFocalPx: Double? = null,
+    val calibratedDeviceId: String? = null,
+    val calibratedElsewhere: Boolean = false
 ) {
 
     /** Vị trí camera dùng khi lái, hoặc null khi chưa đủ chiều cao camera và đường chân trời. */
     val cameraGeometry: CameraGeometry?
         get() {
+            if (calibratedElsewhere) {
+                return null
+            }
+
             val height = cameraHeightMeters ?: return null
             val offset = horizonOffsetPx ?: return null
             val landscape = horizonLandscape ?: return null
@@ -49,6 +61,19 @@ data class VehicleProfile(
     val isCalibrated: Boolean
         get() = cameraGeometry != null
 
+    /** Tiêu cự hiệu chỉnh dùng được trên máy này; null = không có. */
+    val usableFocalPx: Double?
+        get() = calibratedFocalPx.takeUnless { calibratedElsewhere }
+
+    /** Xác định hiệu chỉnh đã lưu có dùng được trên điện thoại [deviceId] không. */
+    fun forDevice(deviceId: String): VehicleProfile =
+        copy(
+            calibratedElsewhere =
+                horizonOffsetPx != null &&
+                        calibratedDeviceId != null &&
+                        calibratedDeviceId != deviceId
+        )
+
     /** Sửa thông số nhập ở hộp thoại xe; không đụng tới hiệu chỉnh camera. */
     fun edited(
         name: String,
@@ -63,18 +88,29 @@ data class VehicleProfile(
     fun calibrated(
         cameraHeightMeters: Double,
         referenceHeightMeters: Double?,
-        geometry: CameraGeometry
+        geometry: CameraGeometry,
+        focalPx: Double?,
+        deviceId: String
     ): VehicleProfile =
         copy(
             cameraHeightMeters = cameraHeightMeters,
             referenceHeightMeters = referenceHeightMeters,
             horizonOffsetPx = geometry.horizonOffsetPx,
-            horizonLandscape = geometry.landscape
+            horizonLandscape = geometry.landscape,
+            calibratedFocalPx = focalPx,
+            calibratedDeviceId = deviceId,
+            calibratedElsewhere = false
         )
 
-    /** Xoá đường chân trời, giữ chiều cao đã nhập để lần hiệu chỉnh sau điền sẵn. */
+    /** Xoá đường chân trời và tiêu cự, giữ chiều cao đã nhập để lần hiệu chỉnh sau điền sẵn. */
     fun withoutCalibration(): VehicleProfile =
-        copy(horizonOffsetPx = null, horizonLandscape = null)
+        copy(
+            horizonOffsetPx = null,
+            horizonLandscape = null,
+            calibratedFocalPx = null,
+            calibratedDeviceId = null,
+            calibratedElsewhere = false
+        )
 
     companion object {
 

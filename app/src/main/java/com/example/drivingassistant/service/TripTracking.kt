@@ -1,6 +1,8 @@
 package com.example.drivingassistant.service
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import com.example.drivingassistant.data.local.TripStore
 import com.example.drivingassistant.data.model.GpsData
@@ -18,8 +20,10 @@ import java.time.OffsetDateTime
  *
  * Nằm ngoài màn hình lái xe để không mất số liệu khi giao diện được dựng lại,
  * và chạy kèm [TripTrackingService] để vẫn nhận GPS khi người dùng
- * chuyển sang app khác (bản đồ, nghe điện thoại).
+ * chuyển sang app khác trong chốc lát (nghe điện thoại).
  * Camera và nhận diện biển báo thì vẫn dừng khi app không hiển thị.
+ *
+ * Rời app quá 1 phút thì hành trình tự kết thúc tại lúc rời ([BackgroundExit]).
  */
 object TripTracking {
 
@@ -32,6 +36,23 @@ object TripTracking {
     @Volatile
     var isRunning = false
         private set
+
+    /** Số cảnh báo đã phát trong hành trình đang chạy. */
+    var warningCount = 0
+
+    private val _autoEnded = MutableStateFlow(false)
+
+    /** Hành trình đã tự kết thúc (rời app quá lâu), màn lái xe phải chuyển sang Tổng kết. */
+    val autoEnded: StateFlow<Boolean> = _autoEnded.asStateFlow()
+
+    private var appContext: Context? = null
+
+    // Khác null khi app đang ở nền
+    private var backgroundExit: BackgroundExit? = null
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    private val endIfExpired = Runnable { finishIfExpired() }
 
     private var locationTracker: LocationTracker? = null
 
@@ -47,9 +68,19 @@ object TripTracking {
             return
         }
 
+        // Màn lái xe được hệ thống dựng lại sau khi hành trình đã kết thúc: không có gì để theo dõi
+        if (!TripSession.hasActiveTrip) {
+            _autoEnded.value = true
+            return
+        }
+
         val appContext = context.applicationContext
+        this.appContext = appContext
 
         isRunning = true
+        warningCount = 0
+        backgroundExit = null
+        _autoEnded.value = false
         _gpsData.value = GpsData()
         statsTracker = TripStatsTracker(startTimeMs = SystemClock.elapsedRealtime())
         lastSnapshotAt = 0L
@@ -62,7 +93,65 @@ object TripTracking {
         TripTrackingService.start(appContext)
     }
 
+    /** App xuống nền (chuyển app khác, về màn hình chính, tắt màn hình). Gọi trên luồng chính. */
+    fun onAppBackground() {
+        val context = appContext
+
+        if (!isRunning || backgroundExit != null || context == null) {
+            return
+        }
+
+        val now = SystemClock.elapsedRealtime()
+        val exit =
+            BackgroundExit(
+                leftAtMs = now,
+                exitedAt = OffsetDateTime.now().toString(),
+                stats = statsTracker?.stats(now) ?: return
+            )
+
+        backgroundExit = exit
+
+        // Lưu ngay để app bị hệ thống tắt lúc ở nền vẫn kết thúc đúng thời điểm rời app
+        saveSnapshot(exit.stats, exit.exitedAt)
+
+        mainHandler.postDelayed(endIfExpired, exit.graceMs)
+        TripTrackingService.updateNotification(context, leavingApp = true)
+    }
+
+    /** App hiện lại: còn trong hạn thì chạy tiếp hành trình, quá hạn thì kết thúc. */
+    fun onAppForeground() {
+        if (backgroundExit == null || finishIfExpired()) {
+            return
+        }
+
+        mainHandler.removeCallbacks(endIfExpired)
+        backgroundExit = null
+
+        appContext?.let { TripTrackingService.updateNotification(it, leavingApp = false) }
+    }
+
+    /** true nếu đã kết thúc hành trình vì rời app quá hạn. */
+    private fun finishIfExpired(): Boolean {
+        val context = appContext ?: return false
+        val exit = backgroundExit ?: return false
+
+        if (!isRunning || !exit.isExpired(SystemClock.elapsedRealtime())) {
+            return false
+        }
+
+        finish(context, warningCount, autoEnded = true)
+        TripSync.schedule(context)
+
+        _autoEnded.value = true
+        return true
+    }
+
     private fun onLocation(data: GpsData) {
+        // Máy ngủ thì hẹn giờ có thể chạy trễ, nên kiểm tra cả khi có GPS mới
+        if (finishIfExpired()) {
+            return
+        }
+
         _gpsData.value = data
 
         val now = SystemClock.elapsedRealtime()
@@ -75,41 +164,40 @@ object TripTracking {
             timestampMs = now
         )
 
-        if (now - lastSnapshotAt >= SNAPSHOT_INTERVAL_MS) {
+        // Ở nền thì giữ nguyên số liệu lúc rời app
+        if (backgroundExit == null && now - lastSnapshotAt >= SNAPSHOT_INTERVAL_MS) {
             lastSnapshotAt = now
-            saveSnapshot(now)
+            statsTracker?.let { saveSnapshot(it.stats(now), OffsetDateTime.now().toString()) }
         }
     }
 
-    private fun saveSnapshot(nowMs: Long) {
+    private fun saveSnapshot(stats: TripStats, updatedAt: String) {
         val trip = TripStore.active() ?: return
-        val stats = statsTracker?.stats(nowMs) ?: return
-        val gps = _gpsData.value
 
         TripStore.saveActive(
             trip.copy(
                 distanceKm = stats.distanceKm,
                 averageSpeedKmh = stats.averageSpeedKmh,
                 maxSpeedKmh = stats.maxSpeedKmh,
-                lastLatitude = gps.latitude ?: trip.lastLatitude,
-                lastLongitude = gps.longitude ?: trip.lastLongitude,
-                lastUpdatedAt = OffsetDateTime.now().toString()
+                lastUpdatedAt = updatedAt
             )
         )
     }
 
     /**
      * Kết thúc hành trình đang chạy: dừng GPS, lưu lại chờ gửi máy chủ.
+     * Đang ở nền thì kết thúc tại lúc rời app.
      * Gửi lên máy chủ thì gọi [TripSync.syncNowOrLater] sau đó.
      */
     fun finish(
         context: Context,
-        warningCount: Int
+        warningCount: Int,
+        autoEnded: Boolean = false
     ): TripSummary? {
-        val stats =
-            statsTracker?.stats(SystemClock.elapsedRealtime())
+        val exit = backgroundExit
 
-        val gps = _gpsData.value
+        val stats =
+            exit?.stats ?: statsTracker?.stats(SystemClock.elapsedRealtime())
 
         stop(context)
 
@@ -119,14 +207,13 @@ object TripTracking {
 
         val summary = TripSummary(
             stats = stats,
-            warningCount = warningCount
+            warningCount = warningCount,
+            autoEnded = autoEnded
         )
 
         TripSession.finishTrip(
             endRequest = TripEndRequest(
-                endedAt = OffsetDateTime.now().toString(),
-                endLatitude = gps.latitude,
-                endLongitude = gps.longitude,
+                endedAt = exit?.exitedAt ?: OffsetDateTime.now().toString(),
                 distanceKm = stats.distanceKm,
                 averageSpeedKmh = stats.averageSpeedKmh,
                 maxSpeedKmh = stats.maxSpeedKmh
@@ -139,6 +226,8 @@ object TripTracking {
 
     private fun stop(context: Context) {
         isRunning = false
+        backgroundExit = null
+        mainHandler.removeCallbacks(endIfExpired)
 
         locationTracker?.stop()
         locationTracker = null
@@ -161,8 +250,6 @@ object TripTracking {
         TripStore.finishActive(
             TripEndRequest(
                 endedAt = trip.lastUpdatedAt ?: trip.startedAt,
-                endLatitude = trip.lastLatitude,
-                endLongitude = trip.lastLongitude,
                 distanceKm = trip.distanceKm,
                 averageSpeedKmh = trip.averageSpeedKmh,
                 maxSpeedKmh = trip.maxSpeedKmh

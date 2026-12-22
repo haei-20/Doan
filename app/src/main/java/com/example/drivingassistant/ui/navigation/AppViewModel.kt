@@ -59,6 +59,15 @@ class AppViewModel(
         tripRepository.recoverAfterLaunch()
     }
 
+    /** App xuống nền: hành trình đang chạy tự kết thúc nếu quá 1 phút không quay lại. */
+    fun onAppBackground() {
+        tripRepository.onAppBackground()
+    }
+
+    fun onAppForeground() {
+        tripRepository.onAppForeground()
+    }
+
     companion object {
         const val PASSWORD_RESET_NOTICE = "Đã đặt lại mật khẩu, hãy đăng nhập bằng mật khẩu mới"
 

@@ -83,7 +83,7 @@ class OncomingVehicleTest {
 
     @Test
     fun stoppedEgoStillWarns() {
-        // Xe mình đứng yên: xe nào lại gần cũng có tốc độ tiếp cận > v_mình, không lọc
+        // Xe mình đứng yên: xe nào lại gần cũng có tốc độ tiếp cận > v_mình , không lọc
         val state = run(closingMps = 11.0, centerX = 0.45f, trustedEgoSpeedKmh = 0f, startDistance = 30.0)
 
         assertFalse(state.objects.single().oncoming)

@@ -17,23 +17,15 @@ data class StoredTrip(
     val userId: Long?,
     val serverId: Long?,
     val startedAt: String,
-    val startLatitude: Double?,
-    val startLongitude: Double?,
 
-    // Xe đang chọn lúc bắt đầu, gửi kèm khi tạo hành trình trên máy chủ sau (lúc mất mạng)
-    val vehicleId: String? = null,
-    val vehicleName: String? = null,
-
-    // Điện thoại lúc bắt đầu (tên máy có thể đổi sau, giữ tên lúc ghi)
-    val deviceId: String? = null,
-    val deviceName: String? = null,
+    // Xe đang chọn lúc bắt đầu. null chỉ gặp ở hành trình bản cũ còn lưu trên máy, tạo khi
+    // chưa có xe; lúc gửi được gán cho xe đang chọn
+    val vehicleId: String?,
 
     // Số liệu gần nhất, dùng để kết thúc hộ hành trình khi app bị tắt giữa chừng
     val distanceKm: Double = 0.0,
     val averageSpeedKmh: Double? = null,
     val maxSpeedKmh: Double? = null,
-    val lastLatitude: Double? = null,
-    val lastLongitude: Double? = null,
     val lastUpdatedAt: String? = null,
 
     val endRequest: TripEndRequest? = null
@@ -133,6 +125,26 @@ object TripStore {
     @Synchronized
     fun removePending(localId: String) {
         pending = pending.filterNot { it.localId == localId }
+        savePending()
+    }
+
+    /** Xe đã xoá: hành trình chờ gửi của xe đó không còn nơi để gửi. */
+    @Synchronized
+    fun removePendingOfVehicle(vehicleId: String) {
+        pending = pending.filterNot { it.vehicleId == vehicleId }
+        savePending()
+    }
+
+    /** Xe chưa gửi lên máy chủ phải đổi mã: các hành trình đang giữ mã cũ đổi theo. */
+    @Synchronized
+    fun changeVehicleId(oldId: String, newId: String) {
+        if (oldId == newId) {
+            return
+        }
+
+        active?.takeIf { it.vehicleId == oldId }?.let { saveActive(it.copy(vehicleId = newId)) }
+
+        pending = pending.map { if (it.vehicleId == oldId) it.copy(vehicleId = newId) else it }
         savePending()
     }
 

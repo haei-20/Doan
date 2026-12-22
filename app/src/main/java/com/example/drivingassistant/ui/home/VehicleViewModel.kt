@@ -11,12 +11,15 @@ import com.example.drivingassistant.data.local.DistanceMethod
 import com.example.drivingassistant.data.local.VehicleProfile
 import com.example.drivingassistant.data.repository.SettingsRepository
 import com.example.drivingassistant.data.repository.VehicleRepository
+import com.example.drivingassistant.data.remote.toUserMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * Mục "Xe của tôi" ở Trang chủ: chọn xe sẽ lái, thêm/sửa/xoá xe.
@@ -96,6 +99,11 @@ class VehicleViewModel(
 
         val vehicle = state.vehicle
 
+        if (vehicleRepository.hasVehicleNamed(state.name, exceptId = vehicle?.id)) {
+            editor.update { it?.copy(error = DUPLICATE_NAME_MESSAGE) }
+            return
+        }
+
         if (vehicle == null) {
             vehicleRepository.addVehicle(state.name, bumper)
         } else {
@@ -104,23 +112,57 @@ class VehicleViewModel(
         }
 
         editor.value = null
+
+        // Đã lưu trên máy, gửi lên máy chủ sau; mất mạng thì tự gửi lại
+        viewModelScope.launch { vehicleRepository.syncOrLater() }
     }
 
     /** Bấm "Xoá xe này": hỏi xác nhận trước. */
     fun requestDelete() {
-        editor.update { if (it?.vehicle != null) it.copy(confirmDelete = true) else it }
+        editor.update { if (it?.vehicle != null) it.copy(confirmDelete = true, error = null) else it }
     }
 
     fun cancelDelete() {
         editor.update { it?.copy(confirmDelete = false) }
     }
 
-    /** Đã xác nhận: xoá xe đang sửa và đóng hộp thoại. */
+    /**
+     * Đã xác nhận: xoá xe đang sửa cùng hành trình và cảnh báo của xe, rồi đóng hộp thoại.
+     * Cần có mạng; lỗi thì giữ xe và báo trong hộp thoại sửa xe.
+     */
     fun confirmDelete() {
-        val vehicle = editor.value?.vehicle ?: return
+        val state = editor.value ?: return
+        val vehicle = state.vehicle ?: return
 
-        vehicleRepository.deleteVehicle(vehicle.id)
-        editor.value = null
+        if (state.isDeleting) {
+            return
+        }
+
+        if (vehicleRepository.isDriving(vehicle.id)) {
+            editor.update { it?.copy(confirmDelete = false, error = DRIVING_MESSAGE) }
+            return
+        }
+
+        editor.update { it?.copy(isDeleting = true) }
+
+        viewModelScope.launch {
+            try {
+                vehicleRepository.deleteVehicle(vehicle.id)
+                editor.value = null
+
+            } catch (e: CancellationException) {
+                throw e
+
+            } catch (e: Exception) {
+                editor.update {
+                    it?.copy(
+                        confirmDelete = false,
+                        isDeleting = false,
+                        error = e.toUserMessage()
+                    )
+                }
+            }
+        }
     }
 
     private fun newEditor(vehicle: VehicleProfile?) =
@@ -133,6 +175,10 @@ class VehicleViewModel(
         )
 
     companion object {
+        const val DUPLICATE_NAME_MESSAGE = "Bạn đã có xe tên này"
+
+        const val DRIVING_MESSAGE = "Xe đang có hành trình chạy, hãy kết thúc rồi xoá"
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as DrivingAssistantApplication

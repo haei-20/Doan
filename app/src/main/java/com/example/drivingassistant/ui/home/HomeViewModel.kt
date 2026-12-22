@@ -7,13 +7,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.drivingassistant.DrivingAssistantApplication
-import com.example.drivingassistant.data.model.GpsData
 import com.example.drivingassistant.data.remote.toUserMessage
 import com.example.drivingassistant.data.repository.AuthRepository
-import com.example.drivingassistant.data.repository.SettingsRepository
 import com.example.drivingassistant.data.repository.TripRepository
 import com.example.drivingassistant.data.repository.VehicleRepository
-import com.example.drivingassistant.service.LocationSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,11 +31,9 @@ import kotlinx.coroutines.launch
  * được vì dịch vụ theo dõi GPS cần Android.
  */
 class HomeViewModel(
-    private val locationSource: LocationSource,
     private val tripRepository: TripRepository,
     authRepository: AuthRepository,
     private val vehicleRepository: VehicleRepository,
-    private val settingsRepository: SettingsRepository,
     private val isTripRunning: () -> Boolean = { tripRepository.isTracking }
 ) : ViewModel() {
 
@@ -66,10 +61,6 @@ class HomeViewModel(
             )
         )
 
-    // Vị trí gần nhất, gửi làm điểm bắt đầu hành trình
-    @Volatile
-    private var gpsData = GpsData()
-
     private var recentJob: Job? = null
     private var startJob: Job? = null
 
@@ -81,6 +72,9 @@ class HomeViewModel(
         }
 
         loadRecentTrips()
+
+        // Lấy xe thêm / sửa ở điện thoại khác, gửi xe đã sửa lúc mất mạng
+        viewModelScope.launch { vehicleRepository.syncOrLater() }
     }
 
     /**
@@ -90,8 +84,6 @@ class HomeViewModel(
     fun onScreenHidden() {
         startJob?.cancel()
         recentJob?.cancel()
-
-        gpsData = GpsData()
 
         _uiState.update {
             HomeUiState(pendingTripCount = tripRepository.pendingTrips().size)
@@ -103,15 +95,6 @@ class HomeViewModel(
         _uiState.update { it.copy(openDriving = false) }
     }
 
-    /** Màn gọi khi đã có quyền vị trí. */
-    fun startLocation() {
-        locationSource.start { gpsData = it }
-    }
-
-    fun stopLocation() {
-        locationSource.stop()
-    }
-
     fun onPermissionDenied() {
         _uiState.update { it.copy(errorMessage = PERMISSION_DENIED_MESSAGE) }
     }
@@ -121,18 +104,19 @@ class HomeViewModel(
             return
         }
 
+        // Hành trình luôn thuộc 1 xe
+        val vehicle = vehicleRepository.activeVehicle
+
+        if (vehicle == null) {
+            _uiState.update { it.copy(errorMessage = NO_VEHICLE_MESSAGE) }
+            return
+        }
+
         _uiState.update { it.copy(isStartingTrip = true, errorMessage = null) }
 
         startJob = viewModelScope.launch {
             try {
-                tripRepository.startTrip(
-                    // Hành trình ghi lại của xe đang chọn, để Lịch sử lọc theo xe
-                    vehicle = vehicleRepository.activeVehicle,
-                    // Điện thoại này: Lịch sử trên máy khác hiện "tên xe (tên máy)"
-                    deviceId = settingsRepository.deviceId,
-                    deviceName = settingsRepository.deviceName.value,
-                    location = { gpsData }
-                )
+                tripRepository.startTrip(vehicle)
 
                 _uiState.update { it.copy(openDriving = true) }
 
@@ -191,14 +175,12 @@ class HomeViewModel(
         }
     }
 
-    override fun onCleared() {
-        locationSource.stop()
-    }
-
     companion object {
 
         const val PERMISSION_DENIED_MESSAGE =
             "Ứng dụng cần quyền Camera và Vị trí để nhận diện biển báo và đo tốc độ."
+
+        const val NO_VEHICLE_MESSAGE = "Hãy thêm xe trước khi bắt đầu hành trình."
 
         private const val RECENT_TRIPS = 3
 
@@ -211,11 +193,9 @@ class HomeViewModel(
                 val container = app.container
 
                 HomeViewModel(
-                    locationSource = container.createLocationSource(),
                     tripRepository = container.tripRepository,
                     authRepository = container.authRepository,
-                    vehicleRepository = container.vehicleRepository,
-                    settingsRepository = container.settingsRepository
+                    vehicleRepository = container.vehicleRepository
                 )
             }
         }

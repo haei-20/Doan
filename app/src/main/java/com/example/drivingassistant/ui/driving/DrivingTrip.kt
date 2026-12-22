@@ -20,6 +20,12 @@ interface DrivingTrip {
     /** Đang theo dõi GPS của 1 hành trình. */
     val isTracking: Boolean
 
+    /** Số cảnh báo đã phát trong hành trình đang chạy. */
+    var warningCount: Int
+
+    /** Hành trình đã tự kết thúc vì rời app quá 1 phút. */
+    val autoEnded: StateFlow<Boolean>
+
     /** Gọi trên luồng chính; đang chạy rồi thì bỏ qua. */
     fun startTracking()
 
@@ -35,9 +41,6 @@ interface DrivingTrip {
         severity: String,
         message: String,
         speedKmh: Double?,
-        latitude: Double?,
-        longitude: Double?,
-        confidence: Double?,
         details: Map<String, Any>?
     ): Boolean
 }
@@ -53,6 +56,15 @@ class RepositoryDrivingTrip(
     override val isTracking: Boolean
         get() = tripRepository.isTracking
 
+    override var warningCount: Int
+        get() = tripRepository.warningCount
+        set(value) {
+            tripRepository.warningCount = value
+        }
+
+    override val autoEnded: StateFlow<Boolean>
+        get() = tripRepository.autoEnded
+
     override fun startTracking() = tripRepository.startTracking()
 
     override suspend fun finishTrip(warningCount: Int) = tripRepository.finishTrip(warningCount)
@@ -64,9 +76,6 @@ class RepositoryDrivingTrip(
         severity: String,
         message: String,
         speedKmh: Double?,
-        latitude: Double?,
-        longitude: Double?,
-        confidence: Double?,
         details: Map<String, Any>?
     ): Boolean =
         warningRepository.sendWarning(
@@ -74,9 +83,6 @@ class RepositoryDrivingTrip(
             severity = severity,
             message = message,
             speedKmh = speedKmh,
-            latitude = latitude,
-            longitude = longitude,
-            confidence = confidence,
             details = details
         )
 }

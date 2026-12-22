@@ -5,9 +5,6 @@ import com.example.drivingassistant.collision.CameraGeometry
 import com.example.drivingassistant.collision.CollisionSceneState
 import com.example.drivingassistant.collision.VehicleFrame
 import java.util.concurrent.Executor
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 
 /**
  * Phân tích ảnh của màn Hiệu chỉnh: chỉ chạy nhánh xe, không chạy nhánh biển báo.
@@ -19,6 +16,10 @@ interface CalibrationVision {
     val executor: Executor
 
     fun analyze(frame: CameraFrame)
+
+    /** false = mọi model đang bận, camera khỏi mất công chuyển khung hình này. */
+    val needsFrame: Boolean
+        get() = true
 
     fun close()
 
@@ -53,16 +54,13 @@ class CameraCalibrationVision(
             onError = listener::onError
         )
 
-    // Khung hình tới sau close() thì bỏ qua: camera có thể còn gửi khung sau khi màn đã đóng
-    private val frameExecutor =
-        ThreadPoolExecutor(
-            1, 1, 0L, TimeUnit.MILLISECONDS,
-            LinkedBlockingQueue(),
-            ThreadPoolExecutor.DiscardPolicy()
-        )
+    private val frameExecutor = newFrameExecutor()
 
     override val executor: Executor
         get() = frameExecutor
+
+    override val needsFrame: Boolean
+        get() = vehicleAnalyzer.isIdle
 
     override fun analyze(frame: CameraFrame) {
         vehicleAnalyzer.offer(frame)

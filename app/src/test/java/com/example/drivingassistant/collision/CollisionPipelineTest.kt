@@ -46,6 +46,28 @@ class CollisionPipelineTest {
         assertTrue(state.focal!!.calibrated)
     }
 
+    /** Cảnh báo va chạm không phụ thuộc tốc độ GPS: đứng yên mà có vật lao tới vẫn báo. */
+    @Test
+    fun collisionRiskDoesNotDependOnEgoSpeed() {
+        for (vehicleClass in listOf(VehicleClass.CAR, VehicleClass.PERSON)) {
+            for (egoSpeedKmh in listOf(0f, 5f, 40f)) {
+                val pipeline = CollisionPipeline()
+
+                var state = CollisionSceneState()
+                for (i in 0..10) {
+                    state =
+                        pipeline.process(
+                            frame(i * 100L, detection(boxAt(16.0 - 0.8 * i, vehicleClass), vehicleClass)),
+                            calibratedFocalPx = FOCAL_PX,
+                            egoSpeedKmh = egoSpeedKmh
+                        )
+                }
+
+                assertEquals(WarningSeverity.DANGER, state.collisionRisk?.severity)
+            }
+        }
+    }
+
     @Test
     fun steadyCarAheadHasNoCollisionRisk() {
         val pipeline = CollisionPipeline()
@@ -81,7 +103,7 @@ class CollisionPipelineTest {
     fun closeLeadVehicleAtSpeedRaisesDistanceRisk() {
         val pipeline = CollisionPipeline()
 
-        // 60 km/h -> an toàn 2 s = 33,3 m; xe phía trước ở 20 m
+        // 60 km/h -> an toàn 4 s = 66,7 m; xe phía trước ở 20 m
         var state = CollisionSceneState()
         for (i in 0..3) {
             state = pipeline.process(frame(i * 100L, detection(boxAt(20.0))), FOCAL_PX, 60f)
@@ -91,7 +113,7 @@ class CollisionPipelineTest {
 
         assertNotNull(risk)
         assertEquals(20.0, risk!!.distanceMeters, 0.01)
-        assertEquals(33.33, risk.safeDistanceMeters, 0.01)
+        assertEquals(66.67, risk.safeDistanceMeters, 0.01)
     }
 
     @Test
@@ -104,7 +126,7 @@ class CollisionPipelineTest {
 
         for (i in 0..3) {
             slowState = slow.process(frame(i * 100L, detection(boxAt(4.0))), FOCAL_PX, 5f)
-            farState = far.process(frame(i * 100L, detection(boxAt(40.0))), FOCAL_PX, 60f)
+            farState = far.process(frame(i * 100L, detection(boxAt(80.0))), FOCAL_PX, 60f)
         }
 
         assertNull(slowState.distanceRisk)

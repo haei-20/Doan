@@ -36,18 +36,21 @@ import kotlin.math.max
 /**
  * analysisExecutor + onFrame: nếu truyền vào thì mỗi khung hình camera
  * (đã xoay đúng chiều, cắt theo đúng vùng đang hiển thị) được gửi cho onFrame
- * trên analysisExecutor. Khung hình cũ bị bỏ qua nếu xử lý chưa xong.
+ * trên analysisExecutor. needsFrame = false (các model đang bận) thì bỏ khung hình,
+ * không chuyển sang Bitmap.
  */
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
     analysisExecutor: Executor? = null,
+    needsFrame: () -> Boolean = { true },
     onFrame: ((CameraFrame) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val currentOnFrame by rememberUpdatedState(onFrame)
+    val currentNeedsFrame by rememberUpdatedState(needsFrame)
 
     val intrinsicsReader = remember { IntrinsicsReader() }
 
@@ -79,6 +82,10 @@ fun CameraPreview(
                     try {
                         // Camera đã mở (đang có khung hình) thì mới đọc được thông số
                         intrinsicsReader.requestIfNeeded(this)
+
+                        if (!currentNeedsFrame()) {
+                            return@setImageAnalysisAnalyzer
+                        }
 
                         val convertStart = System.nanoTime()
                         val bitmap = image.toUprightBitmap()

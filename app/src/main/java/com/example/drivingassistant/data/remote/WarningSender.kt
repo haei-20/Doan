@@ -17,9 +17,6 @@ object WarningSender {
         severity: String,
         message: String,
         speedKmh: Double?,
-        latitude: Double?,
-        longitude: Double?,
-        confidence: Double? = null,
         details: Map<String, Any>? = null
     ): Boolean {
 
@@ -41,9 +38,6 @@ object WarningSender {
                     severity = severity,
                     message = message,
                     speedKmh = speedKmh,
-                    latitude = latitude,
-                    longitude = longitude,
-                    confidence = confidence,
                     details = details,
                     occurredAt = occurredAt
                 )
@@ -71,9 +65,6 @@ object WarningSender {
                         severity = severity,
                         message = message,
                         speedKmh = speedKmh,
-                        latitude = latitude,
-                        longitude = longitude,
-                        confidence = confidence,
 
                         detailsJson =
                             details?.let {

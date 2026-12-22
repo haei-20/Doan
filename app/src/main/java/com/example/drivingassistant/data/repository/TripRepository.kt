@@ -2,6 +2,7 @@ package com.example.drivingassistant.data.repository
 
 import android.content.Context
 import com.example.drivingassistant.data.model.GpsData
+import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.data.local.StoredTrip
 import com.example.drivingassistant.data.local.TripStore
 import com.example.drivingassistant.data.local.VehicleProfile
@@ -57,53 +58,38 @@ class TripRepository(
     // ---------------- Bắt đầu ----------------
 
     /**
-     * Bắt đầu hành trình của xe [vehicle] (null = chưa có xe) trên điện thoại này.
+     * Bắt đầu hành trình của xe [vehicle].
      *
      * Mất mạng (IOException) vẫn bắt đầu được: hành trình lưu trong máy và tự gửi lên máy
      * chủ khi có mạng. Máy chủ trả lỗi (HttpException, 401 thì app tự về màn Đăng nhập)
      * hoặc lỗi khác thì ném ra và không bắt đầu.
-     *
-     * location: vị trí gần nhất. Đọc lại sau khi gọi máy chủ, vì chờ mạng lâu thì GPS
-     * có thể đã bắt được vị trí tốt hơn.
      */
-    suspend fun startTrip(
-        vehicle: VehicleProfile?,
-        deviceId: String,
-        deviceName: String,
-        location: () -> GpsData
-    ) {
+    suspend fun startTrip(vehicle: VehicleProfile) {
         val startedAt = OffsetDateTime.now().toString()
+
+        var vehicleId = vehicle.id
 
         val serverId: Long? =
             try {
-                val start = location()
+                // Hành trình tham chiếu tới xe nên xe phải có trên máy chủ trước. Máy chủ có
+                // thể bắt đổi mã xe vừa gửi, nên đọc lại xe đang chọn
+                VehicleSync.uploadPending(api)
+                vehicleId = AppSettings.activeVehicleId ?: vehicleId
 
                 api.createTrip(
                     TripCreateRequest(
                         startedAt = startedAt,
-                        startLatitude = start.latitude,
-                        startLongitude = start.longitude,
-                        vehicleId = vehicle?.id,
-                        vehicleName = vehicle?.name,
-                        deviceId = deviceId,
-                        deviceName = deviceName
+                        vehicleId = vehicleId
                     )
                 ).id
             } catch (e: IOException) {
                 null
             }
 
-        val start = location()
-
         TripSession.startTrip(
             serverId = serverId,
             startedAt = startedAt,
-            startLatitude = start.latitude,
-            startLongitude = start.longitude,
-            vehicleId = vehicle?.id,
-            vehicleName = vehicle?.name,
-            deviceId = deviceId,
-            deviceName = deviceName
+            vehicleId = vehicleId
         )
     }
 
@@ -111,7 +97,8 @@ class TripRepository(
 
     /**
      * GPS + quãng đường của hành trình đang chạy. Nằm ở [TripTracking] (chạy kèm dịch vụ
-     * nền) nên không mất khi giao diện dựng lại hay khi chuyển sang app khác.
+     * nền) nên không mất khi giao diện dựng lại hay khi chuyển sang app khác
+     * rồi quay lại trong 1 phút.
      */
     val gpsData: StateFlow<GpsData>
         get() = TripTracking.gpsData
@@ -119,6 +106,22 @@ class TripRepository(
     /** Đang theo dõi GPS của 1 hành trình (vd. mở lại app từ thông báo). */
     val isTracking: Boolean
         get() = TripTracking.isRunning
+
+    /** Số cảnh báo đã phát trong hành trình đang chạy. */
+    var warningCount: Int
+        get() = TripTracking.warningCount
+        set(value) {
+            TripTracking.warningCount = value
+        }
+
+    /** Hành trình đã tự kết thúc vì rời app quá 1 phút. */
+    val autoEnded: StateFlow<Boolean>
+        get() = TripTracking.autoEnded
+
+    /** App xuống nền: quá 1 phút không quay lại thì hành trình kết thúc tại lúc này. */
+    fun onAppBackground() = TripTracking.onAppBackground()
+
+    fun onAppForeground() = TripTracking.onAppForeground()
 
     /** Bắt đầu theo dõi GPS và dịch vụ nền. Gọi trên luồng chính; đang chạy rồi thì bỏ qua. */
     fun startTracking() {

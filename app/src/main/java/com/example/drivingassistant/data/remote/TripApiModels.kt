@@ -6,25 +6,9 @@ data class TripCreateRequest(
     @SerializedName("started_at")
     val startedAt: String,
 
-    @SerializedName("start_latitude")
-    val startLatitude: Double? = null,
-
-    @SerializedName("start_longitude")
-    val startLongitude: Double? = null,
-
-    // Xe đang chọn lúc bắt đầu (xe chỉ lưu trên điện thoại); null = chưa có xe
+    // Xe đang chọn lúc bắt đầu; phải có trên máy chủ trước
     @SerializedName("vehicle_id")
-    val vehicleId: String? = null,
-
-    @SerializedName("vehicle_name")
-    val vehicleName: String? = null,
-
-    // Điện thoại ghi hành trình (xe lưu riêng theo từng máy)
-    @SerializedName("device_id")
-    val deviceId: String? = null,
-
-    @SerializedName("device_name")
-    val deviceName: String? = null
+    val vehicleId: String
 )
 
 data class TripResponse(
@@ -36,17 +20,12 @@ data class TripResponse(
     @SerializedName("ended_at")
     val endedAt: String?,
 
-    @SerializedName("start_latitude")
-    val startLatitude: Double?,
+    @SerializedName("vehicle_id")
+    val vehicleId: String,
 
-    @SerializedName("start_longitude")
-    val startLongitude: Double?,
-
-    @SerializedName("end_latitude")
-    val endLatitude: Double?,
-
-    @SerializedName("end_longitude")
-    val endLongitude: Double?,
+    // Tên hiện tại của xe
+    @SerializedName("vehicle_name")
+    val vehicleName: String,
 
     @SerializedName("distance_km")
     val distanceKm: Double?,
@@ -55,35 +34,12 @@ data class TripResponse(
     val averageSpeedKmh: Double?,
 
     @SerializedName("max_speed_kmh")
-    val maxSpeedKmh: Double?,
-
-    @SerializedName("created_at")
-    val createdAt: String,
-
-    // null = hành trình cũ, tạo trước khi có hồ sơ xe
-    @SerializedName("vehicle_id")
-    val vehicleId: String? = null,
-
-    @SerializedName("vehicle_name")
-    val vehicleName: String? = null,
-
-    // null = hành trình cũ, tạo trước khi có thông tin máy
-    @SerializedName("device_id")
-    val deviceId: String? = null,
-
-    @SerializedName("device_name")
-    val deviceName: String? = null
+    val maxSpeedKmh: Double?
 )
 
 data class TripEndRequest(
     @SerializedName("ended_at")
     val endedAt: String,
-
-    @SerializedName("end_latitude")
-    val endLatitude: Double? = null,
-
-    @SerializedName("end_longitude")
-    val endLongitude: Double? = null,
 
     @SerializedName("distance_km")
     val distanceKm: Double? = null,
@@ -104,17 +60,12 @@ data class TripDetailResponse(
     @SerializedName("ended_at")
     val endedAt: String?,
 
-    @SerializedName("start_latitude")
-    val startLatitude: Double?,
+    @SerializedName("vehicle_id")
+    val vehicleId: String,
 
-    @SerializedName("start_longitude")
-    val startLongitude: Double?,
-
-    @SerializedName("end_latitude")
-    val endLatitude: Double?,
-
-    @SerializedName("end_longitude")
-    val endLongitude: Double?,
+    // Tên hiện tại của xe
+    @SerializedName("vehicle_name")
+    val vehicleName: String,
 
     @SerializedName("distance_km")
     val distanceKm: Double?,
@@ -124,21 +75,6 @@ data class TripDetailResponse(
 
     @SerializedName("max_speed_kmh")
     val maxSpeedKmh: Double?,
-
-    @SerializedName("created_at")
-    val createdAt: String,
-
-    @SerializedName("vehicle_id")
-    val vehicleId: String? = null,
-
-    @SerializedName("vehicle_name")
-    val vehicleName: String? = null,
-
-    @SerializedName("device_id")
-    val deviceId: String? = null,
-
-    @SerializedName("device_name")
-    val deviceName: String? = null,
 
     @SerializedName("total_warnings")
     val totalWarnings: Int,

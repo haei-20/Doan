@@ -116,6 +116,16 @@ private fun TripSummaryContent(
             )
         }
 
+        if (summary?.autoEnded == true) {
+            Text(
+                text = "Hành trình tự kết thúc vì bạn rời ứng dụng quá 1 phút. " +
+                    "Số liệu tính đến lúc rời ứng dụng.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+
         if (summary != null) {
             TripSummaryStats(
                 summary = summary,

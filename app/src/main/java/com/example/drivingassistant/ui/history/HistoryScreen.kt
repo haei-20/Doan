@@ -243,7 +243,7 @@ private fun VehicleFilterBox(
     var expanded by remember { mutableStateOf(false) }
 
     val selectedLabel =
-        options.firstOrNull { it.id == selectedId }?.label() ?: ALL_VEHICLES_LABEL
+        options.firstOrNull { it.id == selectedId }?.name ?: ALL_VEHICLES_LABEL
 
     ExposedDropdownMenuBox(
         expanded = expanded,
@@ -279,7 +279,7 @@ private fun VehicleFilterBox(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = option.label(),
+                            text = option.name,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

@@ -257,10 +257,14 @@ private fun CalibrationStatus(
     ) {
         Text(
             text =
-                if (vehicle.isCalibrated) {
-                    "✓ Đã hiệu chỉnh camera"
-                } else {
-                    "Chưa hiệu chỉnh · đang dùng chiều cao trung bình"
+                when {
+                    vehicle.isCalibrated ->
+                        "✓ Đã hiệu chỉnh camera. Đổi vị trí gắn điện thoại thì hiệu chỉnh lại"
+
+                    vehicle.calibratedElsewhere ->
+                        "Đã hiệu chỉnh trên điện thoại khác, cần hiệu chỉnh lại trên máy này"
+
+                    else -> "Chưa hiệu chỉnh · đang dùng chiều cao trung bình"
                 },
             style = MaterialTheme.typography.bodySmall,
             color = if (vehicle.isCalibrated) StatusGood else StatusAttention,
@@ -269,7 +273,12 @@ private fun CalibrationStatus(
 
         // Hiệu chỉnh cần camera và 1 xe đỗ phía trước, nên làm ở màn riêng
         Text(
-            text = if (vehicle.isCalibrated) "Hiệu chỉnh lại" else "Hiệu chỉnh",
+            text =
+                if (vehicle.isCalibrated || vehicle.calibratedElsewhere) {
+                    "Hiệu chỉnh lại"
+                } else {
+                    "Hiệu chỉnh"
+                },
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
             color = BrandBlue,
@@ -361,18 +370,22 @@ private fun VehicleDialog(
 
     if (editor.confirmDelete && vehicle != null) {
         AlertDialog(
-            onDismissRequest = onCancelDelete,
+            onDismissRequest = { if (!editor.isDeleting) onCancelDelete() },
             title = { Text("Xoá \"${vehicle.name}\"?") },
-            text = { Text("Thông số và hiệu chỉnh camera của xe này sẽ bị xoá.") },
+            text = { Text(
+                    "Toàn bộ hành trình, cảnh báo và hiệu chỉnh camera của xe này sẽ bị xoá " +
+                            "vĩnh viễn, không khôi phục được."
+                ) },
             confirmButton = {
                 TextButton(
-                    onClick = onConfirmDelete
+                    onClick = onConfirmDelete,
+                    enabled = !editor.isDeleting
                 ) {
-                    Text("Xoá", color = StatusDanger)
+                    Text(if (editor.isDeleting) "Đang xoá..." else "Xoá", color = StatusDanger)
                 }
             },
             dismissButton = {
-                TextButton(onClick = onCancelDelete) {
+                TextButton(onClick = onCancelDelete, enabled = !editor.isDeleting) {
                     Text("Huỷ")
                 }
             }

@@ -251,8 +251,7 @@ class AccountViewModelTest {
                 userId = userId,
                 serverId = null,
                 startedAt = "2026-11-10T08:00:00+07:00",
-                startLatitude = null,
-                startLongitude = null
+                vehicleId = "xe-1"
             )
         )
         TripStore.finishActive(TripEndRequest(endedAt = "2026-11-10T09:00:00+07:00"))

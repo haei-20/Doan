@@ -23,7 +23,9 @@ data class VehicleEditorState(
     val bumperText: String,
     val error: String? = null,
     /** Đang hỏi xác nhận xoá xe. */
-    val confirmDelete: Boolean = false
+    val confirmDelete: Boolean = false,
+    /** Đang chờ máy chủ xoá xe. */
+    val isDeleting: Boolean = false
 )
 
 private val VietnameseLocale = Locale.forLanguageTag("vi")

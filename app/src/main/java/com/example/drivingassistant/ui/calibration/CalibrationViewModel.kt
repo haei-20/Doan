@@ -15,7 +15,6 @@ import com.example.drivingassistant.collision.HeightMeasurement
 import com.example.drivingassistant.collision.VehicleFrame
 import com.example.drivingassistant.collision.selectCalibrationTarget
 import com.example.drivingassistant.data.local.VehicleProfile
-import com.example.drivingassistant.data.repository.SettingsRepository
 import com.example.drivingassistant.data.repository.VehicleRepository
 import com.example.drivingassistant.detection.CalibrationVision
 import com.example.drivingassistant.di.createCalibrationVision
@@ -25,7 +24,6 @@ import java.util.concurrent.Executor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -45,7 +43,6 @@ import kotlin.math.roundToInt
  */
 class CalibrationViewModel(
     private val vehicleRepository: VehicleRepository,
-    private val settingsRepository: SettingsRepository,
     createVision: (CalibrationVision.Listener) -> CalibrationVision
 ) : ViewModel() {
 
@@ -55,8 +52,7 @@ class CalibrationViewModel(
             CalibrationUiState(
                 cameraHeightText = vehicle?.cameraHeightMeters?.let { metersText(it) } ?: "",
                 referenceHeightText = vehicle?.referenceHeightMeters?.let { metersText(it) } ?: "",
-                vehicle = vehicle,
-                savedFocalPx = settingsRepository.calibratedFocalPx.value
+                vehicle = vehicle
             )
         }
     )
@@ -89,19 +85,18 @@ class CalibrationViewModel(
     init {
         // Xe đang chọn và hiệu chỉnh đã lưu đổi (kể cả do chính màn này lưu / xoá) thì vẽ lại
         viewModelScope.launch {
-            combine(
-                vehicleRepository.activeVehicleFlow,
-                settingsRepository.calibratedFocalPx
-            ) { vehicle, focal -> vehicle to focal }
-                .collect { (vehicle, focal) ->
-                    _uiState.update { it.copy(vehicle = vehicle, savedFocalPx = focal) }
-                }
+            vehicleRepository.activeVehicleFlow.collect { vehicle ->
+                _uiState.update { it.copy(vehicle = vehicle) }
+            }
         }
     }
 
     /** Camera gọi [onFrame] trên executor này. */
     val frameExecutor: Executor
         get() = vision.executor
+
+    /** false = mọi model đang bận, camera bỏ khung hình này. */
+    fun needsFrame(): Boolean = vision.needsFrame
 
     /** Gọi từ luồng phân tích ảnh của camera, trả về ngay. */
     fun onFrame(frame: CameraFrame) {
@@ -129,8 +124,8 @@ class CalibrationViewModel(
 
     /** Xoá tiêu cự và đường chân trời của xe đang chọn (giữ chiều cao đã nhập). */
     fun reset() {
-        settingsRepository.updateCalibratedFocalPx(null)
         vehicleRepository.clearCalibration()
+        syncVehicle()
 
         _uiState.update {
             it.copy(
@@ -141,6 +136,11 @@ class CalibrationViewModel(
                 )
             )
         }
+    }
+
+    /** Đã lưu trên máy; rời màn hoặc mất mạng giữa chừng thì lần đồng bộ sau gửi lại. */
+    private fun syncVehicle() {
+        viewModelScope.launch { vehicleRepository.syncOrLater() }
     }
 
     override fun onCleared() {
@@ -234,8 +234,8 @@ class CalibrationViewModel(
                 )
             }
 
-        settingsRepository.updateCalibratedFocalPx(focal)
-        vehicleRepository.saveCalibration(cameraHeight, referenceHeight, geometry)
+        vehicleRepository.saveCalibration(cameraHeight, referenceHeight, geometry, focal)
+        syncVehicle()
 
         return CalibrationMessage(
             "Đã hiệu chỉnh xong. Kiểm tra khoảng cách trên khung xe rồi quay lại.",
@@ -271,7 +271,6 @@ class CalibrationViewModel(
 
                 CalibrationViewModel(
                     vehicleRepository = container.vehicleRepository,
-                    settingsRepository = container.settingsRepository,
                     createVision = container::createCalibrationVision
                 )
             }

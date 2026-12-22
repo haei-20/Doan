@@ -14,7 +14,7 @@ data class CalibrationMessage(
 /**
  * Trạng thái màn Hiệu chỉnh.
  *
- * vehicle: xe đang chọn; savedFocalPx: tiêu cự đã hiệu chỉnh (null = chưa có).
+ * vehicle: xe đang chọn.
  * vehicleFrame, scene: kết quả model xe của khung hình gần nhất (vehicleFrame null = model
  * chưa xử lý khung nào).
  */
@@ -23,7 +23,6 @@ data class CalibrationUiState(
     val referenceHeightText: String = "",
     val distanceText: String = CalibrationViewModel.DEFAULT_KNOWN_DISTANCE_TEXT,
     val vehicle: VehicleProfile? = null,
-    val savedFocalPx: Double? = null,
     val vehicleFrame: VehicleFrame? = null,
     val scene: CollisionSceneState = CollisionSceneState(),
     val modelError: String? = null,
@@ -44,5 +43,5 @@ data class CalibrationUiState(
 
     /** Có tiêu cự hoặc đường chân trời đã lưu để xoá. */
     val hasSavedCalibration: Boolean
-        get() = savedFocalPx != null || vehicle?.cameraGeometry != null
+        get() = vehicle != null && (vehicle.usableFocalPx != null || vehicle.isCalibrated)
 }

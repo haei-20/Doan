@@ -68,6 +68,7 @@ object AuthSession {
                 email = savedEmail,
                 fullName = preferences.getString(KEY_FULL_NAME, null) ?: savedEmail
             )
+            AppSettings.openAccount(user?.id)
         }
     }
 
@@ -82,6 +83,9 @@ object AuthSession {
     }
 
     fun updateUser(user: UserResponse) {
+        // Xe theo tài khoản: đổi xe trước, giao diện thấy người dùng mới là thấy đúng xe
+        AppSettings.openAccount(user.id)
+
         _user.value = User(
             id = user.id,
             email = user.email,
@@ -101,6 +105,7 @@ object AuthSession {
     fun clear() {
         token = null
         prefs?.edit()?.clear()?.apply()
+        AppSettings.openAccount(null)
 
         if (Looper.myLooper() == Looper.getMainLooper()) {
             _user.value = null

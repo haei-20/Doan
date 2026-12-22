@@ -20,7 +20,7 @@ import java.nio.ByteOrder
  * - input  [1, 3, S, S] (NCHW) hoặc [1, S, S, 3] (NHWC) float32, RGB 0..1, letterbox nền xám 114
  * - output [1, 84, N] hoặc [1, N, 84]: cx, cy, w, h (chuẩn hoá 0..1) + điểm 80 lớp COCO
  * - không có file labels: chỉ số lớp chính là id COCO
- * - lọc điểm < 0.4, NMS IoU 0.5 theo lớp, rồi loại box trùng giữa các lớp cùng nhóm
+ * - lọc điểm < 0.25 (mặc định của Ultralytics), NMS IoU 0.5 theo lớp, rồi loại box trùng giữa các lớp cùng nhóm
  *   ([VehicleClass.trackGroup]) để 1 xe nhận cả "ô tô" lẫn "xe tải" không bị theo dõi 2 lần
  *
  * Bản xuất int8 chưa được hỗ trợ (cần float32).
@@ -29,7 +29,7 @@ import java.nio.ByteOrder
  */
 class VehicleDetector(
     context: Context,
-    private val confidenceThreshold: Float = 0.4f,
+    private val confidenceThreshold: Float = 0.25f,
     private val iouThreshold: Float = 0.5f,
     private val groupIouThreshold: Float = 0.7f,
     numThreads: Int = 2

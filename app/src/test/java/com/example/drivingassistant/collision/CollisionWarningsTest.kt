@@ -53,12 +53,11 @@ class CollisionWarningsTest {
         assertEquals("collision_danger", warning.key)
         assertEquals(4_000L, warning.cooldownMs)
         assertEquals("Nguy hiểm! Sắp va chạm với ô tô phía trước", warning.message)
-        assertEquals(0.83f, warning.confidence)
 
         assertEquals(7, warning.details["track_id"])
         assertEquals("car", warning.details["class"])
         assertEquals(12.3, warning.details["distance_m"])
-        assertEquals(1.2, warning.details["ttc_s"])
+        assertFalse(warning.details.containsKey("ttc_s"))
         assertEquals(5.68, warning.details["closing_speed_mps"])
         assertEquals(true, warning.details["focal_calibrated"])
     }
@@ -82,7 +81,6 @@ class CollisionWarningsTest {
         assertEquals(6_000L, warning.cooldownMs)
         assertEquals("Chú ý, người đi bộ phía trước đang đến gần", warning.message)
         assertEquals(WarningSeverity.ATTENTION, warning.severity)
-        assertEquals(2.35, warning.details["ttc_s"])
         assertEquals("person", warning.details["class"])
         assertEquals(false, warning.details["focal_calibrated"])
     }

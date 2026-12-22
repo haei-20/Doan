@@ -13,14 +13,14 @@ import java.nio.ByteOrder
  * Thông số lấy theo model_info.json của bản xuất:
  * - input  [1, 3, 640, 640] float32, RGB 0..1, NCHW, letterbox nền xám 114
  * - output [1, 4 + 64, 8400]: cx, cy, w, h (chuẩn hoá 0..1) + điểm của từng class
- * - lọc điểm < 0.4, rồi NMS IoU 0.5
+ * - lọc điểm < 0.25 (mặc định của Ultralytics), rồi NMS IoU 0.5
  *
  * Lưu ý: Interpreter không thread-safe, chỉ gọi detect() / close()
  * trên cùng 1 luồng (luồng phân tích ảnh của camera).
  */
 class SignLightDetector(
     context: Context,
-    private val confidenceThreshold: Float = 0.4f,
+    private val confidenceThreshold: Float = 0.25f,
     private val iouThreshold: Float = 0.5f,
     numThreads: Int = 4
 ) {

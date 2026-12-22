@@ -19,9 +19,6 @@ fun resetSharedState() {
     AppSettings.updateVoiceAlerts(true)
     AppSettings.updateShowDetections(true)
     AppSettings.updateDistanceMethod(DistanceMethod.CLASS_AVERAGE)
-    AppSettings.updateCalibratedFocalPx(null)
-    // Tên trống = bỏ tên tự đặt, quay về tên máy mặc định
-    AppSettings.updateDeviceName("")
     TripStore.saveActive(null)
     TripStore.pending().forEach { TripStore.removePending(it.localId) }
 }
@@ -30,8 +27,7 @@ val testUser =
     UserResponse(
         id = 1,
         email = "a@example.com",
-        fullName = "Nguyễn Văn A",
-        createdAt = "2026-11-01T08:00:00+07:00"
+        fullName = "Nguyễn Văn A"
     )
 
 fun signIn() {

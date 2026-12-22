@@ -40,12 +40,7 @@ class TripSummaryViewModelTest {
         TripSession.startTrip(
             serverId = 1,
             startedAt = "2026-11-10T08:00:00+07:00",
-            startLatitude = null,
-            startLongitude = null,
-            vehicleId = null,
-            vehicleName = null,
-            deviceId = null,
-            deviceName = null
+            vehicleId = "xe-1"
         )
     }
 

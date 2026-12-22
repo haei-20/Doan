@@ -2,10 +2,12 @@ package com.example.drivingassistant.data.remote
 
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.HTTP
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -50,6 +52,24 @@ interface ApiService {
     @POST("auth/change-password")
     suspend fun changePassword(
         @Body request: ChangePasswordRequest
+    ): Response<Unit>
+
+    // ----- Xe -----
+
+    @GET("vehicles")
+    suspend fun getVehicles(): List<VehicleResponse>
+
+    /** Thêm xe hoặc ghi đè xe đã có; mã xe do app tạo. */
+    @PUT("vehicles/{vehicleId}")
+    suspend fun saveVehicle(
+        @Path("vehicleId") vehicleId: String,
+        @Body request: VehicleRequest
+    ): VehicleResponse
+
+    /** Xoá xe cùng toàn bộ hành trình và cảnh báo của xe. */
+    @DELETE("vehicles/{vehicleId}")
+    suspend fun deleteVehicle(
+        @Path("vehicleId") vehicleId: String
     ): Response<Unit>
 
     // ----- Hành trình / cảnh báo -----

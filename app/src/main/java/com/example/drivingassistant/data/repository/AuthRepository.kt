@@ -1,5 +1,6 @@
 package com.example.drivingassistant.data.repository
 
+import com.example.drivingassistant.data.local.AppSettings
 import com.example.drivingassistant.data.local.AuthSession
 import com.example.drivingassistant.data.local.TripStore
 import com.example.drivingassistant.data.remote.ApiService
@@ -95,7 +96,7 @@ class AuthRepository(
     }
 
     /**
-     * Máy chủ xoá tài khoản cùng toàn bộ hành trình và cảnh báo; không hoàn tác được.
+     * Máy chủ xoá tài khoản cùng toàn bộ xe, hành trình và cảnh báo; không hoàn tác được.
      * Xoá xong thì bỏ các hành trình chưa gửi của tài khoản này và đăng xuất trên máy.
      */
     suspend fun deleteAccount(password: String) {
@@ -107,6 +108,9 @@ class AuthRepository(
         TripStore.pending()
             .filter { it.userId == userId }
             .forEach { TripStore.removePending(it.localId) }
+
+        // Xe trên máy chủ đã xoá theo tài khoản, xoá nốt bản lưu trên máy
+        userId?.let { AppSettings.forgetAccount(it) }
 
         AuthSession.clear()
     }

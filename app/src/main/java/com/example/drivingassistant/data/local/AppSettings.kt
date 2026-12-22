@@ -2,8 +2,6 @@ package com.example.drivingassistant.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.os.Build
-import android.provider.Settings
 import com.example.drivingassistant.collision.CameraGeometry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,16 +40,27 @@ object AppSettings {
     private const val KEY_VOICE_ALERTS = "voice_alerts"
     private const val KEY_SHOW_DETECTIONS = "show_detections"
     private const val KEY_DISTANCE_METHOD = "distance_method"
-    private const val KEY_FOCAL_LENGTH_PX = "focal_length_px"
-    private const val KEY_VEHICLES = "vehicles"
-    private const val KEY_ACTIVE_VEHICLE_ID = "active_vehicle_id"
+
+    // File riêng, loại khỏi sao lưu Android (res/xml): khôi phục sang điện thoại mới thì phải
+    // có mã mới, nếu không hiệu chỉnh của máy cũ sẽ bị coi là của máy mới
+    private const val DEVICE_PREFS_NAME = "device_identity"
     private const val KEY_DEVICE_ID = "device_id"
-    private const val KEY_DEVICE_NAME = "device_name"
 
-    // Giới hạn cột device_name trên máy chủ
-    const val MAX_DEVICE_NAME_LENGTH = 40
+    // Theo tài khoản: thêm "_<mã người dùng>" vào sau khoá
+    private const val KEY_ACCOUNT_VEHICLES = "account_vehicles"
+    private const val KEY_ACCOUNT_ACTIVE_VEHICLE_ID = "account_active_vehicle_id"
+    private const val KEY_ACCOUNT_UNSYNCED_VEHICLES = "account_unsynced_vehicles"
 
-    // Khoá của bản cũ (1 bộ thông số chung, chưa có hồ sơ xe); chỉ đọc để chuyển sang hồ sơ xe
+    // Bản cũ đã ghi, không còn dùng
+    private const val LEGACY_KEY_DEVICE_NAME = "device_name"
+
+    // Khoá của bản cũ (xe lưu chung cho máy, tiêu cự chung cho mọi xe); chỉ đọc để chuyển
+    // vào tài khoản đăng nhập đầu tiên, xem [claimDeviceVehicles]
+    private const val LEGACY_KEY_FOCAL_LENGTH_PX = "focal_length_px"
+    private const val LEGACY_KEY_VEHICLES = "vehicles"
+    private const val LEGACY_KEY_ACTIVE_VEHICLE_ID = "active_vehicle_id"
+
+    // Khoá của bản cũ hơn nữa (1 bộ thông số chung, chưa có hồ sơ xe); chỉ đọc để chuyển sang hồ sơ xe
     private const val LEGACY_KEY_CAMERA_HEIGHT_M = "camera_height_m"
     private const val LEGACY_KEY_HORIZON_OFFSET_PX = "horizon_offset_px"
     private const val LEGACY_KEY_HORIZON_LANDSCAPE = "horizon_landscape"
@@ -70,14 +79,19 @@ object AppSettings {
     val distanceMethod: DistanceMethod
         get() = _distanceMethod.value
 
-    // Tiêu cự camera (pixel) hiệu chỉnh bằng xe mẫu, chỉ cần khi máy không báo tiêu cự.
-    // null: chưa hiệu chỉnh. Thuộc cách đường chân trời, xem [drivingCalibratedFocalPx]
-    private val _calibratedFocalPx = MutableStateFlow<Double?>(null)
-    val calibratedFocalPxFlow: StateFlow<Double?> = _calibratedFocalPx.asStateFlow()
-    val calibratedFocalPx: Double?
-        get() = _calibratedFocalPx.value
+    // Tài khoản đang mở; null = chưa đăng nhập, khi đó không có xe nào
+    private var accountId: Long? = null
 
-    // Các xe của người dùng, mỗi xe một bộ thông số (chiều cao camera, mũi xe, đường chân trời)
+    // Mã các xe đã sửa trên máy nhưng máy chủ chưa nhận
+    private var unsyncedIds: Set<String> = emptySet()
+
+    // Tiêu cự hiệu chỉnh của xe đang chọn, chỉ có khi máy không báo tiêu cự.
+    // Thuộc cách đường chân trời, xem [drivingCalibratedFocalPx]
+    val calibratedFocalPx: Double?
+        get() = activeVehicle?.usableFocalPx
+
+    // Các xe của tài khoản đang mở, mỗi xe một bộ thông số (chiều cao camera, mũi xe, đường
+    // chân trời). Đây là bản lưu trên máy để lái được khi mất mạng; máy chủ giữ bản chính
     private val _vehicles = MutableStateFlow<List<VehicleProfile>>(emptyList())
     val vehiclesFlow: StateFlow<List<VehicleProfile>> = _vehicles.asStateFlow()
     val vehicles: List<VehicleProfile>
@@ -116,24 +130,10 @@ object AppSettings {
     val bumperOffsetMeters: Double
         get() = activeVehicle?.bumperOffsetMeters ?: DEFAULT_BUMPER_OFFSET_M
 
-    // Mã điện thoại này, app tạo 1 lần khi cài. Gửi kèm hành trình để Lịch sử biết xe
-    // không có trong máy là xe của máy khác (cùng tài khoản) hay xe đã xoá trên máy này
+    // Mã điện thoại này, app tạo 1 lần khi cài. Lưu kèm hiệu chỉnh để điện thoại khác cùng
+    // tài khoản biết hiệu chỉnh đó không dùng được với camera của mình
     var deviceId: String = ""
         private set
-
-    // Tên máy lấy từ hệ thống (tên trong "Thông tin điện thoại", không có thì hãng + mã máy)
-    var defaultDeviceName: String = ""
-        private set
-
-    // Tên người dùng tự đặt; null = dùng [defaultDeviceName]
-    private var customDeviceName: String? = null
-
-    // Tên điện thoại này, hiện kèm tên xe trong Lịch sử khi xem trên máy khác;
-    // luôn bằng customDeviceName ?: defaultDeviceName (cập nhật cùng lúc đổi tên)
-    private val _deviceName = MutableStateFlow("")
-    val deviceNameFlow: StateFlow<String> = _deviceName.asStateFlow()
-    val deviceName: String
-        get() = _deviceName.value
 
     private val _themeMode = MutableStateFlow<ThemeMode>(ThemeMode.SYSTEM)
     val themeModeFlow: StateFlow<ThemeMode> = _themeMode.asStateFlow()
@@ -165,15 +165,17 @@ object AppSettings {
 
         prefs = preferences
 
-        deviceId =
-            preferences.getString(KEY_DEVICE_ID, null)
-                ?: UUID.randomUUID().toString().also {
-                    preferences.edit().putString(KEY_DEVICE_ID, it).apply()
-                }
+        val devicePreferences =
+            context.applicationContext.getSharedPreferences(
+                DEVICE_PREFS_NAME,
+                Context.MODE_PRIVATE
+            )
 
-        defaultDeviceName = systemDeviceName(context)
-        customDeviceName = preferences.getString(KEY_DEVICE_NAME, null)
-        _deviceName.value = customDeviceName ?: defaultDeviceName
+        deviceId =
+            devicePreferences.getString(KEY_DEVICE_ID, null)
+                ?: UUID.randomUUID().toString().also {
+                    devicePreferences.edit().putString(KEY_DEVICE_ID, it).apply()
+                }
 
         _themeMode.value =
             ThemeMode.entries.firstOrNull {
@@ -188,41 +190,201 @@ object AppSettings {
                 it.name == preferences.getString(KEY_DISTANCE_METHOD, null)
             } ?: DistanceMethod.CLASS_AVERAGE
 
-        _calibratedFocalPx.value =
-            if (preferences.contains(KEY_FOCAL_LENGTH_PX)) {
-                preferences.getFloat(KEY_FOCAL_LENGTH_PX, 0f).toDouble()
-            } else {
-                null
-            }
+        preferences.edit()
+            .remove(LEGACY_KEY_DEVICE_NAME)
+            .remove(KEY_DEVICE_ID)
+            .apply()
 
-        loadVehicles(preferences)
+        migrateLegacySettings(preferences)
     }
 
-
     /**
-     * Lưu kết quả hiệu chỉnh cho xe đang chọn: chiều cao camera, chiều cao xe mẫu đã nhập
-     * và đường chân trời tính ra. Chưa chọn xe thì không có chỗ lưu, bỏ qua.
+     * Lưu kết quả hiệu chỉnh cho xe đang chọn: chiều cao camera, chiều cao xe mẫu đã nhập,
+     * đường chân trời và tiêu cự tính ra (null = dùng tiêu cự máy báo). Chưa chọn xe thì
+     * không có chỗ lưu, bỏ qua.
      */
+    @Synchronized
     fun saveCalibration(
         cameraHeightMeters: Double,
         referenceHeightMeters: Double?,
-        geometry: CameraGeometry
+        geometry: CameraGeometry,
+        focalPx: Double?
     ) {
+        require(focalPx == null || focalPx > 0.0) { "Tiêu cự phải lớn hơn 0" }
+
         val vehicle = activeVehicle ?: return
 
-        replaceVehicle(vehicle.calibrated(cameraHeightMeters, referenceHeightMeters, geometry))
+        replaceVehicle(
+            vehicle.calibrated(
+                cameraHeightMeters,
+                referenceHeightMeters,
+                geometry,
+                focalPx,
+                deviceId
+            )
+        )
     }
 
-    /** Xoá đường chân trời của xe đang chọn (giữ chiều cao đã nhập để hiệu chỉnh lại). */
+    /** Xoá đường chân trời và tiêu cự của xe đang chọn (giữ chiều cao đã nhập). */
+    @Synchronized
     fun clearCalibration() {
         val vehicle = activeVehicle ?: return
 
         replaceVehicle(vehicle.withoutCalibration())
     }
 
+    // ---------------- Tài khoản ----------------
+
+    /**
+     * Chuyển sang xe của tài khoản [userId]; null = đăng xuất, không còn xe nào.
+     * [AuthSession] gọi khi đăng nhập, đăng xuất và lúc mở app.
+     */
+    @Synchronized
+    fun openAccount(userId: Long?) {
+        if (userId == accountId) {
+            return
+        }
+
+        accountId = userId
+        unsyncedIds = emptySet()
+        _activeVehicleId.value = null
+        _vehicles.value = emptyList()
+
+        val preferences = prefs
+
+        if (userId == null || preferences == null) {
+            return
+        }
+
+        val loaded = vehiclesFromJson(preferences.getString("${KEY_ACCOUNT_VEHICLES}_$userId", null))
+
+        unsyncedIds =
+            preferences.getStringSet("${KEY_ACCOUNT_UNSYNCED_VEHICLES}_$userId", null)
+                .orEmpty()
+                .toSet()
+
+        setVehicles(
+            loaded,
+            preferences.getString("${KEY_ACCOUNT_ACTIVE_VEHICLE_ID}_$userId", null)
+        )
+
+        claimDeviceVehicles(preferences)
+    }
+
+    /** Xoá bản lưu trên máy của tài khoản (khi xoá tài khoản). */
+    @Synchronized
+    fun forgetAccount(userId: Long) {
+        prefs?.edit()
+            ?.remove("${KEY_ACCOUNT_VEHICLES}_$userId")
+            ?.remove("${KEY_ACCOUNT_ACTIVE_VEHICLE_ID}_$userId")
+            ?.remove("${KEY_ACCOUNT_UNSYNCED_VEHICLES}_$userId")
+            ?.apply()
+    }
+
+    /**
+     * Bản cũ lưu xe chung cho máy, không gắn tài khoản: tài khoản đăng nhập đầu tiên sau khi
+     * cập nhật nhận các xe đó (gửi lên máy chủ ở lần đồng bộ tới), tài khoản sau không thấy.
+     */
+    private fun claimDeviceVehicles(preferences: SharedPreferences) {
+        val json = preferences.getString(LEGACY_KEY_VEHICLES, null) ?: return
+
+        val focal =
+            if (preferences.contains(LEGACY_KEY_FOCAL_LENGTH_PX)) {
+                preferences.getFloat(LEGACY_KEY_FOCAL_LENGTH_PX, 0f).toDouble().takeIf { it > 0.0 }
+            } else {
+                null
+            }
+
+        val claimed =
+            vehiclesFromJson(json)
+                .filter { old -> vehicles.none { it.id == old.id } }
+                .map { old ->
+                    if (old.horizonOffsetPx == null) {
+                        old
+                    } else {
+                        old.copy(calibratedFocalPx = focal, calibratedDeviceId = deviceId)
+                    }
+                }
+
+        unsyncedIds = unsyncedIds + claimed.map { it.id }
+        setVehicles(
+            vehicles + claimed,
+            activeVehicleId ?: preferences.getString(LEGACY_KEY_ACTIVE_VEHICLE_ID, null)
+        )
+        saveVehicles()
+
+        preferences.edit()
+            .remove(LEGACY_KEY_VEHICLES)
+            .remove(LEGACY_KEY_ACTIVE_VEHICLE_ID)
+            .remove(LEGACY_KEY_FOCAL_LENGTH_PX)
+            .apply()
+    }
+
+    // ---------------- Đồng bộ với máy chủ ----------------
+    // userId: tài khoản lúc bắt đầu gửi. Đổi tài khoản giữa chừng thì bỏ kết quả
+
+    /** Các xe đã sửa trên máy, chờ gửi lên máy chủ. */
+    @Synchronized
+    fun unsyncedVehicles(userId: Long): List<VehicleProfile> =
+        if (userId == accountId) vehicles.filter { it.id in unsyncedIds } else emptyList()
+
+    /** Máy chủ đã nhận [sent]; xe bị sửa tiếp trong lúc gửi thì vẫn chờ gửi lại. */
+    @Synchronized
+    fun markSynced(userId: Long, sent: VehicleProfile) {
+        if (userId != accountId || vehicles.firstOrNull { it.id == sent.id } != sent) {
+            return
+        }
+
+        unsyncedIds = unsyncedIds - sent.id
+        saveVehicles()
+    }
+
+    /** Thay xe [oldId] bằng [vehicle] (đổi mã hoặc tên theo yêu cầu của máy chủ), chờ gửi lại. */
+    @Synchronized
+    fun replaceUnsynced(userId: Long, oldId: String, vehicle: VehicleProfile) {
+        if (userId != accountId) {
+            return
+        }
+
+        unsyncedIds = unsyncedIds - oldId + vehicle.id
+        setVehicles(
+            vehicles.map { if (it.id == oldId) vehicle else it },
+            if (activeVehicleId == oldId) vehicle.id else activeVehicleId
+        )
+        saveVehicles()
+    }
+
+    /**
+     * Nhận danh sách xe của máy chủ. Xe đang chờ gửi giữ bản trên máy; xe không còn trên máy
+     * chủ (đã xoá ở điện thoại khác) thì bỏ.
+     */
+    @Synchronized
+    fun mergeServerVehicles(userId: Long, server: List<VehicleProfile>) {
+        if (userId != accountId) {
+            return
+        }
+
+        val waiting = vehicles.filter { it.id in unsyncedIds }.associateBy { it.id }
+        val serverIds = server.map { it.id }.toSet()
+
+        setVehicles(
+            server.map { waiting[it.id] ?: it } + waiting.values.filter { it.id !in serverIds },
+            activeVehicleId
+        )
+        saveVehicles()
+    }
+
+    /** Đổi danh sách xe; xe đang chọn không còn thì chọn xe đầu tiên. */
+    private fun setVehicles(list: List<VehicleProfile>, activeId: String?) {
+        _vehicles.value = list.map { it.forDevice(deviceId) }
+        _activeVehicleId.value =
+            activeId?.takeIf { id -> list.any { it.id == id } } ?: list.firstOrNull()?.id
+    }
+
     // ---------------- Hồ sơ xe ----------------
 
     /** Thêm xe mới và chọn luôn xe đó. */
+    @Synchronized
     fun addVehicle(
         name: String,
         bumperOffsetMeters: Double
@@ -234,6 +396,7 @@ object AppSettings {
             bumperOffsetMeters = bumperOffsetMeters
         )
 
+        unsyncedIds = unsyncedIds + vehicle.id
         _vehicles.value = vehicles + vehicle
         _activeVehicleId.value = vehicle.id
         saveVehicles()
@@ -241,6 +404,7 @@ object AppSettings {
         return vehicle
     }
 
+    @Synchronized
     fun updateVehicle(
         id: String,
         name: String,
@@ -251,17 +415,15 @@ object AppSettings {
         replaceVehicle(vehicle.edited(name, bumperOffsetMeters))
     }
 
-    /** Xoá xe; xoá đúng xe đang chọn thì chọn xe đầu tiên còn lại. */
+    /** Xoá xe khỏi máy; xoá đúng xe đang chọn thì chọn xe đầu tiên còn lại. */
+    @Synchronized
     fun deleteVehicle(id: String) {
-        _vehicles.value = vehicles.filterNot { it.id == id }
-
-        if (activeVehicleId == id) {
-            _activeVehicleId.value = vehicles.firstOrNull()?.id
-        }
-
+        unsyncedIds = unsyncedIds - id
+        setVehicles(vehicles.filterNot { it.id == id }, activeVehicleId)
         saveVehicles()
     }
 
+    @Synchronized
     fun selectVehicle(id: String) {
         if (vehicles.none { it.id == id }) {
             return
@@ -272,46 +434,38 @@ object AppSettings {
     }
 
     private fun replaceVehicle(vehicle: VehicleProfile) {
+        unsyncedIds = unsyncedIds + vehicle.id
         _vehicles.value = vehicles.map { if (it.id == vehicle.id) vehicle else it }
         saveVehicles()
     }
 
-    private fun loadVehicles(preferences: SharedPreferences) {
-        val json = preferences.getString(KEY_VEHICLES, null)
-
+    private fun vehiclesFromJson(json: String?): List<VehicleProfile> {
         if (json == null) {
-            migrateLegacySettings(preferences)
-            return
+            return emptyList()
         }
 
-        _vehicles.value =
-            try {
-                val array = JSONArray(json)
+        return try {
+            val array = JSONArray(json)
 
-                (0 until array.length()).mapNotNull { index ->
-                    vehicleFromJson(array.getJSONObject(index))
-                }
-            } catch (e: Exception) {
-                // Dữ liệu hỏng: bỏ qua thay vì làm app không mở được
-                emptyList()
+            (0 until array.length()).mapNotNull { index ->
+                vehicleFromJson(array.getJSONObject(index))
             }
-
-        _activeVehicleId.value =
-            preferences.getString(KEY_ACTIVE_VEHICLE_ID, null)
-                ?.takeIf { id -> vehicles.any { it.id == id } }
-                ?: vehicles.firstOrNull()?.id
+        } catch (e: Exception) {
+            // Dữ liệu hỏng: bỏ qua thay vì làm app không mở được
+            emptyList()
+        }
     }
 
     /**
-     * Bản cũ lưu 1 bộ chiều cao camera, đường chân trời, mũi xe chung cho cả app.
-     * Lần đầu mở bản mới: chuyển bộ đó thành xe "Xe của tôi" để không mất hiệu chỉnh.
+     * Bản đầu tiên lưu 1 bộ chiều cao camera, đường chân trời, mũi xe chung cho cả app:
+     * chuyển bộ đó thành xe "Xe của tôi", chờ tài khoản đăng nhập nhận ([claimDeviceVehicles]).
      */
     private fun migrateLegacySettings(preferences: SharedPreferences) {
         val hasLegacy =
             preferences.contains(LEGACY_KEY_CAMERA_HEIGHT_M) ||
                     preferences.contains(LEGACY_KEY_BUMPER_OFFSET_M)
 
-        if (hasLegacy) {
+        if (hasLegacy && !preferences.contains(LEGACY_KEY_VEHICLES)) {
             val hasHorizon =
                 preferences.contains(LEGACY_KEY_HORIZON_OFFSET_PX) &&
                         preferences.contains(LEGACY_KEY_HORIZON_LANDSCAPE)
@@ -347,11 +501,10 @@ object AppSettings {
                     }
             )
 
-            _vehicles.value = listOf(vehicle)
-            _activeVehicleId.value = vehicle.id
+            preferences.edit()
+                .putString(LEGACY_KEY_VEHICLES, JSONArray().put(vehicleToJson(vehicle)).toString())
+                .apply()
         }
-
-        saveVehicles()
 
         preferences.edit()
             .remove(LEGACY_KEY_CAMERA_HEIGHT_M)
@@ -364,13 +517,15 @@ object AppSettings {
     // Lưu bằng org.json (có sẵn trong Android) thay vì Gson: không phụ thuộc tên field,
     // nên R8 đổi tên lớp hay field cũng không làm hỏng dữ liệu đã lưu
     private fun saveVehicles() {
+        val userId = accountId ?: return
         val array = JSONArray()
 
         vehicles.forEach { array.put(vehicleToJson(it)) }
 
         prefs?.edit()
-            ?.putString(KEY_VEHICLES, array.toString())
-            ?.putString(KEY_ACTIVE_VEHICLE_ID, activeVehicleId)
+            ?.putString("${KEY_ACCOUNT_VEHICLES}_$userId", array.toString())
+            ?.putString("${KEY_ACCOUNT_ACTIVE_VEHICLE_ID}_$userId", activeVehicleId)
+            ?.putStringSet("${KEY_ACCOUNT_UNSYNCED_VEHICLES}_$userId", unsyncedIds)
             ?.apply()
     }
 
@@ -383,6 +538,8 @@ object AppSettings {
             vehicle.horizonOffsetPx?.let { put("horizon_offset_px", it) }
             vehicle.horizonLandscape?.let { put("horizon_landscape", it) }
             vehicle.referenceHeightMeters?.let { put("reference_height_m", it) }
+            vehicle.calibratedFocalPx?.let { put("calibrated_focal_px", it) }
+            vehicle.calibratedDeviceId?.let { put("calibrated_device_id", it) }
         }
 
     private fun vehicleFromJson(json: JSONObject): VehicleProfile? {
@@ -401,23 +558,12 @@ object AppSettings {
             horizonLandscape =
                 if (json.has("horizon_landscape")) json.getBoolean("horizon_landscape") else null,
             referenceHeightMeters =
-                if (json.has("reference_height_m")) json.getDouble("reference_height_m") else null
+                if (json.has("reference_height_m")) json.getDouble("reference_height_m") else null,
+            calibratedFocalPx =
+                if (json.has("calibrated_focal_px")) json.getDouble("calibrated_focal_px") else null,
+            calibratedDeviceId =
+                if (json.has("calibrated_device_id")) json.getString("calibrated_device_id") else null
         )
-    }
-
-    /** value = null: xoá hiệu chỉnh, quay về tiêu cự mặc định. */
-    fun updateCalibratedFocalPx(value: Double?) {
-        require(value == null || value > 0.0) { "Tiêu cự phải lớn hơn 0" }
-
-        _calibratedFocalPx.value = value
-
-        prefs?.edit()?.apply {
-            if (value == null) {
-                remove(KEY_FOCAL_LENGTH_PX)
-            } else {
-                putFloat(KEY_FOCAL_LENGTH_PX, value.toFloat())
-            }
-        }?.apply()
     }
 
     fun updateDistanceMethod(value: DistanceMethod) {
@@ -428,50 +574,6 @@ object AppSettings {
     fun updateThemeMode(value: ThemeMode) {
         _themeMode.value = value
         prefs?.edit()?.putString(KEY_THEME_MODE, value.name)?.apply()
-    }
-
-    /** Đặt tên điện thoại này; để trống = quay về tên mặc định của hệ thống. */
-    fun updateDeviceName(name: String) {
-        val trimmed = name.trim().take(MAX_DEVICE_NAME_LENGTH)
-
-        customDeviceName = trimmed.takeIf { it.isNotEmpty() && it != defaultDeviceName }
-        _deviceName.value = customDeviceName ?: defaultDeviceName
-
-        val editor = prefs?.edit() ?: return
-
-        if (customDeviceName == null) {
-            editor.remove(KEY_DEVICE_NAME)
-        } else {
-            editor.putString(KEY_DEVICE_NAME, customDeviceName)
-        }
-
-        editor.apply()
-    }
-
-    private fun systemDeviceName(context: Context): String {
-        val userVisibleName =
-            try {
-                Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
-            } catch (e: Exception) {
-                null
-            }
-
-        val name =
-            userVisibleName?.trim()?.takeIf { it.isNotEmpty() }
-                ?: run {
-                    val manufacturer = Build.MANUFACTURER.orEmpty().trim()
-                    val model = Build.MODEL.orEmpty().trim()
-
-                    if (model.startsWith(manufacturer, ignoreCase = true)) {
-                        model
-                    } else {
-                        "$manufacturer $model".trim()
-                    }
-                        .replaceFirstChar { it.uppercase() }
-                        .ifEmpty { "Điện thoại" }
-                }
-
-        return name.take(MAX_DEVICE_NAME_LENGTH)
     }
 
     fun updateVoiceAlerts(value: Boolean) {

@@ -53,10 +53,15 @@ class VehicleAnalyzer(
     // Chỉ truy cập trên [executor]
     private var detector: VehicleDetector? = null
 
+    @Volatile
     private var loadFailed = false
 
     @Volatile
     private var closed = false
+
+    /** Đang rảnh, nhận được khung hình mới. */
+    val isIdle: Boolean
+        get() = !closed && !loadFailed && !busy.get()
 
     /**
      * Gọi từ luồng phân tích ảnh của camera, trả về ngay.

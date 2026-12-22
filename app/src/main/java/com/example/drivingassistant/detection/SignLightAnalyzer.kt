@@ -7,10 +7,15 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Chạy model biển báo / đèn (LiteRT) trên 1 luồng nền riêng
+ * Chạy model biển báo / đèn (LiteRT) trên 1 luồng nền riêng, song song với nhánh va chạm,
  * và trả kết quả về luồng chính.
+ *
+ * [offer] được gọi từ luồng nhận ảnh của camera; khung hình bị bỏ nếu khung trước
+ * chưa xử lý xong (không xếp hàng, để độ trễ không tích luỹ).
  *
  * Model được nạp ở luồng nền ngay khung hình đầu tiên
  * để không làm giật giao diện khi mở màn hình lái xe.
@@ -26,23 +31,52 @@ class SignLightAnalyzer(
     private val mainExecutor =
         ContextCompat.getMainExecutor(appContext)
 
-    // Camera gọi analyze() trên executor này
-    val executor: ExecutorService =
+    private val executor: ExecutorService =
         Executors.newSingleThreadExecutor()
+
+    private val busy = AtomicBoolean(false)
 
     private val tracker = TrafficSceneTracker()
 
+    // Chỉ truy cập trên [executor]
     private var detector: SignLightDetector? = null
 
+    @Volatile
     private var loadFailed = false
 
     @Volatile
     private var closed = false
 
+    /** Đang rảnh, nhận được khung hình mới. */
+    val isIdle: Boolean
+        get() = !closed && !loadFailed && !busy.get()
+
     /**
-     * Chỉ được gọi trên [executor].
+     * Gọi từ luồng nhận ảnh của camera, trả về ngay.
      */
-    fun analyze(bitmap: Bitmap) {
+    fun offer(frame: CameraFrame) {
+
+        if (closed || !busy.compareAndSet(false, true)) {
+            return
+        }
+
+        try {
+            executor.execute {
+                try {
+                    process(frame.bitmap)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Lỗi xử lý khung hình", e)
+                } finally {
+                    busy.set(false)
+                }
+            }
+        } catch (e: RejectedExecutionException) {
+            // Đã close()
+            busy.set(false)
+        }
+    }
+
+    private fun process(bitmap: Bitmap) {
 
         if (closed || loadFailed) {
             return
@@ -99,9 +133,13 @@ class SignLightAnalyzer(
         closed = true
 
         // Đóng model trên chính luồng đã dùng nó
-        executor.execute {
-            detector?.close()
-            detector = null
+        try {
+            executor.execute {
+                detector?.close()
+                detector = null
+            }
+        } catch (e: RejectedExecutionException) {
+            // Đã đóng rồi
         }
 
         executor.shutdown()

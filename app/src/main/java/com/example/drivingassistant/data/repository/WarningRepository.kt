@@ -19,9 +19,6 @@ class WarningRepository(
         severity: String,
         message: String,
         speedKmh: Double?,
-        latitude: Double?,
-        longitude: Double?,
-        confidence: Double? = null,
         details: Map<String, Any>? = null
     ): Boolean =
         WarningSender.sendWarning(
@@ -30,9 +27,6 @@ class WarningRepository(
             severity = severity,
             message = message,
             speedKmh = speedKmh,
-            latitude = latitude,
-            longitude = longitude,
-            confidence = confidence,
             details = details
         )
 }

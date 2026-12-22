@@ -27,7 +27,7 @@ data class CollisionRisk(
     val severity: WarningSeverity
 )
 
-/** Cảnh báo khoảng cách theo quy tắc 2 giây (bước 4). */
+/** Cảnh báo khoảng cách theo quy tắc 4 giây (bước 4). */
 data class DistanceRisk(
     val target: TrackedObject,
     val distanceMeters: Double,

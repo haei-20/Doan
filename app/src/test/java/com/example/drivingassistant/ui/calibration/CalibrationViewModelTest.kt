@@ -22,9 +22,9 @@ import com.example.drivingassistant.collision.VehicleFrame
 import com.example.drivingassistant.collision.frame
 import com.example.drivingassistant.collision.groundBoxAt
 import com.example.drivingassistant.data.local.AppSettings
-import com.example.drivingassistant.data.repository.SettingsRepository
 import com.example.drivingassistant.data.repository.VehicleRepository
 import com.example.drivingassistant.detection.CalibrationVision
+import com.example.drivingassistant.testing.FakeApi
 import com.example.drivingassistant.testing.MainDispatcherRule
 import com.example.drivingassistant.detection.CameraFrame
 import kotlinx.coroutines.cancel
@@ -56,15 +56,14 @@ class CalibrationViewModelTest {
         }
     }
 
-    private val vehicleRepository = VehicleRepository()
-    private val settingsRepository = SettingsRepository()
+    private val vehicleRepository = VehicleRepository(FakeApi())
 
     private lateinit var vision: FakeVision
 
     private val viewModels = mutableListOf<CalibrationViewModel>()
 
     private fun createViewModel() =
-        CalibrationViewModel(vehicleRepository, settingsRepository) { listener ->
+        CalibrationViewModel(vehicleRepository) { listener ->
             FakeVision(listener).also { vision = it }
         }.also { viewModels += it }
 
@@ -142,16 +141,15 @@ class CalibrationViewModelTest {
 
         // Trạng thái màn theo kịp dữ liệu vừa lưu
         assertTrue(viewModel.uiState.value.vehicle!!.isCalibrated)
-        assertEquals(FOCAL_PX, viewModel.uiState.value.savedFocalPx!!, 1e-3)
+        assertEquals(FOCAL_PX, viewModel.uiState.value.vehicle?.usableFocalPx!!, 1e-3)
         assertTrue(viewModel.uiState.value.hasSavedCalibration)
     }
 
     /** Máy báo tiêu cự: không cần khoảng cách, xoá f hiệu chỉnh cũ. */
     @Test
     fun deviceFocal_ignoresDistanceAndClearsSavedFocal() {
-        settingsRepository.updateCalibratedFocalPx(700.0)
-
         val viewModel = readyViewModel()
+        vehicleRepository.saveCalibration(1.3, null, TEST_GEOMETRY, 700.0)
         viewModel.onDistanceChange("abc")
 
         see(car(sample()), frames = 3, focal = FocalLength(FOCAL_PX, FocalSource.DEVICE))
@@ -187,7 +185,7 @@ class CalibrationViewModelTest {
     @Test
     fun prefillsHeightsFromActiveVehicle() {
         addVehicle()
-        vehicleRepository.saveCalibration(1.3, 1.75, TEST_GEOMETRY)
+        vehicleRepository.saveCalibration(1.3, 1.75, TEST_GEOMETRY, null)
 
         val state = createViewModel().uiState.value
 

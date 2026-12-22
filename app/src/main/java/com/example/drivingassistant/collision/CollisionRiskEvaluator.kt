@@ -12,6 +12,8 @@ import com.example.drivingassistant.data.model.WarningSeverity
  * Bước 5, TTC: đối tượng trong vùng làn trước mặt (kể cả người đi bộ) có
  * TTC < [dangerTtcSeconds] là DANGER, < [attentionTtcSeconds] là ATTENTION.
  *
+ * Bước này không xét tốc độ GPS: xe mình đứng yên mà có vật lao tới vẫn cảnh báo.
+ *
  * Khoảng cách và TTC đầu vào đã tính tới mũi xe mình ([MotionState.fromBumper]).
  * DANGER 2,0 s: phản xạ ~1,2 s + phanh gấp (~6 m/s²) ở tốc độ tiếp cận ~30 km/h cần
  * ~1,9 s, cộng độ trễ của app (làm mượt, cửa sổ tính độ dốc, giọng nói) ~0,5–0,8 s
@@ -27,7 +29,7 @@ import com.example.drivingassistant.data.model.WarningSeverity
 class CollisionRiskEvaluator(
     private val dangerTtcSeconds: Double = 2.0,
     private val attentionTtcSeconds: Double = 3.0,
-    private val safeHeadwaySeconds: Double = 2.0,
+    private val safeHeadwaySeconds: Double = 4.0,
     private val minSpeedForDistanceKmh: Float = 10f,
     private val minSpeedForOncomingKmh: Float = 10f,
     private val oncomingMarginKmh: Double = 15.0,

@@ -59,9 +59,6 @@ class DrivingViewModel(
     /** Vẽ khung các biển báo / đèn / xe nhận diện được (tắt được trong Cài đặt). */
     val showDetections: StateFlow<Boolean> = settingsRepository.showDetections
 
-    // Số cảnh báo đã phát trong hành trình này
-    private var warningCount = 0
-
     private val vision = createVision(
         object : DrivingVision.Listener {
 
@@ -98,10 +95,22 @@ class DrivingViewModel(
     val frameExecutor: Executor
         get() = vision.executor
 
+    /** false = mọi model đang bận, camera bỏ khung hình này. */
+    fun needsFrame(): Boolean = vision.needsFrame
+
     init {
         viewModelScope.launch {
             trip.gpsData.collect { gps ->
                 _uiState.update { it.copy(gpsStatus = gps.status) }
+            }
+        }
+
+        // Rời app quá 1 phút: hành trình đã tự kết thúc, quay lại thì sang màn Tổng kết
+        viewModelScope.launch {
+            trip.autoEnded.collect { ended ->
+                if (ended) {
+                    _uiState.update { it.copy(tripEnded = true) }
+                }
             }
         }
     }
@@ -122,7 +131,7 @@ class DrivingViewModel(
             try {
                 // Kết thúc trên máy trước (không cần mạng),
                 // rồi thử gửi máy chủ; mất mạng thì tự gửi lại khi có mạng
-                trip.finishTrip(warningCount)
+                trip.finishTrip(trip.warningCount)
 
                 _uiState.update { it.copy(tripEnded = true) }
 
@@ -154,7 +163,7 @@ class DrivingViewModel(
         // Rời màn lái xe vì bị đăng xuất (phiên hết hạn): kết thúc hành trình,
         // gửi lên máy chủ khi đăng nhập lại
         if (trip.isTracking && !authRepository.isLoggedIn) {
-            trip.finishTripLater(warningCount)
+            trip.finishTripLater(trip.warningCount)
         }
 
         vision.close()
@@ -174,7 +183,7 @@ class DrivingViewModel(
             return
         }
 
-        warningCount++
+        trip.warningCount++
 
         // Hiện banner cảnh báo; id tăng dần để cùng 1 nội dung phát lại vẫn hẹn giờ ẩn từ đầu
         _uiState.update {
@@ -188,7 +197,7 @@ class DrivingViewModel(
         }
 
         viewModelScope.launch {
-            // Vị trí và tốc độ lúc gửi
+            // Tốc độ lúc gửi
             val gps = trip.gpsData.value
 
             trip.sendWarning(
@@ -196,9 +205,6 @@ class DrivingViewModel(
                 severity = warning.severity.name,
                 message = warning.message,
                 speedKmh = gps.speedKmh.toDouble(),
-                latitude = gps.latitude,
-                longitude = gps.longitude,
-                confidence = warning.confidence.toDouble(),
                 details = warning.details
             )
         }

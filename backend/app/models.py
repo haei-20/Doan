@@ -238,11 +238,6 @@ class Trip(Base):
         nullable=True
     )
 
-    average_speed_kmh: Mapped[float | None] = mapped_column(
-        Numeric(6, 2),
-        nullable=True
-    )
-
     max_speed_kmh: Mapped[float | None] = mapped_column(
         Numeric(6, 2),
         nullable=True
@@ -252,6 +247,19 @@ class Trip(Base):
     def vehicle_name(self) -> str:
         """Tên xe hiện tại (đổi tên xe thì hành trình cũ cũng hiện tên mới)."""
         return self.vehicle.name
+
+    @property
+    def average_speed_kmh(self) -> float | None:
+        """Không lưu trong CSDL: tính từ quãng đường và thời gian của hành trình."""
+        if self.ended_at is None or not self.distance_km:
+            return None
+
+        hours = (self.ended_at - self.started_at).total_seconds() / 3600
+
+        if hours <= 0:
+            return None
+
+        return round(float(self.distance_km) / hours, 2)
 
 
 class WarningEvent(Base):

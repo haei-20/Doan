@@ -21,7 +21,7 @@ from app import migrate
 from app.auth import hash_password
 from app.database import DATABASE_URL, Base, engine
 from app.models import Trip, User, Vehicle, WarningEvent
-from app.schemas import AccountDelete, TripCreate, TripEnd, VehicleWrite, WarningCreate
+from app.schemas import AccountDelete, TripCreate, TripEnd, TripResponse, VehicleWrite, WarningCreate
 
 NOW = datetime(2026, 12, 1, 8, 0, tzinfo=timezone.utc)
 
@@ -130,6 +130,35 @@ class VehicleApiTest(SchemaTestCase):
         self.assert_status(404, api.end_trip, trip_id,
                            TripEnd(ended_at=NOW + timedelta(hours=1)), self.binh, self.db)
         self.assertEqual("Vios", self.db.get(Vehicle, "xe-an").name)
+
+    def test_average_speed_is_computed_not_stored(self):
+        self.save(self.an, "xe-an")
+        trip = api.create_trip(
+            TripCreate(started_at=NOW, vehicle_id="xe-an"), self.an, self.db)
+        self.assertIsNone(TripResponse.model_validate(trip).average_speed_kmh)
+
+        # App cũ vẫn gửi average_speed_kmh: bỏ qua, không báo lỗi
+        end = TripEnd.model_validate({
+            "ended_at": NOW + timedelta(minutes=30),
+            "distance_km": 20,
+            "average_speed_kmh": 99,
+            "max_speed_kmh": 60
+        })
+        api.end_trip(trip.id, end, self.an, self.db)
+
+        self.assertEqual(40.0, TripResponse.model_validate(trip).average_speed_kmh)
+        self.assertEqual(
+            40.0, api.get_trip_detail(trip.id, self.an, self.db).average_speed_kmh)
+
+        columns = {c["name"] for c in inspect(self.engine).get_columns("trips", schema=self.schema)}
+        self.assertNotIn("average_speed_kmh", columns)
+
+    def test_average_speed_is_empty_without_distance_or_duration(self):
+        hour = timedelta(hours=1)
+        self.assertIsNone(Trip(started_at=NOW, ended_at=NOW + hour).average_speed_kmh)
+        self.assertIsNone(
+            Trip(started_at=NOW, ended_at=NOW + hour, distance_km=0).average_speed_kmh)
+        self.assertIsNone(Trip(started_at=NOW, ended_at=NOW, distance_km=5).average_speed_kmh)
 
     def test_deleting_vehicle_deletes_only_its_history(self):
         self.save(self.an, "xe-1")

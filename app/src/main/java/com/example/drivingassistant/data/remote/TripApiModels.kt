@@ -30,6 +30,7 @@ data class TripResponse(
     @SerializedName("distance_km")
     val distanceKm: Double?,
 
+    // Máy chủ tính từ quãng đường và thời gian, không lưu trong CSDL
     @SerializedName("average_speed_kmh")
     val averageSpeedKmh: Double?,
 
@@ -43,9 +44,6 @@ data class TripEndRequest(
 
     @SerializedName("distance_km")
     val distanceKm: Double? = null,
-
-    @SerializedName("average_speed_kmh")
-    val averageSpeedKmh: Double? = null,
 
     @SerializedName("max_speed_kmh")
     val maxSpeedKmh: Double? = null
@@ -70,6 +68,7 @@ data class TripDetailResponse(
     @SerializedName("distance_km")
     val distanceKm: Double?,
 
+    // Máy chủ tính từ quãng đường và thời gian, không lưu trong CSDL
     @SerializedName("average_speed_kmh")
     val averageSpeedKmh: Double?,
 

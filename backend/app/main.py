@@ -589,7 +589,6 @@ def end_trip(
 
     trip.ended_at = trip_data.ended_at
     trip.distance_km = trip_data.distance_km
-    trip.average_speed_kmh = trip_data.average_speed_kmh
     trip.max_speed_kmh = trip_data.max_speed_kmh
 
     db.commit()

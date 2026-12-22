@@ -177,7 +177,6 @@ object TripTracking {
         TripStore.saveActive(
             trip.copy(
                 distanceKm = stats.distanceKm,
-                averageSpeedKmh = stats.averageSpeedKmh,
                 maxSpeedKmh = stats.maxSpeedKmh,
                 lastUpdatedAt = updatedAt
             )
@@ -215,7 +214,6 @@ object TripTracking {
             endRequest = TripEndRequest(
                 endedAt = exit?.exitedAt ?: OffsetDateTime.now().toString(),
                 distanceKm = stats.distanceKm,
-                averageSpeedKmh = stats.averageSpeedKmh,
                 maxSpeedKmh = stats.maxSpeedKmh
             ),
             summary = summary
@@ -251,7 +249,6 @@ object TripTracking {
             TripEndRequest(
                 endedAt = trip.lastUpdatedAt ?: trip.startedAt,
                 distanceKm = trip.distanceKm,
-                averageSpeedKmh = trip.averageSpeedKmh,
                 maxSpeedKmh = trip.maxSpeedKmh
             )
         )

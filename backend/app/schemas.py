@@ -58,7 +58,6 @@ class TripEnd(BaseModel):
 
     # Quãng đường / tốc độ không được âm
     distance_km: float | None = Field(default=None, ge=0)
-    average_speed_kmh: float | None = Field(default=None, ge=0)
     max_speed_kmh: float | None = Field(default=None, ge=0)
 
 

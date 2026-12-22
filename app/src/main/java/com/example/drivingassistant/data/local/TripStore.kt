@@ -24,7 +24,6 @@ data class StoredTrip(
 
     // Số liệu gần nhất, dùng để kết thúc hộ hành trình khi app bị tắt giữa chừng
     val distanceKm: Double = 0.0,
-    val averageSpeedKmh: Double? = null,
     val maxSpeedKmh: Double? = null,
     val lastUpdatedAt: String? = null,
 

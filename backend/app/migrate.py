@@ -8,19 +8,24 @@ Các file đều viết kiểu IF NOT EXISTS nên chạy lại không sao.
 
 from pathlib import Path
 
+from sqlalchemy import Connection
+
 from app.database import engine
 
 
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 
 
-def main() -> None:
-    files = sorted(SQL_DIR.glob("*.sql"))
+def run(connection: Connection, files: list[Path] | None = None) -> None:
+    for path in files or sorted(SQL_DIR.glob("*.sql")):
+        print(f"Running {path.name}")
+        connection.exec_driver_sql(path.read_text(encoding="utf-8"))
 
+
+def main() -> None:
+    # 1 giao dịch cho tất cả: lỗi giữa chừng thì CSDL giữ nguyên như cũ
     with engine.begin() as connection:
-        for path in files:
-            print(f"Running {path.name}")
-            connection.exec_driver_sql(path.read_text(encoding="utf-8"))
+        run(connection)
 
     print("Done.")
 

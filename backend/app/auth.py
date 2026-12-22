@@ -92,7 +92,6 @@ def issue_token(db: Session, user: User) -> str:
         AuthToken(
             user_id=user.id,
             token_hash=_hash_token(token),
-            created_at=now,
             expires_at=now + TOKEN_LIFETIME
         )
     )
@@ -239,8 +238,5 @@ def get_current_user(
         db.delete(auth_token)
         db.commit()
         raise _unauthorized("Phiên đăng nhập đã hết hạn, hãy đăng nhập lại")
-
-    if not user.is_active:
-        raise _unauthorized("Tài khoản đã bị khoá")
 
     return user

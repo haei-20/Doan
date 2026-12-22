@@ -10,9 +10,11 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
+    func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -42,17 +44,6 @@ class User(Base):
         nullable=False
     )
 
-    is_active: Mapped[bool] = mapped_column(
-        Boolean,
-        nullable=False,
-        default=True
-    )
-
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False
-    )
-
 
 class AuthToken(Base):
     __tablename__ = "auth_tokens"
@@ -76,11 +67,6 @@ class AuthToken(Base):
         String(64),
         nullable=False,
         unique=True
-    )
-
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False
     )
 
     expires_at: Mapped[datetime] = mapped_column(
@@ -135,6 +121,88 @@ class PasswordResetCode(Base):
     )
 
 
+class Vehicle(Base):
+    """
+    Xe của người dùng kèm cấu hình camera khi lái xe đó. Mã xe do app tạo (UUID) để thêm xe
+    được cả khi mất mạng. Xoá xe là xoá luôn hành trình và cảnh báo của xe.
+    """
+
+    __tablename__ = "vehicles"
+
+    # 1 người không có 2 xe trùng tên; khác người thì được
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "name",
+            name="vehicles_user_id_name_key"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(64),
+        primary_key=True
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE"
+        ),
+        nullable=False
+    )
+
+    name: Mapped[str] = mapped_column(
+        String(40),
+        nullable=False
+    )
+
+    # Khoảng cách ngang từ camera tới mũi xe (m)
+    bumper_offset_m: Mapped[float] = mapped_column(
+        Float,
+        nullable=False
+    )
+
+    # Các trường dưới do màn Hiệu chỉnh ghi; NULL = chưa có
+    camera_height_m: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    reference_height_m: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    horizon_offset_px: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    horizon_landscape: Mapped[bool | None] = mapped_column(
+        Boolean,
+        nullable=True
+    )
+
+    calibrated_focal_px: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    # Điện thoại đã hiệu chỉnh: đường chân trời và tiêu cự chỉ đúng với camera của máy đó
+    calibrated_device_id: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True
+    )
+
+    # Giữ thứ tự xe giống nhau trên mọi điện thoại
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+
 class Trip(Base):
     __tablename__ = "trips"
 
@@ -143,39 +211,17 @@ class Trip(Base):
         primary_key=True
     )
 
-    # Hành trình cũ tạo trước khi có đăng nhập thì user_id = NULL
-    user_id: Mapped[int | None] = mapped_column(
-        BigInteger,
+    # Hành trình thuộc xe, xe thuộc người dùng: chủ hành trình = vehicle.user_id
+    vehicle_id: Mapped[str] = mapped_column(
+        String(64),
         ForeignKey(
-            "users.id",
+            "vehicles.id",
             ondelete="CASCADE"
         ),
-        nullable=True
+        nullable=False
     )
 
-    # Xe lưu trên điện thoại: mã xe do app tạo + tên xe lúc bắt đầu.
-    # NULL = hành trình tạo trước khi có hồ sơ xe
-    vehicle_id: Mapped[str | None] = mapped_column(
-        String(64),
-        nullable=True
-    )
-
-    vehicle_name: Mapped[str | None] = mapped_column(
-        String(40),
-        nullable=True
-    )
-
-    # Điện thoại ghi hành trình: mã máy do app tạo + tên máy lúc bắt đầu.
-    # NULL = hành trình tạo trước khi có thông tin máy
-    device_id: Mapped[str | None] = mapped_column(
-        String(64),
-        nullable=True
-    )
-
-    device_name: Mapped[str | None] = mapped_column(
-        String(40),
-        nullable=True
-    )
+    vehicle: Mapped[Vehicle] = relationship(lazy="joined", innerjoin=True)
 
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -184,26 +230,6 @@ class Trip(Base):
 
     ended_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
-        nullable=True
-    )
-
-    start_latitude: Mapped[float | None] = mapped_column(
-        Float,
-        nullable=True
-    )
-
-    start_longitude: Mapped[float | None] = mapped_column(
-        Float,
-        nullable=True
-    )
-
-    end_latitude: Mapped[float | None] = mapped_column(
-        Float,
-        nullable=True
-    )
-
-    end_longitude: Mapped[float | None] = mapped_column(
-        Float,
         nullable=True
     )
 
@@ -222,10 +248,10 @@ class Trip(Base):
         nullable=True
     )
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False
-    )
+    @property
+    def vehicle_name(self) -> str:
+        """Tên xe hiện tại (đổi tên xe thì hành trình cũ cũng hiện tên mới)."""
+        return self.vehicle.name
 
 
 class WarningEvent(Base):
@@ -262,21 +288,6 @@ class WarningEvent(Base):
 
     speed_kmh: Mapped[float | None] = mapped_column(
         Numeric(6, 2),
-        nullable=True
-    )
-
-    latitude: Mapped[float | None] = mapped_column(
-        Float,
-        nullable=True
-    )
-
-    longitude: Mapped[float | None] = mapped_column(
-        Float,
-        nullable=True
-    )
-
-    confidence: Mapped[float | None] = mapped_column(
-        Numeric(5, 4),
         nullable=True
     )
 

@@ -29,10 +29,16 @@ Cách cài đặt và chạy: [README gốc, mục Installation](../README.md#6-
 | `users` | Tài khoản người dùng, đăng nhập bằng email |
 | `auth_tokens` | Token đăng nhập đang hiệu lực |
 | `password_reset_codes` | Mã khôi phục mật khẩu |
-| `trips` | Hành trình: thời gian, quãng đường, tốc độ, xe và điện thoại đã ghi |
-| `warning_events` | Cảnh báo trong từng hành trình: loại, mức, vị trí, thông tin chi tiết |
+| `vehicles` | Xe của người dùng kèm cấu hình camera: camera tới mũi xe, chiều cao camera, chiều cao xe mẫu, đường chân trời, tiêu cự, điện thoại đã hiệu chỉnh |
+| `trips` | Hành trình của từng xe: thời gian, quãng đường, tốc độ |
+| `warning_events` | Cảnh báo trong từng hành trình: loại, mức, nội dung, tốc độ, thông tin chi tiết |
 
-Mức cảnh báo chỉ nhận `ATTENTION` hoặc `DANGER`. Hành trình và cảnh báo thuộc về tài khoản tạo ra chúng; xoá tài khoản sẽ xoá toàn bộ dữ liệu liên quan.
+```
+users 1 ── n vehicles 1 ── n trips 1 ── n warning_events
+users 1 ── n auth_tokens, password_reset_codes
+```
+
+Mức cảnh báo chỉ nhận `ATTENTION` hoặc `DANGER`. Chủ của hành trình xác định qua xe (`trips.vehicle_id` → `vehicles.user_id`). Xoá xe xoá luôn hành trình và cảnh báo của xe; xoá tài khoản xoá toàn bộ dữ liệu liên quan. Một người không có hai xe trùng tên (`UNIQUE (user_id, name)`), khác người thì được.
 
 ## API
 
@@ -40,6 +46,7 @@ Mức cảnh báo chỉ nhận `ATTENTION` hoặc `DANGER`. Hành trình và c�
 | --- | --- |
 | Kiểm tra | `GET /health` |
 | Tài khoản | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET`/`PATCH`/`DELETE /auth/me`, `POST /auth/change-password`, `POST /auth/forgot-password`, `POST /auth/reset-password` |
+| Xe | `GET /vehicles`, `PUT /vehicles/{vehicle_id}` (thêm hoặc ghi đè, mã xe do ứng dụng tạo), `DELETE /vehicles/{vehicle_id}` |
 | Hành trình | `POST /trips`, `GET /trips`, `GET /trips/{trip_id}`, `PATCH /trips/{trip_id}/end` |
 | Cảnh báo | `POST /trips/{trip_id}/warnings`, `GET /trips/{trip_id}/warnings` |
 | Thống kê | `GET /stats/warnings` (thêm `?vehicle_id=` để lọc theo xe) |
@@ -59,7 +66,7 @@ Tài liệu API tự sinh có ở `/docs` khi máy chủ đang chạy. Hợp đ�
 
 Bộ đếm đăng nhập sai nằm trong bộ nhớ của tiến trình: khởi động lại máy chủ thì đếm lại từ đầu, chạy nhiều worker thì mỗi worker đếm riêng. Cách làm này đủ cho quy mô đồ án, chưa phù hợp khi triển khai nhiều máy chủ.
 
-Mã lỗi chính: `401` sai thông tin đăng nhập hoặc token không hợp lệ, `403` tài khoản bị khoá, `409` email đã được đăng ký, `429` đăng nhập sai quá nhiều lần hoặc xin mã khôi phục quá sớm.
+Mã lỗi chính: `401` sai thông tin đăng nhập hoặc token không hợp lệ, `403` mã xe đã thuộc tài khoản khác, `404` không có hoặc không thuộc người dùng, `409` email đã được đăng ký hoặc trùng tên xe, `429` đăng nhập sai quá nhiều lần hoặc xin mã khôi phục quá sớm.
 
 ## Email
 
@@ -69,18 +76,28 @@ Mã khôi phục mật khẩu được gửi qua SMTP, mặc định là Gmail v
 
 | File | Thay đổi |
 | --- | --- |
+| `000_base_tables.sql` | Tạo `trips`, `warning_events` cho cơ sở dữ liệu trống |
 | `001_users_auth.sql` | Thêm tài khoản người dùng và token đăng nhập; gắn hành trình với người dùng |
 | `002_email_login_password_reset.sql` | Chuyển sang đăng nhập bằng email; thêm mã khôi phục mật khẩu |
 | `003_trip_vehicle.sql` | Ghi lại xe của từng hành trình |
-| `004_trip_device.sql` | Ghi lại điện thoại đã ghi hành trình |
+| `004_trip_device.sql` | Ghi lại điện thoại đã ghi hành trình (005 bỏ lại) |
+| `005_account_vehicles.sql` | Xe thuộc tài khoản, hành trình thuộc xe; bỏ các cột không dùng. **Có xoá dữ liệu**, sao lưu trước khi chạy |
 
-Các file viết theo kiểu `IF NOT EXISTS` nên chạy lại nhiều lần không lỗi. Thư mục `sql/` không chứa lệnh tạo bảng `trips` và `warning_events`: với cơ sở dữ liệu mới, cần tạo bảng từ mô hình SQLAlchemy trước rồi mới chạy migration. Lệnh đầy đủ ở [README gốc, mục Máy chủ](../README.md#máy-chủ).
+Luôn chạy đủ các file bằng `python -m app.migrate` (một giao dịch, lỗi thì giữ nguyên cơ sở dữ liệu); chạy lại nhiều lần không lỗi. Lệnh dùng được cho cả cơ sở dữ liệu trống.
+
+## Kiểm thử
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t .
+```
+
+Cần PostgreSQL theo `.env`. Mỗi test tạo một schema tạm rồi xoá, không đụng dữ liệu thật.
 
 ## Quy trình thêm trường dữ liệu
 
 1. Cập nhật mô hình trong `app/models.py` và thêm file migration kế tiếp trong `sql/`, viết theo kiểu `IF NOT EXISTS`.
 2. Cập nhật `app/schemas.py` và endpoint trong `app/main.py`.
-3. Cập nhật mô hình dữ liệu API phía ứng dụng trong package `data/remote` (`TripApiModels.kt`, `WarningApiModels.kt`, `StatsApiModels.kt`, `AuthApiModels.kt`).
+3. Cập nhật mô hình dữ liệu API phía ứng dụng trong package `data/remote` (`VehicleApiModels.kt`, `TripApiModels.kt`, `WarningApiModels.kt`, `StatsApiModels.kt`, `AuthApiModels.kt`).
 4. Cập nhật hợp đồng dữ liệu `docs/ai-output-interface.md` và bảng API ở trên.
 
 Schema được quản lý bằng các file SQL đánh số, không dùng Alembic.

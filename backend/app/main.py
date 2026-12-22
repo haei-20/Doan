@@ -1,8 +1,9 @@
 import logging
 from datetime import datetime, timezone
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Path, Response
 from sqlalchemy import case, delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import (
@@ -21,7 +22,7 @@ from app.config import APP_ENV
 from app.login_limiter import LoginLimiter
 from app.database import get_db, test_database_connection
 from app.mailer import send_email
-from app.models import AuthToken, PasswordResetCode, Trip, User, WarningEvent
+from app.models import AuthToken, PasswordResetCode, Trip, User, Vehicle, WarningEvent
 from app.schemas import (
     AccountDelete,
     ForgotPasswordRequest,
@@ -37,6 +38,8 @@ from app.schemas import (
     UserRegister,
     UserResponse,
     UserUpdate,
+    VehicleResponse,
+    VehicleWrite,
     WarningCreate,
     WarningResponse,
     WarningStatsResponse,
@@ -117,9 +120,7 @@ def register(
     user = User(
         email=data.email,
         password_hash=hash_password(data.password),
-        full_name=data.full_name,
-        is_active=True,
-        created_at=datetime.now(timezone.utc)
+        full_name=data.full_name
     )
 
     db.add(user)
@@ -167,12 +168,6 @@ def login(
         )
 
     login_limiter.reset(data.email)
-
-    if not user.is_active:
-        raise HTTPException(
-            status_code=403,
-            detail="Tài khoản đã bị khoá"
-        )
 
     token = issue_token(db, user)
     db.commit()
@@ -235,7 +230,7 @@ def delete_me(
 ):
     """
     Xoá tài khoản và toàn bộ dữ liệu của người dùng (yêu cầu của Google Play):
-    cảnh báo, hành trình, token, mã khôi phục, rồi tới tài khoản.
+    cảnh báo, hành trình, xe, token, mã khôi phục, rồi tới tài khoản.
     Xoá tường minh từng bảng, không dựa vào ON DELETE CASCADE của CSDL.
     """
     if not verify_password(data.password, current_user.password_hash):
@@ -246,12 +241,14 @@ def delete_me(
 
     user_id = current_user.id
 
-    user_trip_ids = select(Trip.id).where(Trip.user_id == user_id)
+    user_vehicle_ids = select(Vehicle.id).where(Vehicle.user_id == user_id)
+    user_trip_ids = select(Trip.id).where(Trip.vehicle_id.in_(user_vehicle_ids))
 
     db.execute(
         delete(WarningEvent).where(WarningEvent.trip_id.in_(user_trip_ids))
     )
-    db.execute(delete(Trip).where(Trip.user_id == user_id))
+    db.execute(delete(Trip).where(Trip.vehicle_id.in_(user_vehicle_ids)))
+    db.execute(delete(Vehicle).where(Vehicle.user_id == user_id))
     db.execute(delete(AuthToken).where(AuthToken.user_id == user_id))
     db.execute(
         delete(PasswordResetCode).where(PasswordResetCode.user_id == user_id)
@@ -312,7 +309,7 @@ def forgot_password(
         select(User).where(User.email == data.email)
     )
 
-    if user is None or not user.is_active:
+    if user is None:
         return reply
 
     try:
@@ -378,6 +375,25 @@ def reset_password(
     return Response(status_code=204)
 
 
+def get_own_vehicle(
+    db: Session,
+    vehicle_id: str,
+    user: User
+) -> Vehicle:
+    """
+    Lấy xe của chính người dùng; xe của người khác cũng trả 404 để không lộ là có tồn tại.
+    """
+    vehicle = db.get(Vehicle, vehicle_id)
+
+    if vehicle is None or vehicle.user_id != user.id:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy xe"
+        )
+
+    return vehicle
+
+
 def get_own_trip(
     db: Session,
     trip_id: int,
@@ -389,13 +405,100 @@ def get_own_trip(
     """
     trip = db.get(Trip, trip_id)
 
-    if trip is None or trip.user_id != user.id:
+    if trip is None or trip.vehicle.user_id != user.id:
         raise HTTPException(
             status_code=404,
             detail="Trip not found"
         )
 
     return trip
+
+
+# ======================== Xe ========================
+
+
+@app.get(
+    "/vehicles",
+    response_model=list[VehicleResponse]
+)
+def get_vehicles(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    return db.scalars(
+        select(Vehicle)
+        .where(Vehicle.user_id == current_user.id)
+        .order_by(Vehicle.created_at, Vehicle.id)
+    ).all()
+
+
+@app.put(
+    "/vehicles/{vehicle_id}",
+    response_model=VehicleResponse
+)
+def save_vehicle(
+    data: VehicleWrite,
+    vehicle_id: str = Path(min_length=1, max_length=64),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Thêm xe (mã xe do app tạo) hoặc ghi đè xe đã có. Gửi lại nhiều lần cho cùng kết quả,
+    nên app gửi lại được sau khi mất mạng.
+    """
+    vehicle = db.get(Vehicle, vehicle_id)
+
+    if vehicle is None:
+        vehicle = Vehicle(id=vehicle_id, user_id=current_user.id)
+        db.add(vehicle)
+
+    elif vehicle.user_id != current_user.id:
+        # 403, không phải 404: app nhận 403 thì tạo mã khác cho xe rồi gửi lại
+        raise HTTPException(
+            status_code=403,
+            detail="Mã xe đã thuộc tài khoản khác"
+        )
+
+    for field, value in data.model_dump().items():
+        setattr(vehicle, field, value)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Bạn đã có xe tên này"
+        )
+
+    db.refresh(vehicle)
+
+    return vehicle
+
+
+@app.delete(
+    "/vehicles/{vehicle_id}",
+    status_code=204
+)
+def delete_vehicle(
+    vehicle_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Xoá xe cùng toàn bộ hành trình và cảnh báo của xe; không hoàn tác được."""
+    vehicle = get_own_vehicle(db, vehicle_id, current_user)
+
+    vehicle_trip_ids = select(Trip.id).where(Trip.vehicle_id == vehicle.id)
+
+    db.execute(
+        delete(WarningEvent).where(WarningEvent.trip_id.in_(vehicle_trip_ids))
+    )
+    db.execute(delete(Trip).where(Trip.vehicle_id == vehicle.id))
+    db.execute(delete(Vehicle).where(Vehicle.id == vehicle.id))
+
+    db.commit()
+
+    return Response(status_code=204)
 
 
 # ======================== Hành trình ========================
@@ -411,16 +514,11 @@ def create_trip(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    vehicle = get_own_vehicle(db, trip_data.vehicle_id, current_user)
+
     trip = Trip(
-        user_id=current_user.id,
-        vehicle_id=trip_data.vehicle_id,
-        vehicle_name=trip_data.vehicle_name,
-        device_id=trip_data.device_id,
-        device_name=trip_data.device_name,
-        started_at=trip_data.started_at,
-        start_latitude=trip_data.start_latitude,
-        start_longitude=trip_data.start_longitude,
-        created_at=datetime.now(timezone.utc)
+        vehicle_id=vehicle.id,
+        started_at=trip_data.started_at
     )
 
     db.add(trip)
@@ -442,7 +540,8 @@ def get_trips(
     """vehicle_id: chỉ lấy hành trình của 1 xe; bỏ trống = tất cả xe."""
     statement = (
         select(Trip)
-        .where(Trip.user_id == current_user.id)
+        .join(Vehicle, Vehicle.id == Trip.vehicle_id)
+        .where(Vehicle.user_id == current_user.id)
         .order_by(Trip.started_at.desc())
     )
 
@@ -489,8 +588,6 @@ def end_trip(
         )
 
     trip.ended_at = trip_data.ended_at
-    trip.end_latitude = trip_data.end_latitude
-    trip.end_longitude = trip_data.end_longitude
     trip.distance_km = trip_data.distance_km
     trip.average_speed_kmh = trip_data.average_speed_kmh
     trip.max_speed_kmh = trip_data.max_speed_kmh
@@ -519,9 +616,6 @@ def create_warning(
         severity=warning_data.severity,
         message=warning_data.message,
         speed_kmh=warning_data.speed_kmh,
-        latitude=warning_data.latitude,
-        longitude=warning_data.longitude,
-        confidence=warning_data.confidence,
         details=warning_data.details,
         occurred_at=(
             warning_data.occurred_at
@@ -639,13 +733,14 @@ def get_warning_stats(
     (COLLISION, DISTANCE, ...), kèm số mức chú ý / nguy hiểm.
     vehicle_id: chỉ tính hành trình của 1 xe; bỏ trống = tất cả xe.
     """
-    trip_filter = [Trip.user_id == current_user.id]
+    trip_filter = [Vehicle.user_id == current_user.id]
 
     if vehicle_id is not None:
         trip_filter.append(Trip.vehicle_id == vehicle_id)
 
     total_trips = db.scalar(
         select(func.count(Trip.id))
+        .join(Vehicle, Vehicle.id == Trip.vehicle_id)
         .where(*trip_filter)
     ) or 0
 
@@ -667,6 +762,7 @@ def get_warning_stats(
             )
         )
         .join(Trip, Trip.id == WarningEvent.trip_id)
+        .join(Vehicle, Vehicle.id == Trip.vehicle_id)
         .where(*trip_filter)
         .group_by(
             WarningEvent.warning_type

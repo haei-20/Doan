@@ -5,26 +5,56 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class VehicleWrite(BaseModel):
+    """Toàn bộ thông số của 1 xe; app gửi đủ mỗi lần lưu, trường trống = NULL."""
+
+    name: str = Field(min_length=1, max_length=40)
+    bumper_offset_m: float = Field(ge=0, le=5)
+
+    camera_height_m: float | None = Field(default=None, gt=0)
+    reference_height_m: float | None = Field(default=None, gt=0)
+    horizon_offset_px: float | None = None
+    horizon_landscape: bool | None = None
+    calibrated_focal_px: float | None = Field(default=None, gt=0)
+    calibrated_device_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str) -> str:
+        value = value.strip()
+
+        if not value:
+            raise ValueError("Tên xe không được để trống")
+
+        return value
+
+
+class VehicleResponse(BaseModel):
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
+    id: str
+    name: str
+    bumper_offset_m: float
+
+    camera_height_m: float | None
+    reference_height_m: float | None
+    horizon_offset_px: float | None
+    horizon_landscape: bool | None
+    calibrated_focal_px: float | None
+    calibrated_device_id: str | None
+
+
 class TripCreate(BaseModel):
     started_at: datetime
 
-    # Xe của người dùng (chỉ lưu trên điện thoại); để trống = không gán xe
-    vehicle_id: str | None = Field(default=None, min_length=1, max_length=64)
-    vehicle_name: str | None = Field(default=None, min_length=1, max_length=40)
-
-    # Điện thoại ghi hành trình (xe khác nhau theo từng máy); để trống = không rõ máy
-    device_id: str | None = Field(default=None, min_length=1, max_length=64)
-    device_name: str | None = Field(default=None, min_length=1, max_length=40)
-
-    start_latitude: float | None = None
-    start_longitude: float | None = None
+    # Xe của người dùng đang đăng nhập, phải có trong bảng vehicles
+    vehicle_id: str = Field(min_length=1, max_length=64)
 
 
 class TripEnd(BaseModel):
     ended_at: datetime
-
-    end_latitude: float | None = None
-    end_longitude: float | None = None
 
     # Quãng đường / tốc độ không được âm
     distance_km: float | None = Field(default=None, ge=0)
@@ -41,23 +71,13 @@ class TripResponse(BaseModel):
     started_at: datetime
     ended_at: datetime | None
 
-    vehicle_id: str | None = None
-    vehicle_name: str | None = None
-
-    device_id: str | None = None
-    device_name: str | None = None
-
-    start_latitude: float | None
-    start_longitude: float | None
-
-    end_latitude: float | None
-    end_longitude: float | None
+    vehicle_id: str
+    vehicle_name: str
 
     distance_km: float | None
     average_speed_kmh: float | None
     max_speed_kmh: float | None
 
-    created_at: datetime
 
 class TripDetailResponse(TripResponse):
     total_warnings: int
@@ -93,11 +113,6 @@ class WarningCreate(BaseModel):
 
     speed_kmh: float | None = None
 
-    latitude: float | None = None
-    longitude: float | None = None
-
-    confidence: float | None = None
-
     details: dict | None = None
 
     occurred_at: datetime | None = None
@@ -116,11 +131,6 @@ class WarningResponse(BaseModel):
     message: str | None
 
     speed_kmh: float | None
-
-    latitude: float | None
-    longitude: float | None
-
-    confidence: float | None
 
     details: dict | None
 
@@ -211,7 +221,6 @@ class UserResponse(BaseModel):
     id: int
     email: str
     full_name: str
-    created_at: datetime
 
 
 class TokenResponse(BaseModel):

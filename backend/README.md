@@ -51,7 +51,7 @@ Mức cảnh báo chỉ nhận `ATTENTION` hoặc `DANGER`. Chủ của hành tr
 | Cảnh báo | `POST /trips/{trip_id}/warnings`, `GET /trips/{trip_id}/warnings` |
 | Thống kê | `GET /stats/warnings` (thêm `?vehicle_id=` để lọc theo xe) |
 
-Tài liệu API tự sinh có ở `/docs` khi máy chủ đang chạy. Hợp đồng dữ liệu giữa ứng dụng và máy chủ ở `docs/ai-output-interface.md`.
+Tài liệu API tự sinh có ở `/docs` khi máy chủ đang chạy.
 
 ## Bảo mật
 
@@ -98,6 +98,6 @@ Cần PostgreSQL theo `.env`. Mỗi test tạo một schema tạm rồi xoá, kh
 1. Cập nhật mô hình trong `app/models.py` và thêm file migration kế tiếp trong `sql/`, viết theo kiểu `IF NOT EXISTS`.
 2. Cập nhật `app/schemas.py` và endpoint trong `app/main.py`.
 3. Cập nhật mô hình dữ liệu API phía ứng dụng trong package `data/remote` (`VehicleApiModels.kt`, `TripApiModels.kt`, `WarningApiModels.kt`, `StatsApiModels.kt`, `AuthApiModels.kt`).
-4. Cập nhật hợp đồng dữ liệu `docs/ai-output-interface.md` và bảng API ở trên.
+4. Cập nhật bảng API ở trên.
 
 Schema được quản lý bằng các file SQL đánh số, không dùng Alembic.

@@ -4,7 +4,7 @@
 
 Thư mục chứa notebook Kaggle dùng để huấn luyện lại model nhận diện biển báo và đèn giao thông (YOLO11n) mà ứng dụng đang dùng (`sign_light_v3.tflite`). Model phát hiện xe là YOLO11n pretrained trên COCO của Ultralytics, nhóm không huấn luyện lại; cách xuất lại model này ở mục cuối.
 
-Đặc tả đầu vào, đầu ra của model và kết quả đánh giá được ghi ở [docs/sign-model-retrain-notes.md](../docs/sign-model-retrain-notes.md). Tài liệu này mô tả cách chạy lại notebook và đưa model mới vào ứng dụng.
+Tài liệu này mô tả cách chạy lại notebook và đưa model mới vào ứng dụng.
 
 | File | Nội dung |
 | --- | --- |
@@ -61,7 +61,7 @@ Nếu bước xuất model lỗi, trọng số đã huấn luyện vẫn còn tr
 1. Giải nén `release_model_v3.zip`.
 2. Chép `sign_light_v3.tflite` và `labels.txt` vào `app/src/main/assets/`, ghi đè bản cũ. Hai file phải lấy từ cùng một lần xuất để thứ tự lớp khớp nhau.
 3. Nếu thêm hoặc đổi lớp, cập nhật tên tiếng Việt tương ứng của biển báo trong package `detection` của ứng dụng.
-4. Cập nhật `docs/sign-model-retrain-notes.md` và bảng mô hình trong [README gốc, mục Tech Stack](../README.md#3-tech-stack), build lại ứng dụng và chạy instrumented test của model biển báo.
+4. Cập nhật bảng mô hình trong [README gốc, mục Tech Stack](../README.md#3-tech-stack), build lại ứng dụng và chạy instrumented test của model biển báo.
 
 ## Model phát hiện phương tiện
 

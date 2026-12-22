@@ -223,7 +223,6 @@ Doan/
 │   ├── sql/              # Các bước cập nhật cấu trúc cơ sở dữ liệu
 │   └── .env.example      # Mẫu cấu hình
 ├── training/             # Notebook huấn luyện mô hình biển báo và đèn
-├── docs/                 # Tài liệu kỹ thuật
 ├── gradle/               # Gradle wrapper và danh mục phiên bản thư viện
 ├── run-public.ps1        # Script chạy thử ngoài đường
 └── README.md
@@ -234,7 +233,6 @@ Doan/
 | `app/` | Ứng dụng Android: thu hình, chạy hai mô hình, ước lượng khoảng cách, cảnh báo, ghi hành trình, giao diện |
 | `backend/` | Máy chủ API: tài khoản, hành trình, cảnh báo, thống kê |
 | `training/` | Quy trình huấn luyện, đánh giá và xuất mô hình biển báo và đèn trên Kaggle |
-| `docs/` | Hợp đồng dữ liệu giữa ứng dụng và máy chủ, ghi chú mô hình biển báo, lọc xe ngược chiều, kịch bản kiểm thử và demo, chính sách quyền riêng tư |
 
 Các thư mục `app/`, `backend/` và `training/` có README riêng mô tả chi tiết.
 

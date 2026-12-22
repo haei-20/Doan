@@ -112,6 +112,17 @@ fun HomeScreen(
         mutableStateOf(hasPermissions())
     }
 
+    // Lấy vị trí sẵn để gửi điểm bắt đầu hành trình
+    DisposableEffect(viewModel, hasAllPermissions) {
+        if (hasAllPermissions) {
+            viewModel.startLocation()
+        }
+
+        onDispose {
+            viewModel.stopLocation()
+        }
+    }
+
     // Mỗi lần màn hiện ra: kiểm tra hành trình đang chạy, tải hành trình gần đây.
     // Rời màn thì huỷ việc bắt đầu chưa xong, không tự nhảy sang màn lái xe sau đó
     DisposableEffect(viewModel) {

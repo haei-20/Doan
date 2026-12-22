@@ -8,6 +8,8 @@ import com.example.drivingassistant.data.repository.SettingsRepository
 import com.example.drivingassistant.data.repository.TripRepository
 import com.example.drivingassistant.data.repository.VehicleRepository
 import com.example.drivingassistant.data.repository.WarningRepository
+import com.example.drivingassistant.service.LocationSource
+import com.example.drivingassistant.service.LocationTracker
 import com.example.drivingassistant.worker.TripSync
 
 /**
@@ -37,4 +39,7 @@ class AppContainer(context: Context) {
     val tripRepository: TripRepository by lazy { TripRepository(appContext, api) }
 
     val warningRepository: WarningRepository by lazy { WarningRepository(appContext) }
+
+    /** Nguồn GPS mới mỗi lần gọi (mỗi màn tự start / stop nguồn của mình). */
+    fun createLocationSource(): LocationSource = LocationTracker(appContext)
 }

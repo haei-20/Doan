@@ -7,10 +7,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.drivingassistant.DrivingAssistantApplication
+import com.example.drivingassistant.data.model.GpsData
 import com.example.drivingassistant.data.remote.toUserMessage
 import com.example.drivingassistant.data.repository.AuthRepository
 import com.example.drivingassistant.data.repository.TripRepository
 import com.example.drivingassistant.data.repository.VehicleRepository
+import com.example.drivingassistant.service.LocationSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +33,7 @@ import kotlinx.coroutines.launch
  * được vì dịch vụ theo dõi GPS cần Android.
  */
 class HomeViewModel(
+    private val locationSource: LocationSource,
     private val tripRepository: TripRepository,
     authRepository: AuthRepository,
     private val vehicleRepository: VehicleRepository,
@@ -61,6 +64,10 @@ class HomeViewModel(
             )
         )
 
+    // Vị trí gần nhất, gửi làm điểm bắt đầu hành trình
+    @Volatile
+    private var gpsData = GpsData()
+
     private var recentJob: Job? = null
     private var startJob: Job? = null
 
@@ -85,6 +92,8 @@ class HomeViewModel(
         startJob?.cancel()
         recentJob?.cancel()
 
+        gpsData = GpsData()
+
         _uiState.update {
             HomeUiState(pendingTripCount = tripRepository.pendingTrips().size)
         }
@@ -93,6 +102,15 @@ class HomeViewModel(
     /** Màn đã mở màn lái xe. */
     fun onDrivingOpened() {
         _uiState.update { it.copy(openDriving = false) }
+    }
+
+    /** Màn gọi khi đã có quyền vị trí. */
+    fun startLocation() {
+        locationSource.start { gpsData = it }
+    }
+
+    fun stopLocation() {
+        locationSource.stop()
     }
 
     fun onPermissionDenied() {
@@ -116,7 +134,7 @@ class HomeViewModel(
 
         startJob = viewModelScope.launch {
             try {
-                tripRepository.startTrip(vehicle)
+                tripRepository.startTrip(vehicle, location = { gpsData })
 
                 _uiState.update { it.copy(openDriving = true) }
 
@@ -175,6 +193,10 @@ class HomeViewModel(
         }
     }
 
+    override fun onCleared() {
+        locationSource.stop()
+    }
+
     companion object {
 
         const val PERMISSION_DENIED_MESSAGE =
@@ -193,6 +215,7 @@ class HomeViewModel(
                 val container = app.container
 
                 HomeViewModel(
+                    locationSource = container.createLocationSource(),
                     tripRepository = container.tripRepository,
                     authRepository = container.authRepository,
                     vehicleRepository = container.vehicleRepository

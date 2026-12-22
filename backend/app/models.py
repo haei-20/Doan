@@ -233,6 +233,26 @@ class Trip(Base):
         nullable=True
     )
 
+    start_latitude: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    start_longitude: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    end_latitude: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    end_longitude: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
     distance_km: Mapped[float | None] = mapped_column(
         Numeric(8, 2),
         nullable=True
@@ -296,6 +316,16 @@ class WarningEvent(Base):
 
     speed_kmh: Mapped[float | None] = mapped_column(
         Numeric(6, 2),
+        nullable=True
+    )
+
+    latitude: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    longitude: Mapped[float | None] = mapped_column(
+        Float,
         nullable=True
     )
 

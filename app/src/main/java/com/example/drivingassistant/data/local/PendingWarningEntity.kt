@@ -19,6 +19,10 @@ data class PendingWarningEntity(
 
     val speedKmh: Double?,
 
+    val latitude: Double?,
+
+    val longitude: Double?,
+
     // details từ API sẽ được đổi thành JSON String
     // trước khi lưu vào Room
     val detailsJson: String?,

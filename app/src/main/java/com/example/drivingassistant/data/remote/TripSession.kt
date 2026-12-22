@@ -37,7 +37,9 @@ object TripSession {
     fun startTrip(
         serverId: Long?,
         startedAt: String,
-        vehicleId: String
+        vehicleId: String,
+        startLatitude: Double? = null,
+        startLongitude: Double? = null
     ) {
         TripStore.saveActive(
             StoredTrip(
@@ -45,6 +47,8 @@ object TripSession {
                 userId = AuthSession.user?.id,
                 serverId = serverId,
                 startedAt = startedAt,
+                startLatitude = startLatitude,
+                startLongitude = startLongitude,
                 vehicleId = vehicleId
             )
         )

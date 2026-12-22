@@ -56,6 +56,8 @@ class DrivingViewModelTest {
         val severity: String,
         val message: String,
         val speedKmh: Double?,
+        val latitude: Double?,
+        val longitude: Double?,
         val details: Map<String, Any>?
     )
 
@@ -97,9 +99,11 @@ class DrivingViewModelTest {
             severity: String,
             message: String,
             speedKmh: Double?,
+            latitude: Double?,
+            longitude: Double?,
             details: Map<String, Any>?
         ): Boolean {
-            sent += Sent(warningType, severity, message, speedKmh, details)
+            sent += Sent(warningType, severity, message, speedKmh, latitude, longitude, details)
             return true
         }
     }
@@ -284,6 +288,8 @@ class DrivingViewModelTest {
         assertEquals("DANGER", sent.severity)
         assertEquals("Nguy hiểm! Sắp va chạm với ô tô phía trước", sent.message)
         assertEquals(40.0, sent.speedKmh!!, 1e-9)
+        assertEquals(21.0, sent.latitude!!, 1e-9)
+        assertEquals(105.8, sent.longitude!!, 1e-9)
         assertEquals(8.0, sent.details!!["closing_speed_mps"])
     }
 

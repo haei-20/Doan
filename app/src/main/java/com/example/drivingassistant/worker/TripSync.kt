@@ -71,6 +71,8 @@ object TripSync {
                         RetrofitClient.api.createTrip(
                             TripCreateRequest(
                                 startedAt = trip.startedAt,
+                                startLatitude = trip.startLatitude,
+                                startLongitude = trip.startLongitude,
                                 vehicleId = vehicleId
                             )
                         ).id

@@ -41,6 +41,8 @@ interface DrivingTrip {
         severity: String,
         message: String,
         speedKmh: Double?,
+        latitude: Double?,
+        longitude: Double?,
         details: Map<String, Any>?
     ): Boolean
 }
@@ -76,6 +78,8 @@ class RepositoryDrivingTrip(
         severity: String,
         message: String,
         speedKmh: Double?,
+        latitude: Double?,
+        longitude: Double?,
         details: Map<String, Any>?
     ): Boolean =
         warningRepository.sendWarning(
@@ -83,6 +87,8 @@ class RepositoryDrivingTrip(
             severity = severity,
             message = message,
             speedKmh = speedKmh,
+            latitude = latitude,
+            longitude = longitude,
             details = details
         )
 }

@@ -13,6 +13,11 @@ data class WarningCreateRequest(
     @SerializedName("speed_kmh")
     val speedKmh: Double? = null,
 
+    // null khi chưa có GPS
+    val latitude: Double? = null,
+
+    val longitude: Double? = null,
+
     val details: Map<String, Any>? = null,
 
     @SerializedName("occurred_at")
@@ -34,6 +39,10 @@ data class WarningResponse(
 
     @SerializedName("speed_kmh")
     val speedKmh: Double?,
+
+    val latitude: Double? = null,
+
+    val longitude: Double? = null,
 
     val details: Map<String, Any>?,
 

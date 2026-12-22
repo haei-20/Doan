@@ -63,8 +63,11 @@ class TripRepository(
      * Mất mạng (IOException) vẫn bắt đầu được: hành trình lưu trong máy và tự gửi lên máy
      * chủ khi có mạng. Máy chủ trả lỗi (HttpException, 401 thì app tự về màn Đăng nhập)
      * hoặc lỗi khác thì ném ra và không bắt đầu.
+     *
+     * location: vị trí gần nhất. Đọc lại sau khi gọi máy chủ, vì chờ mạng lâu thì GPS
+     * có thể đã bắt được vị trí tốt hơn.
      */
-    suspend fun startTrip(vehicle: VehicleProfile) {
+    suspend fun startTrip(vehicle: VehicleProfile, location: () -> GpsData) {
         val startedAt = OffsetDateTime.now().toString()
 
         var vehicleId = vehicle.id
@@ -76,9 +79,13 @@ class TripRepository(
                 VehicleSync.uploadPending(api)
                 vehicleId = AppSettings.activeVehicleId ?: vehicleId
 
+                val start = location()
+
                 api.createTrip(
                     TripCreateRequest(
                         startedAt = startedAt,
+                        startLatitude = start.latitude,
+                        startLongitude = start.longitude,
                         vehicleId = vehicleId
                     )
                 ).id
@@ -86,10 +93,14 @@ class TripRepository(
                 null
             }
 
+        val start = location()
+
         TripSession.startTrip(
             serverId = serverId,
             startedAt = startedAt,
-            vehicleId = vehicleId
+            vehicleId = vehicleId,
+            startLatitude = start.latitude,
+            startLongitude = start.longitude
         )
     }
 

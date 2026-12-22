@@ -96,6 +96,7 @@ ALTER TABLE trips ADD CONSTRAINT trips_vehicle_id_fkey
     FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE;
 
 -- ---------------- Bỏ cột không dùng ----------------
+-- Không bỏ cột toạ độ ở đây: file này chạy lại mỗi lần migrate nên sẽ xoá mất dữ liệu.
 -- Bỏ trips.user_id kéo theo ix_trips_user_id và ix_trips_user_vehicle
 
 ALTER TABLE trips
@@ -103,15 +104,9 @@ ALTER TABLE trips
     DROP COLUMN IF EXISTS vehicle_name,
     DROP COLUMN IF EXISTS device_id,
     DROP COLUMN IF EXISTS device_name,
-    DROP COLUMN IF EXISTS start_latitude,
-    DROP COLUMN IF EXISTS start_longitude,
-    DROP COLUMN IF EXISTS end_latitude,
-    DROP COLUMN IF EXISTS end_longitude,
     DROP COLUMN IF EXISTS created_at;
 
 ALTER TABLE warning_events
-    DROP COLUMN IF EXISTS latitude,
-    DROP COLUMN IF EXISTS longitude,
     DROP COLUMN IF EXISTS confidence;
 
 ALTER TABLE users

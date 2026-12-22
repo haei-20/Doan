@@ -49,12 +49,19 @@ class VehicleResponse(BaseModel):
 class TripCreate(BaseModel):
     started_at: datetime
 
+    # Trống khi chưa có GPS
+    start_latitude: float | None = None
+    start_longitude: float | None = None
+
     # Xe của người dùng đang đăng nhập, phải có trong bảng vehicles
     vehicle_id: str = Field(min_length=1, max_length=64)
 
 
 class TripEnd(BaseModel):
     ended_at: datetime
+
+    end_latitude: float | None = None
+    end_longitude: float | None = None
 
     # Quãng đường / tốc độ không được âm
     distance_km: float | None = Field(default=None, ge=0)
@@ -72,6 +79,11 @@ class TripResponse(BaseModel):
 
     vehicle_id: str
     vehicle_name: str
+
+    start_latitude: float | None
+    start_longitude: float | None
+    end_latitude: float | None
+    end_longitude: float | None
 
     distance_km: float | None
     average_speed_kmh: float | None
@@ -112,6 +124,9 @@ class WarningCreate(BaseModel):
 
     speed_kmh: float | None = None
 
+    latitude: float | None = None
+    longitude: float | None = None
+
     details: dict | None = None
 
     occurred_at: datetime | None = None
@@ -130,6 +145,9 @@ class WarningResponse(BaseModel):
     message: str | None
 
     speed_kmh: float | None
+
+    latitude: float | None
+    longitude: float | None
 
     details: dict | None
 

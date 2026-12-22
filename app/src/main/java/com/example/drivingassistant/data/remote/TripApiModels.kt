@@ -6,6 +6,13 @@ data class TripCreateRequest(
     @SerializedName("started_at")
     val startedAt: String,
 
+    // null khi chưa có GPS
+    @SerializedName("start_latitude")
+    val startLatitude: Double? = null,
+
+    @SerializedName("start_longitude")
+    val startLongitude: Double? = null,
+
     // Xe đang chọn lúc bắt đầu; phải có trên máy chủ trước
     @SerializedName("vehicle_id")
     val vehicleId: String
@@ -27,6 +34,18 @@ data class TripResponse(
     @SerializedName("vehicle_name")
     val vehicleName: String,
 
+    @SerializedName("start_latitude")
+    val startLatitude: Double? = null,
+
+    @SerializedName("start_longitude")
+    val startLongitude: Double? = null,
+
+    @SerializedName("end_latitude")
+    val endLatitude: Double? = null,
+
+    @SerializedName("end_longitude")
+    val endLongitude: Double? = null,
+
     @SerializedName("distance_km")
     val distanceKm: Double?,
 
@@ -41,6 +60,12 @@ data class TripResponse(
 data class TripEndRequest(
     @SerializedName("ended_at")
     val endedAt: String,
+
+    @SerializedName("end_latitude")
+    val endLatitude: Double? = null,
+
+    @SerializedName("end_longitude")
+    val endLongitude: Double? = null,
 
     @SerializedName("distance_km")
     val distanceKm: Double? = null,
@@ -64,6 +89,18 @@ data class TripDetailResponse(
     // Tên hiện tại của xe
     @SerializedName("vehicle_name")
     val vehicleName: String,
+
+    @SerializedName("start_latitude")
+    val startLatitude: Double? = null,
+
+    @SerializedName("start_longitude")
+    val startLongitude: Double? = null,
+
+    @SerializedName("end_latitude")
+    val endLatitude: Double? = null,
+
+    @SerializedName("end_longitude")
+    val endLongitude: Double? = null,
 
     @SerializedName("distance_km")
     val distanceKm: Double?,

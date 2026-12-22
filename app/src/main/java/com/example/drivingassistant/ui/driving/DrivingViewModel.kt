@@ -197,7 +197,7 @@ class DrivingViewModel(
         }
 
         viewModelScope.launch {
-            // Tốc độ lúc gửi
+            // Tốc độ, vị trí lúc gửi
             val gps = trip.gpsData.value
 
             trip.sendWarning(
@@ -205,6 +205,8 @@ class DrivingViewModel(
                 severity = warning.severity.name,
                 message = warning.message,
                 speedKmh = gps.speedKmh.toDouble(),
+                latitude = gps.latitude,
+                longitude = gps.longitude,
                 details = warning.details
             )
         }

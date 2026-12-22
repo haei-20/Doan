@@ -518,7 +518,9 @@ def create_trip(
 
     trip = Trip(
         vehicle_id=vehicle.id,
-        started_at=trip_data.started_at
+        started_at=trip_data.started_at,
+        start_latitude=trip_data.start_latitude,
+        start_longitude=trip_data.start_longitude
     )
 
     db.add(trip)
@@ -588,6 +590,8 @@ def end_trip(
         )
 
     trip.ended_at = trip_data.ended_at
+    trip.end_latitude = trip_data.end_latitude
+    trip.end_longitude = trip_data.end_longitude
     trip.distance_km = trip_data.distance_km
     trip.max_speed_kmh = trip_data.max_speed_kmh
 
@@ -615,6 +619,8 @@ def create_warning(
         severity=warning_data.severity,
         message=warning_data.message,
         speed_kmh=warning_data.speed_kmh,
+        latitude=warning_data.latitude,
+        longitude=warning_data.longitude,
         details=warning_data.details,
         occurred_at=(
             warning_data.occurred_at

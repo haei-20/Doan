@@ -18,6 +18,10 @@ data class StoredTrip(
     val serverId: Long?,
     val startedAt: String,
 
+    // Vị trí lúc bắt đầu, null khi chưa có GPS
+    val startLatitude: Double? = null,
+    val startLongitude: Double? = null,
+
     // Xe đang chọn lúc bắt đầu. null chỉ gặp ở hành trình bản cũ còn lưu trên máy, tạo khi
     // chưa có xe; lúc gửi được gán cho xe đang chọn
     val vehicleId: String?,
@@ -25,6 +29,8 @@ data class StoredTrip(
     // Số liệu gần nhất, dùng để kết thúc hộ hành trình khi app bị tắt giữa chừng
     val distanceKm: Double = 0.0,
     val maxSpeedKmh: Double? = null,
+    val lastLatitude: Double? = null,
+    val lastLongitude: Double? = null,
     val lastUpdatedAt: String? = null,
 
     val endRequest: TripEndRequest? = null

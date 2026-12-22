@@ -30,7 +30,7 @@ Cách cài đặt và chạy: [README gốc, mục Installation](../README.md#6-
 | `auth_tokens` | Token đăng nhập đang hiệu lực |
 | `password_reset_codes` | Mã khôi phục mật khẩu |
 | `vehicles` | Xe của người dùng kèm cấu hình camera: camera tới mũi xe, chiều cao camera, chiều cao xe mẫu, đường chân trời, tiêu cự, điện thoại đã hiệu chỉnh |
-| `trips` | Hành trình của từng xe: thời gian, quãng đường, tốc độ |
+| `trips` | Hành trình của từng xe: thời gian, toạ độ điểm đầu và điểm cuối, quãng đường, tốc độ |
 | `warning_events` | Cảnh báo trong từng hành trình: loại, mức, nội dung, tốc độ, thông tin chi tiết |
 
 ```
@@ -83,6 +83,7 @@ Mã khôi phục mật khẩu được gửi qua SMTP, mặc định là Gmail v
 | `004_trip_device.sql` | Ghi lại điện thoại đã ghi hành trình (005 bỏ lại) |
 | `005_account_vehicles.sql` | Xe thuộc tài khoản, hành trình thuộc xe; bỏ các cột không dùng. **Có xoá dữ liệu**, sao lưu trước khi chạy |
 | `006_drop_average_speed.sql` | Bỏ `trips.average_speed_kmh`; máy chủ tính từ quãng đường và thời gian |
+| `007_restore_coordinates.sql` | Thêm lại toạ độ điểm đầu, điểm cuối của hành trình và nơi xảy ra cảnh báo |
 
 Luôn chạy đủ các file bằng `python -m app.migrate` (một giao dịch, lỗi thì giữ nguyên cơ sở dữ liệu); chạy lại nhiều lần không lỗi. Lệnh dùng được cho cả cơ sở dữ liệu trống.
 

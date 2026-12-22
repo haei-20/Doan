@@ -106,13 +106,14 @@ object TripTracking {
             BackgroundExit(
                 leftAtMs = now,
                 exitedAt = OffsetDateTime.now().toString(),
-                stats = statsTracker?.stats(now) ?: return
+                stats = statsTracker?.stats(now) ?: return,
+                gps = _gpsData.value
             )
 
         backgroundExit = exit
 
         // Lưu ngay để app bị hệ thống tắt lúc ở nền vẫn kết thúc đúng thời điểm rời app
-        saveSnapshot(exit.stats, exit.exitedAt)
+        saveSnapshot(exit.stats, exit.gps, exit.exitedAt)
 
         mainHandler.postDelayed(endIfExpired, exit.graceMs)
         TripTrackingService.updateNotification(context, leavingApp = true)
@@ -167,17 +168,19 @@ object TripTracking {
         // Ở nền thì giữ nguyên số liệu lúc rời app
         if (backgroundExit == null && now - lastSnapshotAt >= SNAPSHOT_INTERVAL_MS) {
             lastSnapshotAt = now
-            statsTracker?.let { saveSnapshot(it.stats(now), OffsetDateTime.now().toString()) }
+            statsTracker?.let { saveSnapshot(it.stats(now), data, OffsetDateTime.now().toString()) }
         }
     }
 
-    private fun saveSnapshot(stats: TripStats, updatedAt: String) {
+    private fun saveSnapshot(stats: TripStats, gps: GpsData, updatedAt: String) {
         val trip = TripStore.active() ?: return
 
         TripStore.saveActive(
             trip.copy(
                 distanceKm = stats.distanceKm,
                 maxSpeedKmh = stats.maxSpeedKmh,
+                lastLatitude = gps.latitude ?: trip.lastLatitude,
+                lastLongitude = gps.longitude ?: trip.lastLongitude,
                 lastUpdatedAt = updatedAt
             )
         )
@@ -198,6 +201,8 @@ object TripTracking {
         val stats =
             exit?.stats ?: statsTracker?.stats(SystemClock.elapsedRealtime())
 
+        val gps = exit?.gps ?: _gpsData.value
+
         stop(context)
 
         if (stats == null || !TripSession.hasActiveTrip) {
@@ -213,6 +218,8 @@ object TripTracking {
         TripSession.finishTrip(
             endRequest = TripEndRequest(
                 endedAt = exit?.exitedAt ?: OffsetDateTime.now().toString(),
+                endLatitude = gps.latitude,
+                endLongitude = gps.longitude,
                 distanceKm = stats.distanceKm,
                 maxSpeedKmh = stats.maxSpeedKmh
             ),
@@ -248,6 +255,8 @@ object TripTracking {
         TripStore.finishActive(
             TripEndRequest(
                 endedAt = trip.lastUpdatedAt ?: trip.startedAt,
+                endLatitude = trip.lastLatitude,
+                endLongitude = trip.lastLongitude,
                 distanceKm = trip.distanceKm,
                 maxSpeedKmh = trip.maxSpeedKmh
             )

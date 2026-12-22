@@ -11,7 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         PendingWarningEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -50,6 +50,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Lưu lại vị trí của cảnh báo chờ gửi. */
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `pending_warnings` ADD COLUMN `latitude` REAL")
+                db.execSQL("ALTER TABLE `pending_warnings` ADD COLUMN `longitude` REAL")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -66,7 +74,7 @@ abstract class AppDatabase : RoomDatabase() {
                             AppDatabase::class.java,
                             "driving_assistant_local.db"
                         )
-                            .addMigrations(MIGRATION_1_2)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                             .build()
 
                     INSTANCE = instance

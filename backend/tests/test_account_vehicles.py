@@ -160,6 +160,32 @@ class VehicleApiTest(SchemaTestCase):
             Trip(started_at=NOW, ended_at=NOW + hour, distance_km=0).average_speed_kmh)
         self.assertIsNone(Trip(started_at=NOW, ended_at=NOW, distance_km=5).average_speed_kmh)
 
+    def test_coordinates_are_saved_and_survive_rerunning_migrations(self):
+        self.save(self.an, "xe-an")
+        trip = api.create_trip(
+            TripCreate(started_at=NOW, vehicle_id="xe-an",
+                       start_latitude=21.0, start_longitude=105.8), self.an, self.db)
+        api.create_warning(
+            trip.id, WarningCreate(warning_type="COLLISION", severity="DANGER",
+                                   latitude=21.1, longitude=105.7), self.an, self.db)
+        api.end_trip(
+            trip.id, TripEnd(ended_at=NOW + timedelta(hours=1),
+                             end_latitude=21.2, end_longitude=105.6), self.an, self.db)
+        trip_id = trip.id
+        self.db.commit()
+
+        # app.migrate chạy lại mọi file mỗi lần, không được xoá toạ độ
+        self.migrate()
+        self.db.expire_all()
+
+        saved = api.get_trip_detail(trip_id, self.an, self.db)
+        self.assertEqual(
+            (21.0, 105.8, 21.2, 105.6),
+            (saved.start_latitude, saved.start_longitude, saved.end_latitude, saved.end_longitude))
+
+        warning = self.db.query(WarningEvent).filter_by(trip_id=trip_id).one()
+        self.assertEqual((21.1, 105.7), (warning.latitude, warning.longitude))
+
     def test_deleting_vehicle_deletes_only_its_history(self):
         self.save(self.an, "xe-1")
         self.save(self.an, "xe-2", name="Xe công ty")
